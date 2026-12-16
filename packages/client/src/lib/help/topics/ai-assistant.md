@@ -55,8 +55,8 @@ the AI policy.
 
 Whatever the settings, it never sees coders' names, email addresses or
 participant ids (only their coder ids and pseudo-IDs, as on the
-[Coders page](coders-and-progress.md); a crowd's pseudo-ID can be their
-participant id), and never the coders' links. Coders
+[Coders page](coders-and-progress.md); a crowd's pseudo-ID is their
+participant id unless you marked it personal data), and never the coders' links. Coders
 are added here, not through the assistant.
 
 ## Things to ask

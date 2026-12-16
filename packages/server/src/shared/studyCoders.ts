@@ -34,9 +34,10 @@ import { whoCodes } from "./studies.js";
 // The study's coders (`coders`, docs/coder-identity.md §2): the researchers
 // add a team's coders, who sign in, here; a crowd's are made when someone
 // opens the link (`linkCoder`). A coder is known by a random id that never
-// changes, and remembers how they joined (`joined_by`); their name, email
-// address and participant id are personal data, and can change (not the
-// participant id).
+// changes, and remembers how they joined (`joined_by`); their name and email
+// address are personal data, and can change. A participant id doesn't
+// change; it is pseudonymous unless the study marks it personal data
+// (contracts `ParticipantParamSchema`).
 
 /** A row of `coders`. */
 export type StudyCoder = typeof coders.$inferSelect;
@@ -82,8 +83,9 @@ const INSERT_TRIES = 8;
 
 /**
  * Inserts coders, each with a new random id and a pseudo-ID: their
- * participant id where it fits one (`participantPseudoId`), else random
- * words (distinct within the batch). In the order given: their `created`
+ * participant id where it fits one (`participantPseudoId`) and isn't
+ * personal data (`personalIds`), else random words (distinct within the
+ * batch). In the order given: their `created`
  * follows it (lists show coders so). A row that doesn't go in because its
  * id or pseudo-ID was taken (the unique indexes say so) is tried again with
  * new ones (random words); one
@@ -91,7 +93,12 @@ const INSERT_TRIES = 8;
  * (ignoring case) refuses the whole batch: 409 `coder_exists`. Returns the
  * rows in the order given.
  */
-export async function insertCoders(db: Db, studyId: number, wanted: NewCoder[]): Promise<StudyCoder[]> {
+export async function insertCoders(
+  db: Db,
+  studyId: number,
+  wanted: NewCoder[],
+  { personalIds = false }: { personalIds?: boolean } = {},
+): Promise<StudyCoder[]> {
   const made = new Map<number, StudyCoder>();
   let left = wanted.map((_, i) => i);
   // One time for the batch, a microsecond apart in the order given (also for rows tried again)
@@ -103,7 +110,7 @@ export async function insertCoders(db: Db, studyId: number, wanted: NewCoder[]):
       ...wanted[i]!,
       studyId,
       coder: ids[n]!,
-      pseudoId: (tried === 0 && participantPseudoId(wanted[i]!)) || pseudoIds[n]!,
+      pseudoId: (tried === 0 && !personalIds && participantPseudoId(wanted[i]!)) || pseudoIds[n]!,
       created: sql`${at}::timestamptz + ${i}::int * interval '1 microsecond'`,
     }));
     // Any unique index: the id and pseudo-ID are tried again; an address or participant id is refused below
@@ -329,13 +336,14 @@ export async function confirmCoderEmail(
  * participant id (ignoring case), else a new one (with it, or without a
  * participant id when the link has none; 403 `study_full` past the study's
  * limits on coders), with its details from the link (`urlDetails`; a known
- * coder keeps the ones of their first link).
+ * coder keeps the ones of their first link). `personalIds`: the study's
+ * participant ids are personal data, so a new coder's pseudo-ID is random.
  */
 export async function linkCoder(
   db: Db,
   studyId: number,
   participantId: string | null,
-  urlDetails: Record<string, string> = {},
+  { urlDetails = {}, personalIds = false }: { urlDetails?: Record<string, string>; personalIds?: boolean } = {},
 ): Promise<StudyCoder> {
   if (participantId !== null) {
     const [found] = await db
@@ -348,12 +356,12 @@ export async function linkCoder(
   await checkNewCoders(db, studyId, { added: 1, code: "study_full" });
   const joinedBy = participantId === null ? "public" : "participant_id";
   try {
-    const [made] = await insertCoders(db, studyId, [{ joinedBy, participantId, urlDetails }]);
+    const [made] = await insertCoders(db, studyId, [{ joinedBy, participantId, urlDetails }], { personalIds });
     return made!;
   } catch (error) {
     // Made meanwhile, by another session of that participant id: theirs
     const found = participantId !== null && error instanceof HttpError && error.code === "coder_exists";
-    if (found) return linkCoder(db, studyId, participantId, urlDetails);
+    if (found) return linkCoder(db, studyId, participantId, { urlDetails, personalIds });
     throw error;
   }
 }

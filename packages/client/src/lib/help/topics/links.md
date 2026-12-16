@@ -60,9 +60,12 @@ nothing about the person. It is the `coder` column of the results, to link
 to your other data. In the design: `$session.coder`. Each coder also has a
 **pseudo-ID**: a crowd's participant id where the link carries one, else
 three random words ("fast blue heron"). You can change it on **Coders**.
+A panel's participant id is pseudonymous; if yours tell who someone is
+(an email address, a student number), mark the participant id personal
+data on **Coders**: new coders then get three random words.
 
-What says who the coder is (their name, email address or a panel's
-participant id) is personal data: you see it on **Coders**, and a download
+What says who the coder is (their name, email address, a participant id
+marked personal data) is personal data: you see it on **Coders**, and a download
 holds it only if you choose so (see [Results](results.md)). In the design:
 `$session.coder_name`, `$session.participant_id`, `$session.email` and
 `$session.pseudo_id`.

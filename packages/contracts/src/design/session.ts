@@ -93,14 +93,19 @@ export type UrlParam = z.infer<typeof UrlParamSchema>;
  * A crowd's individual links: the participant id from a URL parameter of
  * the link (`participant_id` by default, or e.g. `PROLIFIC_PID`), optionally
  * matching a pattern: `$session.participant_id`, how a returning coder is
- * found. Personal data: the coder is known by a random id. A link without
- * it doesn't start.
+ * found. A link without it doesn't start. A participant id is pseudonymous
+ * (as a panel's ids are): a new coder's pseudo-ID is their participant id.
+ * `personalData`: the ids tell who someone is (an email address, a student
+ * number): a new coder gets a random pseudo-ID, and the participant id is
+ * shown only to who may see coders' personal data, like a coder detail
+ * marked so (`UrlDetailSchema`).
  */
 export const DEFAULT_PARTICIPANT_PARAM = "participant_id";
 
 export const ParticipantParamSchema = z.strictObject({
   param: UrlParamNameSchema,
   pattern: UrlParamPatternSchema.optional(),
+  personalData: z.boolean().optional(),
 });
 export type ParticipantParam = z.infer<typeof ParticipantParamSchema>;
 

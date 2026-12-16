@@ -155,6 +155,19 @@ describe("a crowd's questions", () => {
       expect(updateStudy).toHaveBeenCalledWith(1, { name: "News", participantParam: { param: "PROLIFIC_PID" } }),
     );
   });
+
+  it("a participant id can be marked personal data", async () => {
+    const { updateStudy } = page([], "crowd", { mode: "all" });
+    fireEvent.click(way("Individual links with a participant id", TAKE_PART));
+    fireEvent.click(screen.getByRole("checkbox", { name: "The participant id is personal data" }));
+    fireEvent.click(button("Save"));
+    await waitFor(() =>
+      expect(updateStudy).toHaveBeenCalledWith(1, {
+        name: "News",
+        participantParam: { param: "participant_id", personalData: true },
+      }),
+    );
+  });
 });
 
 describe("adding coders", () => {

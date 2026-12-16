@@ -53,8 +53,9 @@ those name coders in sessions, links, results and the deletion log, and
 say nothing about the person (unless you make a pseudo-ID from a name or
 an address). A crowd's pseudo-ID is their participant id where the link
 carries one: make sure the panel's ids are pseudonymous, as they then go
-wherever pseudo-IDs go. Names, email addresses and panels' **participant ids** are
-personal data: you see them on **Coders**, and a download holds them only
+wherever pseudo-IDs go, or mark the participant id personal data (on
+**Coders**) so new coders get random words. Names, email addresses and
+panels' **participant ids** are personal data: you see them on **Coders**, and a download holds them only
 if you choose so, a participant id possibly as its hash. Participant ids
 are pseudonymous personal data, hashed or not: keep them out of published
 data. A participant id is a label, not a password: it never unlocks

@@ -429,6 +429,17 @@ describe("coders who join by the link", () => {
     expect((await byName()).get("P1")!.urlDetails).toEqual({ age: "34", panel: "prolific" });
   });
 
+  it("get their participant id as pseudo-ID; a random one where the participant id is personal data", async () => {
+    await panel();
+    expect((await start("p1", "pid=P1")).status).toBe(200);
+    expect((await byName()).get("P1")!.pseudoId).toBe("P1");
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid", personalData: true } })]);
+    expect((await start("p2", "pid=P2")).status).toBe(200);
+    expect((await byName()).get("P2")!.pseudoId).toMatch(/^[a-z]+ [a-z]+ [a-z]+$/);
+    // A known coder keeps the pseudo-ID they have
+    expect((await byName()).get("P1")!.pseudoId).toBe("P1");
+  });
+
   it("a participant id like the name of a coder who signs in is just a participant id", async () => {
     await addCoders(["anna"]);
     await panel();

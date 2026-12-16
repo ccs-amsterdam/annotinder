@@ -198,6 +198,10 @@ under one version.
   crowd's new coder with a participant id gets it as their pseudo-ID;
   existing coders keep theirs. Changing a pseudo-ID warns that analyses
   made with the old one can break.
+- **A participant id can be marked personal data** (**The participant id
+  is personal data** on the Coders page), for ids that tell who someone
+  is: new coders then get a random pseudo-ID, and the participant id is
+  shown only to who may see coders' personal data.
 - **A crowd's URL parameter can be a coder detail** (**Use** in the
   Study entry): kept with the coder, shown in **Edit…** and as
   `detail.<name>` in `coders.csv`, not usable in the design. **Personal

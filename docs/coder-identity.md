@@ -24,11 +24,11 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Device key** | SHA-256 of device id, deployment and the participant id from the link's URL (if any): the device's key to its session in one study. Only this is stored, so a device's sessions in different studies can't be linked. One per device of a session; a device that joined with the continue link has two (without and with the participant id), one row pointing at the other (`same_device_as`) | `session_devices` |
 | **Coder** | Someone who codes in a study: added by the researchers (by email address, a team), or made when someone opens the link (a crowd). A coder keeps how they came in (`joined_by`) | `coders` |
 | **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the names of the coder set's sets (`coder_set`). Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
-| **Pseudo-ID** | What the researchers see and download: a crowd's coder's participant id where it fits, else a readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudo_id` |
+| **Pseudo-ID** | What the researchers see and download: a crowd's coder's participant id where it fits and isn't marked personal data, else a readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudo_id` |
 | **Name** | The name of a coder who signs in: optional, given by the researchers or, when they gave none, taken from the coder's login the first time they sign in. Not unique. Personal data | `coders.name` |
 | **Coder's email address** | The address a coder signs in with, and how researchers name the coder (in a column a coder set is made from). Given by the researchers, who can change it (§2). Personal data | `coders.email` |
 | **Confirmed address** | When the coder first signed in with that address (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
-| **Participant id** | The id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`), where a crowd's link carries one: how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
+| **Participant id** | The id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`), where a crowd's link carries one: how a returning coder is found and how the panel pays. Pseudonymous (as a panel's ids are; the researcher's responsibility), unless the researcher marks it personal data (`participantParam.personalData`: e.g. email addresses or student numbers as ids); never changes. A label, never a credential | `coders.participant_id` |
 | **Session's email** | The verified address the session of a coder who signs in started with (§5); a session started by the link has none | `coder_sessions.email` |
 | **Continue link** | The link that adds another device to the session of a coder who came by the link: one per session, usable more than once, no expiry of its own; a new one replaces it | `coder_sessions.continue_key` |
 | **Deletion key** | The key in a session's deletion link (§8): made when the coder stops for good, or asks for it on the end screen | `coder_sessions.deletion_key` |
@@ -160,7 +160,11 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   as their pseudo-ID, where it fits a name (1 to 64 characters, no `;`,
   `#` or control characters) and no other coder of the study has it. It
   is the researchers' task that the panel's ids are pseudonymous: the
-  pseudo-ID goes wherever pseudo-IDs go. Other coders get an adjective, a
+  pseudo-ID goes wherever pseudo-IDs go (also to API keys with
+  `studies:read` and MCP). Where the researcher marks the participant id
+  personal data (`participantParam.personalData`), a new coder gets a
+  random pseudo-ID instead, and the participant id is shown only with
+  coders' details; coders made before keep theirs. Other coders get an adjective, a
   colour and an animal, e.g. "fast blue
   heron", "old red fox": lists of short, common, neutral words (no words
   that read as a judgement of the person, such as "slow"), 40 × 15 × 60, so
@@ -237,7 +241,7 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   (with `emailVerifiedAt`), participant ids and personal coder details from the link, only for who may see personal data: a role in the study,
   through an API key only with the scope `coders:details`, and never
   through the MCP endpoint (AI assistants), else 403
-  (`maySeeCoderDetails`, `researcher/coders.ts`: the one place to decide). Through the MCP endpoint even the ids and pseudo-IDs (`list_coders`) only in a study whose ADMIN allowed AI access to its data (`security.md` "Keys"). The results export holds them likewise. The
+  (`maySeeCoderDetails`, `researcher/coders.ts`: the one place to decide). Ids and pseudo-IDs (`list_coders` through the MCP endpoint) need only `studies:read`: an API key with it, and MCP in any study whose AI policy isn't "No AI" (a new study's default lets AI design and manage), no data setting needed (`security.md` "Keys"). By default a crowd coder's pseudo-ID is their participant id (below). The results export holds them likewise. The
   names and email addresses are stored before a coder ever signs in, which
   the privacy statement says (`legal/privacy-statement.md`).
 - **`$session`**: `$session.coder` is the coder's id; `$session.coder_name`

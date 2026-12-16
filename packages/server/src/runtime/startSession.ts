@@ -174,7 +174,8 @@ async function linkSession(
   const participantId = linkParticipantId(rules.participantParam, params);
   const details = coderDetailValues(rules, params);
   if (participantId !== null) await advisoryLock(db, `participant:${studyId}:${participantId.toLowerCase()}`);
-  const coder = await linkCoder(db, studyId, participantId, details);
+  const personalIds = rules.participantParam?.personalData === true;
+  const coder = await linkCoder(db, studyId, participantId, { urlDetails: details, personalIds });
   if (coder.blockedAt) throw coderBlocked(coder.blockMessage);
   const coderHasSession = await coderHasSessions(db, studyId, request, coder.coder);
   if (request.paused) throw new HttpError(409, "This study is paused", "study_paused");

@@ -199,8 +199,8 @@ changing it can break analyses made with the old one. The coder
 [signs in](links.md#login) with their **email address**. You can change
 it any time.
 
-Names, email addresses and participant ids are personal data: you see
-them here, and a download holds them only if you choose so. Coder ids and
+Names, email addresses and participant ids marked personal data are
+personal data: you see them here, and a download holds them only if you choose so. Coder ids and
 pseudo-IDs may go anywhere, but a pseudo-ID made from a name or an address
 holds a hint of who the coder is.
 
@@ -330,7 +330,10 @@ starts: one per **participant id** (when the link carries one, such as a
 panel's `PROLIFIC_PID`), or one per session without one. You don't add
 them. Their pseudo-ID is their participant id (when it is at most 64
 characters, without `;` or `#`, and no other coder has it), else three
-random words. The table shows the coder id with their participant id (or
+random words. Tick **The participant id is personal data** where the ids
+tell who someone is (an email address, a student number): new coders then
+get three random words, and the participant id is shown only to who may
+see coders' personal data. Coders who joined keep their pseudo-ID. The table shows the coder id with their participant id (or
 pseudo-ID), **Joined** (_Participant id_ or _Public link_), the units
 they coded and their last session.
 

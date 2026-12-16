@@ -574,11 +574,13 @@ apply when saved:
 - `maxCoders`: the most coders the study takes (null: no maximum). Of a
   team, the coders the researchers add (past it 403 `limit_reached`); of a
   crowd, every coder (past it the link answers 403 `study_full`).
-- `participantParam` (`{ param, pattern? }`), a crowd's only (400 for a
+- `participantParam` (`{ param, pattern?, personalData? }`), a crowd's only (400 for a
   team): individual links, each with a participant id in that URL
   parameter (a link without it doesn't work); null: a single link, and
-  everyone who opens it is a new coder. It needs `studies:deploy` for an
-  API key.
+  everyone who opens it is a new coder. A participant id is pseudonymous
+  and a new coder's pseudo-ID; with `personalData: true` it is personal
+  data, and new coders get a random pseudo-ID. It needs `studies:deploy`
+  for an API key.
 - `groupBalance` (`each` or `combinations`, default `each`): how a crowd's
   coders are balanced over its group sets, each group set on its own or
   the combinations of groups.
@@ -1187,7 +1189,7 @@ order they were made: `created`, then `coder`; `?limit=`, and
   id; `public`, a link without one), `blockedAt` (when the researchers blocked them, or null), `blockMessage`
   (what a blocked coder sees; null: the default text), `access` (whether
   they can go on, by their latest session: `open`, `finished`,
-  `screened_out`, `blocked`, `paused` or `timed_out`), `pseudoId` (the participant id where it fits, else a readable id, e.g.
+  `screened_out`, `blocked`, `paused` or `timed_out`), `pseudoId` (the participant id where it fits and the study doesn't mark participant ids personal data, else a readable id, e.g.
   "fast blue heron"), `urlDetails` (a crowd's coder's values of the URL parameters that the Study entry marks a coder detail, from their first link: those not marked personal data, all of them with `?details=true`) and `created`.
 - With `?details=true` also their personal data: `name` (of a coder who
   signs in), `email` (the address they sign in with, or null),

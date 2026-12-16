@@ -95,10 +95,12 @@ export type SessionsQuery = z.infer<typeof SessionsQuerySchema>;
 // known by a random id (`coder`, local to the study, never changed), which
 // says nothing about the person, and has a pseudo-ID: what researchers see
 // and download, unique in the study (a crowd's link's participant id where
-// there is one, else three random words), which they can change. What does
-// say something (a signed-in coder's name and email address, a link's
-// participant id, coder details from the link marked personal data) is
-// personal data: shown only to who may see it (`listCoders` with `details`).
+// there is one and the study doesn't mark it personal data, else three
+// random words), which they can change. What does say something (a
+// signed-in coder's name and email address, a participant id or coder
+// details from the link marked personal data) is personal data: shown only
+// to who may see it (`listCoders` with `details`, which also lists every
+// participant id).
 
 /** How long a coder id is: 8 characters of `CODER_ID_ALPHABET`. */
 export const CODER_ID_LENGTH = 8;

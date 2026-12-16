@@ -114,8 +114,10 @@ for questions about their access.
 
 **Coders** are known to an assistant only by their coder id (random, it
 says nothing about the person; the values of `coder_set`) and their
-pseudo-ID (`docs/coder-identity.md` §2). **What never goes to an
-assistant**: coders' names, email addresses and participant ids (also not
+pseudo-ID (`docs/coder-identity.md` §2): a crowd coder's pseudo-ID is
+their participant id unless the study marks participant ids personal
+data. **What never goes to an
+assistant**: coders' names, email addresses and participant ids as such (also not
 with a key that has `coders:details`: through MCP no key sees them),
 `$session` values, link secrets, and who saved a design version. Unit
 texts, field values and answers only as the study's AI policy allows, each

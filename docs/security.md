@@ -156,7 +156,8 @@ step-up, so it can do less than its user:
   coder-level answers and `$session` values, annotations, links, the
   results export: with the units' data only with `units:read`, and
   spans' text, which quotes the unit, too), and
-  `coders:details` (coders' names, email addresses and participant ids,
+  `coders:details` (coders' names, email addresses and participant ids
+  (`participantId`; by default also a crowd coder's pseudo-ID, below),
   only with `results:read`; also needed to change the name or email
   address of a coder who signs in, to name coders by their address in a
   coder set (importing assignments, a coder set from a column), and to be
@@ -580,11 +581,19 @@ coders' answers; who can get them, and when they are removed:
   sessions, the study's link and its public title: no answers, coder ids,
   participant ids or email addresses, nor the study's own name. Study
   exports leave it out.
-- **Coders' personal data** (names, email addresses, participant ids) is
-  kept apart from their random ids, which are all that sessions, links,
-  sets, results and the deletion log name; it is shown only to who has a
-  role in the study, to an API key only with the scope `coders:details`,
-  and never through MCP (`maySeeCoderDetails`, `coder-identity.md` §2).
+- **Coders' personal data** (names, email addresses, participant ids marked
+  personal data) is kept apart from their random ids, which are all that
+  sessions, links, sets, results and the deletion log name; it is shown
+  only to who has a role in the study, to an API key only with the scope
+  `coders:details`, and never through MCP (`maySeeCoderDetails`,
+  `coder-identity.md` §2).
+- **A crowd's participant id** (e.g. a panel's `PROLIFIC_PID`) is
+  pseudonymous unless the researcher marks it personal data
+  (`participantParam.personalData`): the researcher is responsible for
+  that. By default it is the coder's pseudo-ID as well, which an API key
+  with `studies:read` and MCP see. Marked personal data, a new coder gets
+  a random pseudo-ID, and the participant id is shown only with coders'
+  details, never to MCP. Coders who joined keep the pseudo-ID they have.
 - **The email addresses of coders who sign in** (`coders.email`, entered by the
   researchers, or the coder's own login's when they signed up; `coder-identity.md` §2) say who may sign in as which coder.
   Everyone with a role in the study sees them (the Coders page); changing

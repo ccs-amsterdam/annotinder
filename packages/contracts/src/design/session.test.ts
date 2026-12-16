@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { designItems, sessionItem, splitDesignItems, type SessionSpec } from "./session.js";
+import { ParticipantParamSchema, designItems, sessionItem, splitDesignItems, type SessionSpec } from "./session.js";
 
 describe("the design's Study entry (session and public info)", () => {
   const session: SessionSpec = {
@@ -17,5 +17,14 @@ describe("the design's Study entry (session and public info)", () => {
   it("is always there: without settings, an empty session and no public info", () => {
     expect(designItems({ items: [question] })).toEqual([{ type: "session" }, question]);
     expect(splitDesignItems([question])).toEqual({ items: [question], session: {}, public: null });
+  });
+});
+
+describe("a crowd's participant id parameter", () => {
+  it("is pseudonymous unless marked personal data", () => {
+    expect(ParticipantParamSchema.parse({ param: "PROLIFIC_PID" })).toEqual({ param: "PROLIFIC_PID" });
+    const personal = { param: "student", personalData: true };
+    expect(ParticipantParamSchema.parse(personal)).toEqual(personal);
+    expect(ParticipantParamSchema.safeParse({ param: "student", personalData: "yes" }).success).toBe(false);
   });
 });
