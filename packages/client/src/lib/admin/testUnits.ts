@@ -11,7 +11,7 @@ import {
 import type { UnitKind } from "../design/unitKinds";
 
 // Test units (docs/architecture.md §6.2): units every coder gets, besides
-// their own. Made on the Units page (a unit's kind, or "Make test units")
+// their own. Made on the Units page (a unit's kind, or "Assign test units")
 // and on a team's Coders page ("Assign test units").
 
 /** The test units per type. */
@@ -33,9 +33,9 @@ export function unitCoderCounts(groups: readonly SetGroupResponse[], coderUnits:
 }
 
 /**
- * "Make test units": per type this many units, the units with the most
+ * "Assign test units": per type this many units, the units with the most
  * coders first (equals in a seeded random order), as the test set's sets.
- * Practice units come in the order picked (`practice#1`, ...).
+ * Practice units come in the order picked.
  */
 export function pickTestUnits(
   unitIds: readonly number[],

@@ -252,7 +252,7 @@ test("sets made from uploaded columns, shown with their values", async ({ page, 
   await expect(page.getByRole("button", { name: /^overlap 1$/ })).toBeVisible();
   // The table has the coder set under its label, with its coders by name
   await expect(page.getByRole("cell", { name: "Coder set", exact: true })).toHaveCount(1);
-  await expect(page.getByRole("cell", { name: /^(anna;bob|bob;anna)$/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^(anna, bob|bob, anna)$/ })).toBeVisible();
 });
 
 test("the preview runs as a coder picked above it", async ({ page, request }) => {
@@ -401,7 +401,7 @@ test("the Units page creates special sets: parts split anew, units without a val
       ["overlap", 1, false],
       ["practice", 2, true],
     ]);
-  await expect(page.getByRole("cell", { name: "practice#2" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "practice (position 2)" })).toBeVisible();
 });
 
 test("the Coders page: adding coders from a list, their units deployed and in the draft, an email address, deleting a coder", async ({

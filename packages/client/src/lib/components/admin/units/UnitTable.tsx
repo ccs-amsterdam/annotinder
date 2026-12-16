@@ -22,6 +22,7 @@ export function UnitTable({
   fields,
   groups,
   cells,
+  isPractice,
   selection,
   actions,
   onShow,
@@ -33,6 +34,8 @@ export function UnitTable({
   groups: string[];
   /** group -> unit id -> the unit's sets in it (a cell as in a CSV). */
   cells: Map<string, Map<number, string>>;
+  /** Practice units get a faint tint. */
+  isPractice: (unitId: number) => boolean;
   selection: Selection;
   actions: (unit: UnitResponse) => ListAction[];
   onShow: (unit: UnitResponse) => void;
@@ -76,6 +79,7 @@ export function UnitTable({
               fields={fields}
               groups={groups}
               cells={cells}
+              practice={isPractice(unit.id)}
               selection={selection}
               actions={actions}
               onShow={onShow}
@@ -93,6 +97,7 @@ function UnitRow({
   fields,
   groups,
   cells,
+  practice,
   selection,
   actions,
   onShow,
@@ -101,14 +106,13 @@ function UnitRow({
   fields: UnitField[];
   groups: string[];
   cells: Map<string, Map<number, string>>;
+  practice: boolean;
   selection: Selection;
   actions: (unit: UnitResponse) => ListAction[];
   onShow: (unit: UnitResponse) => void;
 }) {
   const id = String(unit.id);
   const { rowProps, menu } = useRowMenu({ onLongPress: () => selection.startSelecting(id) });
-  // Practice units: a faint leaf tint
-  const practice = (cells.get(TEST_SET)?.get(unit.id) ?? "").split("#")[0].trim() === "practice";
   return (
     <tr
       {...rowProps}

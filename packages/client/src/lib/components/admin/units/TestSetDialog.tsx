@@ -74,9 +74,9 @@ export function TestSetDialog({
             </label>
           ))}
           <p className="text-xs text-muted-foreground">
-            Practice units come in the order taken (<span className="font-mono">practice#1</span>, …). Practice and
-            check units need their right answers, in the columns the unit block names: upload them with the units, or
-            write them in the Units settings of the unit block.
+            Practice units come in the order taken (positions 1, 2, …). Practice and check units need their right
+            answers, in the columns the unit block names: upload them with the units, or write them in the Units
+            settings of the unit block.
           </p>
           {existing && (
             <p className="text-xs text-muted-foreground">

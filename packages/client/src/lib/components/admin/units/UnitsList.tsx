@@ -95,6 +95,7 @@ export function UnitsList({
         fields={fields}
         groups={groups.map((g) => g.name)}
         cells={cells}
+        isPractice={(id) => kindOf(groups, id) === "practice"}
         selection={selection}
         actions={(unit) => unitActions(unit, kindOf(groups, unit.id), current, on)}
         onShow={on.onShow}
