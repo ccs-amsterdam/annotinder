@@ -14,7 +14,7 @@ import {
   type UnitVersion,
 } from "@annotinder/contracts";
 
-// The server's raw results export (docs/plans/exports-and-files.md): a zip of
+// The server's raw results export (docs/api/researcher.md "exportResults"): a zip of
 // JSON lines in the researcher API's shapes. The data download builds its
 // tables from it (exportData.ts).
 

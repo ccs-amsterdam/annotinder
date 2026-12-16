@@ -26,6 +26,6 @@ function commit(): string {
 /**
  * The release and commit this server (and the client it serves) is: recorded
  * with each deployment, so a study says what coders' screens were
- * (docs/plans/design-viewer.md §1).
+ * (docs/api/researcher.md "listDeploymentVersions").
  */
 export const CLIENT_VERSION: ClientVersion = { release: RELEASE, commit: commit() };

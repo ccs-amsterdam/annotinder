@@ -21,7 +21,7 @@ import { DiskFileStore, fileToken } from "../shared/files.js";
 import { ensureResultsExport, removeResultsExports } from "../shared/resultsExport.js";
 import { emptyDb } from "./testDb.js";
 
-// The raw results export (docs/plans/exports-and-files.md): a zip of JSON
+// The raw results export (docs/api/researcher.md "exportResults"): a zip of JSON
 // lines in the API's shapes, behind a short-lived link, reused while the
 // study is unchanged.
 

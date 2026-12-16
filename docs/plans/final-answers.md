@@ -1,4 +1,4 @@
-# Final answers and coding jobs (plan, later)
+# Plan: final answers and coding jobs
 
 Two features that share one piece of design:
 
@@ -12,10 +12,10 @@ Two features that share one piece of design:
 
 ## Terms
 
-"Gold" is taken: `_gold` units are units with a known answer that coders are
-checked on (`architecture.md` §6.2). The outcome here is the **final
-answer** of a unit; a study's final answers can then be the answer keys of
-its gold and practice units (below).
+Check units are units with a known right answer that coders are checked
+on (`../architecture.md` §6.2). The outcome here is the **final answer**
+of a unit; a study's final answers can then be the right answers of check
+and practice units (below).
 
 ## Final answers
 
@@ -35,7 +35,7 @@ coders' answers changed. Per answer type:
 
 - categories (one answer): the value; several answers: each option as yes/no;
 - ordered options and numbers: the value, or optionally the median;
-- spans: per word and label, as agreement does (`results-viewer.md`); later.
+- spans: per word and label, as agreement does; later.
 
 **Storage**: a table `final_answers` (study, unit, question, value, source,
 rule, decided by (the session, for `decided` and `coded`), when; one row per
@@ -54,29 +54,30 @@ answered under the same questions:
 
 | Job | Units | Screen | Answers go to |
 | --- | --- | --- | --- |
-| Coders (now: the study's deployment) | The design's | The design's | Coders' answers |
+| Coders (the study's deployment) | The design's | The design's | Coders' answers |
 | Decide | Undecided units | The questions, plus the coders' answers per option | Final answers (`decided`) |
 | Reference | A sample the researcher picks | The questions | Final answers (`coded`) |
 
 - A job's design is derived from the study's: the unit loop's questions,
   layout and instructions; a job doesn't have its own editor at first.
-- Job links are deployments `<studyId>.<job>`, as the preview is
-  `<studyId>.preview`. Their sessions are marked with the job, and left out
+- Job links are deployments `<publicId>.<job>`, as the preview is
+  `<publicId>.preview`. Their sessions are marked with the job, and left out
   of the coders' results, progress and agreement.
-- Who may open a job link: the study's team (logged in), not the crowd.
+- Who may open a job link: the study's researchers (signed in), not its
+  coders.
 
-## Final answers as answer keys
+## Final answers as right answers
 
-Gold and practice units now take their answers from unit columns
-(`<question>_gold`, `<question>_practice`). With final answers, a loop can
-take them from there instead: code a sample in a reference job, then use it
-for practice and gold. The columns stay for answer keys made elsewhere.
+Check and practice questions take their right answers from a unit column.
+Final answers become such a column in a new study made from this one
+(`projects.md` §2): code a sample in a reference job, then use it for
+practice and check units there.
 
 ## What changes in the existing model
 
 - `deployments` is keyed by study: it gets a job key (the coders' job is the
   default), and coder sessions a job.
-- The runtime registry parses `<studyId>.<job>`.
+- The runtime registry parses `<publicId>.<job>`.
 - Results, progress and agreement filter on the coders' job.
 
 ## Decided
