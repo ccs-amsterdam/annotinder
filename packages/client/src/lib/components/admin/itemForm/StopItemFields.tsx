@@ -44,8 +44,8 @@ export function StopItemFields({
   return (
     <div className="flex flex-col gap-4 border-t border-border/60 pt-4 text-xs">
       <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
-        When a coder gets here, the answers so far are saved and the rules are checked over every coder&apos;s answers
-        to the unit. When they all hold, the coder skips the rest of the unit, and new coders don&apos;t get it.
+        When a coder gets here, the answers so far are saved and the rules are checked. When they all hold, the coder
+        skips the rest of the unit; under More, for whom else it stops.
         <HelpButton topic="stop-this-unit" label="Help: stopping a unit" />
       </p>
       <label className="flex flex-col gap-1.5">
