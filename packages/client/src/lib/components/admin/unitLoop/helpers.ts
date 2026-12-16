@@ -1,5 +1,11 @@
-import { CHECKABLE_TYPES, type AnyVariableType, type DesignItem, type UnitLayout } from "@annotinder/contracts";
-import { type AnswerKeyQuestion } from "../units/AnswerKeyDialog";
+import {
+  CHECKABLE_TYPES,
+  type AnyVariableType,
+  type CheckQuestion,
+  type DesignItem,
+  type UnitLayout,
+} from "@annotinder/contracts";
+import type { AnswerKeyQuestion, CheckedQuestion } from "../units/AnswerKeyDialog";
 import { branchInner } from "../../../codebook/tree";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 
@@ -28,6 +34,13 @@ export function checkableQuestions(items: DesignItem[]): AnswerKeyQuestion[] {
       : [];
   });
 }
+
+/** The checked questions with the columns of their right answers (those without a column left out). */
+export const withColumns = (checkable: AnswerKeyQuestion[], checked: readonly CheckQuestion[]): CheckedQuestion[] =>
+  checkable.flatMap((q) => {
+    const column = checked.find((c) => c.question === q.name)?.answer;
+    return column ? [{ ...q, column }] : [];
+  });
 
 /** What "Right answers…" needs: the API and the loop's layout. */
 export interface AnswerKeyContext {

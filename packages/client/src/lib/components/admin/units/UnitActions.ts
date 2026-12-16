@@ -2,6 +2,7 @@ import { CircleCheck, Eye, FlaskConical, ListMinus, RotateCcw, Trash2 } from "lu
 import type { UnitKind } from "../../../design/unitKinds";
 import { listActions, type ListAction } from "../../lists/listAction";
 import type { ShownSet } from "./SetsBar";
+import type { AnswerKind } from "./AnswerKeyDialog";
 
 // What researchers do with units (docs/client.md, "Lists"): one unit from
 // its row's menu, or the selected units from the bar above the table.
@@ -19,7 +20,7 @@ export interface UnitHandlers {
   /** Makes units normal units or test units of a type. */
   onKind: (units: UnitRef[]) => void;
   /** The right answers of a check or practice unit (and the others of its kind). */
-  onAnswers: (unit: UnitRef, kind: "check" | "practice") => void;
+  onAnswers: (unit: UnitRef, kind: AnswerKind) => void;
   onRemoveFromSet: (set: ShownSet, units: UnitRef[]) => void;
   onReset: (units: UnitRef[]) => void;
   /** Units that aren't coded (`coded`: how many of the chosen ones are, and stay). */

@@ -1,14 +1,11 @@
 import { useMemo } from "react";
-import { TEST_SET, loopLayouts, unitLoops, type DesignItem, type UnitLayout } from "@annotinder/contracts";
+import { loopLayouts, unitLoops, type DesignItem, type UnitLayout } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDesignVersionQuery, useDesignVersionsQuery } from "../../../admin/queries";
-import { checkableQuestions } from "../unitLoop/helpers";
+import { checkableQuestions, withColumns } from "../unitLoop/helpers";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AnswerKeyDialog, type CheckedQuestion } from "./AnswerKeyDialog";
-
-/** The answer kinds the Units page writes: the right answers of check and practice units. */
-export type AnswerKind = "check" | "practice";
+import { AnswerKeyDialog, type AnswerKind, type CheckedQuestion } from "./AnswerKeyDialog";
 
 interface AnswerLoop {
   questions: CheckedQuestion[];
@@ -29,10 +26,7 @@ function useAnswerLoop(client: ResearcherApi, kind: AnswerKind): AnswerLoop | nu
     if (versions.length > 0 && !latest) return undefined;
     const loops = unitLoops(latest?.items ?? []).map(({ loop }) => {
       const checked = (kind === "check" ? loop.units?.checkAnswers : loop.units?.practiceAnswers)?.questions ?? [];
-      const questions = checkableQuestions(loop.children as DesignItem[]).flatMap((q) => {
-        const column = checked.find((c) => c.question === q.name)?.answer;
-        return column ? [{ ...q, column }] : [];
-      });
+      const questions = withColumns(checkableQuestions(loop.children as DesignItem[]), checked);
       return { questions, layout: loopLayouts(loop.children)[0] ?? { template: "" } };
     });
     return loops.find((l) => l.questions.length > 0) ?? null;
@@ -76,9 +70,7 @@ export function UnitAnswersDialog({
   return (
     <AnswerKeyDialog
       client={client}
-      group={TEST_SET}
-      set={kind}
-      what={kind}
+      kind={kind}
       questions={loop.questions}
       layout={loop.layout}
       startUnit={unitId}
