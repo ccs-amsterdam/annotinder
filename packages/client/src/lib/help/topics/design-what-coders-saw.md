@@ -18,11 +18,16 @@ its design version, so a reworded question stays traceable. See
 
 ## Unit versions
 
-Replacing a coded unit (same id, with the extra tick) and deploying makes
-a new **unit version** for later coders; earlier answers keep theirs. This
-matters for [spans](span.md), whose positions refer to the text they were
-made on. Unit edits make no version until deployed; deleting a unit with
-answers keeps its versions for those answers.
+A **unit version** holds the fields the deployed design uses: what
+coders see, the texts of span questions, and the right answers. Replacing
+a coded unit (same id, with the extra tick) and deploying makes a new
+version for later coders when one of those fields changed; earlier answers
+keep theirs. A change to another column (a note) makes no new version. A
+design that starts using another column makes new versions, at that
+deploy, of the units with a value in it. This matters for
+[spans](span.md), whose positions refer to the text they were made on.
+Unit edits make no version until deployed; deleting a unit with answers
+keeps its versions for those answers.
 
 ## Answers are not rewritten
 
