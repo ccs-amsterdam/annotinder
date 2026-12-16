@@ -30,7 +30,11 @@ export interface ErrorFields {
  * address (`anonymous_start`) and the study's contact address (`coder_has_session`).
  */
 export function errorFields(err: unknown): ErrorFields {
-  const { studyId, email, contactEmail } = (err ?? {}) as { studyId?: unknown; email?: unknown; contactEmail?: unknown };
+  const { studyId, email, contactEmail } = (err ?? {}) as {
+    studyId?: unknown;
+    email?: unknown;
+    contactEmail?: unknown;
+  };
   return {
     error: err instanceof Error ? err.message : String(err),
     errorCode: errorCodeOf(err),

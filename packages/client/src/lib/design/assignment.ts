@@ -26,10 +26,7 @@ const WHOSE: Record<Distribution["mode"], string> = {
 };
 
 /** A unit block's units in one line: whose they are (the study's distribution, narrowed by the groups), and the block's part. */
-export function shareSummary(
-  { mode, groupSets }: Pick<LoopUnitsContext, "mode" | "groupSets">,
-  part?: string,
-): string {
+export function shareSummary({ mode, groupSets }: Pick<LoopUnitsContext, "mode" | "groupSets">, part?: string): string {
   const whose = WHOSE[mode] + (groupSets.length > 0 ? `, of their groups (${groupSets.join(", ")})` : "");
   if (part === undefined) return `${whose}.`;
   return `${whose}; this block only those of part “${part}”.`;

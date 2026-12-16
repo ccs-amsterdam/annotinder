@@ -9,7 +9,15 @@ import type {
   UnitData,
   VariableValue,
 } from "@annotinder/contracts";
-import { buildScope, collectQuestions, groupValueName, itemName, loopDependencies, loopStops, unitLoops } from "@annotinder/contracts";
+import {
+  buildScope,
+  collectQuestions,
+  groupValueName,
+  itemName,
+  loopDependencies,
+  loopStops,
+  unitLoops,
+} from "@annotinder/contracts";
 import { findEnd } from "./items";
 
 /**
