@@ -11,9 +11,9 @@ afterEach(cleanup);
 
 const PARTS: SetGroupResponse = { name: "part_set", sets: [{ name: "pre", unitIds: [1], ordered: false }] };
 
-function dialog(from = {}) {
+function dialog(from = {}, divided = 2) {
   const divideUnits = vi.fn<(group: string, body: DivideUnits) => Promise<{ units: number }>>(async () => ({
-    units: 2,
+    units: divided,
   }));
   const onClose = vi.fn();
   withCache(<DivideUnitsDialog client={clientWith({ divideUnits })} target="parts" from={from} onClose={onClose} />, [
@@ -65,5 +65,12 @@ describe("dividing units", () => {
         expect.objectContaining({ units: { from: "ids", ids: [2, 3, 4] }, sets: ["pre"] }),
       ),
     );
+  });
+
+  it("says when no unit was divided, and stays open", async () => {
+    const { onClose } = dialog({}, 0);
+    fireEvent.click(screen.getByRole("button", { name: "Split into parts" }));
+    expect(await screen.findByText("No units to divide.")).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
