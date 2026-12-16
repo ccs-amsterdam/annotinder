@@ -28,6 +28,12 @@ const PARAMS = {
   design_invalid: { issues: z.array(DesignIssueSchema) },
   /** The design uses unit fields it doesn't declare. */
   undeclared_fields: { fields: Names },
+  /** A unit field's type doesn't fit how the design uses it (contracts `fieldTypeMisfits`). */
+  field_type_unfit: {
+    field: z.string(),
+    type: z.string(),
+    use: z.enum(["options", "span", "image", "audio", "video"]),
+  },
   /** Coders code their own units, but there is no `coder_set` column. */
   no_coder_set: {},
   /** The study's way of getting units doesn't fit who its coders are (the Coders page). */
@@ -138,6 +144,16 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 const or = (words: string[]) =>
   words.length > 1 ? `${words.slice(0, -1).join(", ")} or ${words.at(-1)}` : (words[0] ?? "");
 
+/** A field whose type doesn't fit its use, and what it needs. */
+function fieldTypeUnfitText({ field, type, use }: DeployIssueOf<"field_type_unfit">["params"]): string {
+  const fix = "Change its type (Units, Fields) or the design.";
+  if (use === "options")
+    return `A question takes options from unit field '${field}', which is ${type}: options come from a list field. ${fix}`;
+  if (use === "span")
+    return `A span question selects text in unit field '${field}', which is ${type}: spans are selected in text. ${fix}`;
+  return `The design shows unit field '${field}' as ${use} (::${use}), but it is ${type}: that needs links, in a field of type ${use} or text. ${fix}`;
+}
+
 /** An issue as plain text (no coders, no unit ids: those are in `coders` and `units`). */
 export function deployIssueText(issue: DeployIssue): string {
   switch (issue.code) {
@@ -150,6 +166,8 @@ export function deployIssueText(issue: DeployIssue): string {
     }
     case "undeclared_fields":
       return `The design uses unit fields it doesn't declare: ${issue.params.fields.join(", ")}.`;
+    case "field_type_unfit":
+      return fieldTypeUnfitText(issue.params);
     case "no_coder_set":
       return "Each coder codes their own units, but the units have no coder_set column yet, which says who codes which units: make one.";
     case "distribution_invalid":

@@ -182,6 +182,9 @@ under one version.
 - **A unit version holds the fields the design uses**: changing another
   column makes no new version; a design that starts using a column makes
   new versions of the units with a value in it.
+- **A deploy warns when a unit field's type doesn't fit its use**: options
+  from a field that isn't a list, spans in one that isn't text, `::image`
+  (`::audio`, `::video`) on one that isn't that kind or text.
 - The data download has `sets.csv` (a row per unit per set); set columns
   leave `units.csv`. `annotations.csv` has `unit_assigned`: whether the
   coder would get the unit now.

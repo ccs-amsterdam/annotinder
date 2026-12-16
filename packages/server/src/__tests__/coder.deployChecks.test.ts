@@ -171,4 +171,27 @@ describe("deploy checks of the columns with a role", () => {
       "The right answers in answer_sentiment_main are also shown or used in the unit blocks: coders get them with every unit. Show another column instead.",
     );
   });
+
+  it("warn about a unit field whose type doesn't fit its use", async () => {
+    const typed = {
+      ...loop({}),
+      children: [
+        // A text field of links shows as media
+        { type: "layout", template: "$unit.headline::image\n\n$unit.text" },
+        {
+          ...sentimentQuestion,
+          name: "sentiment_main",
+          variable: { ...sentimentQuestion.variable, optionsFrom: { from: "$unit.text" } },
+        },
+      ],
+    };
+    expect(await deploy([typed])).toEqual([
+      "A question takes options from unit field 'text', which is text: options come from a list field. Change its type (Units, Fields) or the design.",
+    ]);
+    expect(issues[0]).toEqual({
+      code: "field_type_unfit",
+      severity: "warning",
+      params: { field: "text", type: "text", use: "options" },
+    });
+  });
 });

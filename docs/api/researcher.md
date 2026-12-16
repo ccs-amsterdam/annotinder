@@ -1472,7 +1472,10 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
 1. check that the design version passes validation (issue
    `design_invalid`, its params the design's `issues`: drafts
    may be saved with issues, coders only get valid designs), that it
-   declares the unit fields it uses (`undeclared_fields`), and
+   declares the unit fields it uses (`undeclared_fields`; a warning,
+   `field_type_unfit`, for a field whose type doesn't fit its use:
+   options from a list, spans in text, `::image` and the like in that
+   kind or text), and
    check the draft distribution against the study's kind
    (`distribution_invalid`), and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
@@ -1521,7 +1524,7 @@ database ids (`units.id`; at most 1000 units, `params.count` says how
 many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
-`undeclared_fields`, `no_coder_set`, `distribution_invalid`, `coders_without_email`,
+`undeclared_fields`, `field_type_unfit`, `no_coder_set`, `distribution_invalid`, `coders_without_email`,
 `groups_unknown`, `groups_in_team`, `coder_details_in_team`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `answers_shown`, `loop_removed`, `loop_reopens`, `redirect_unset`,

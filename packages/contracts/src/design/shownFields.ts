@@ -1,7 +1,8 @@
 import { unitLoops, type UnitLoopItem } from "./item.js";
 import { forEachItem } from "./walk.js";
 import { PART_SET, type RoleColumn } from "../sets.js";
-import { UNIT_BUILTINS } from "../unitFields.js";
+import { UNIT_BUILTINS, type UnitFieldType } from "../unitFields.js";
+import { isMediaKind, type MediaKind } from "../media.js";
 import { extractReferences, type Reference } from "./references.js";
 import { expandSnippets } from "./snippets.js";
 import { loopSnippets } from "./layoutItems.js";
@@ -189,4 +190,51 @@ function scriptCount(loop: UnitLoopItem, field: string): number {
 export function undeclaredFields(items: readonly unknown[], declared: readonly { name: string }[]): string[] {
   const names = new Set(declared.map((f) => f.name));
   return [...fieldUsage(items).keys()].filter((f) => !names.has(f) && !UNIT_BUILTINS.includes(f));
+}
+
+/** A use of a unit field that needs a type: options from it, a span question selecting in it, a layout showing it as media. */
+export type TypedFieldUse = "options" | "span" | MediaKind;
+
+/** A declared field whose type doesn't fit a use the design makes of it. */
+export interface FieldTypeMisfit {
+  field: string;
+  type: UnitFieldType;
+  use: TypedFieldUse;
+}
+
+/** Whether a field of `type` fits a use: options need a list, spans text, media its kind (or text, a link). */
+function fitsUse(type: UnitFieldType, use: TypedFieldUse): boolean {
+  if (use === "options") return type === "list";
+  if (use === "span") return type === "text";
+  return type === use || type === "text";
+}
+
+/** The unit fields a design uses in a way that needs a type, with those uses. */
+function typedFieldUses(items: readonly unknown[]): Map<string, Set<TypedFieldUse>> {
+  const uses = new Map<string, Set<TypedFieldUse>>();
+  const add = (field: string, use: TypedFieldUse) => uses.set(field, (uses.get(field) ?? new Set()).add(use));
+  for (const { loop } of unitLoops(items)) {
+    for (const ref of loopReferences(loop, (f) => add(f, "span")))
+      if (ref.ns === "unit" && ref.suffix && isMediaKind(ref.suffix)) add(ref.path[0], ref.suffix);
+    forEachItem(loop.children, (item) => {
+      const from = (item as { variable?: { optionsFrom?: { from?: unknown } } }).variable?.optionsFrom?.from;
+      if (typeof from === "string" && from.startsWith("$unit.")) add(from.slice("$unit.".length), "options");
+    });
+  }
+  return uses;
+}
+
+/**
+ * Declared unit fields whose type doesn't fit how the design uses them
+ * (fields it doesn't declare are `undeclaredFields`).
+ */
+export function fieldTypeMisfits(
+  items: readonly unknown[],
+  declared: readonly { name: string; type: UnitFieldType }[],
+): FieldTypeMisfit[] {
+  const types = new Map(declared.map((f) => [f.name, f.type]));
+  return [...typedFieldUses(items)].flatMap(([field, uses]) => {
+    const type = types.get(field);
+    return type ? [...uses].filter((use) => !fitsUse(type, use)).map((use) => ({ field, type, use })) : [];
+  });
 }

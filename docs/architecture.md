@@ -825,7 +825,8 @@ Everything is a draft until deployed: the design, the units, the set
 columns and the distribution (§6.3). A preview runs the draft; a deploy makes it live. The design
 declares its unit fields (`units.fields`: name and type, e.g. `text`,
 `image`, `list`); uploads are checked against them, and deploying checks every
-field the design uses exists.
+field the design uses exists, and warns when its type doesn't fit the use
+(contracts `fieldTypeMisfits`).
 
 - **Values** (`unit_values`): each field value once per study, by content
   (sha256). Field names are numbered per study (`unit_field_names`).

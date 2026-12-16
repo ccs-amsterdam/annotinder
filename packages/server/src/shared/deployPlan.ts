@@ -7,6 +7,7 @@ import {
   redirectSettings,
   splitIssues,
   undeclaredFields,
+  fieldTypeMisfits,
   type DeployIssue,
   type Distribution,
   type DeploymentChanges,
@@ -111,10 +112,11 @@ async function planChecks(
   const designIssues = designErrors(items, participantParam);
   if (designIssues.length > 0 || !itemsValid(items, participantParam))
     return [deployIssue("design_invalid", { issues: designIssues })];
-  const undeclared = undeclaredFields(items, designVersionUnits(version).fields);
+  const { fields } = designVersionUnits(version);
+  const undeclared = undeclaredFields(items, fields);
   if (undeclared.length > 0) return [deployIssue("undeclared_fields", { fields: undeclared })];
 
-  const issues: DeployIssue[] = [];
+  const issues = fieldTypeMisfits(items, fields).map((misfit) => deployIssue("field_type_unfit", misfit));
   // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
   const live = !body.units && !!previous;
   // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)

@@ -8,6 +8,7 @@ import {
   rightAnswerColumns,
   shownAnswerColumns,
   usedUnitFields,
+  fieldTypeMisfits,
 } from "./shownFields.js";
 import { designGroupSets } from "./assignment.js";
 
@@ -172,5 +173,46 @@ describe("the group sets a design reads", () => {
         { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "{{$coder.groups.topic.label}}" }] },
       ]),
     ).toEqual(["framing", "topic"]);
+  });
+});
+
+describe("fieldTypeMisfits", () => {
+  const items = [
+    {
+      type: "unit_loop",
+      id: "loop_1",
+      children: [
+        { type: "layout", template: "$unit.photo::image $unit.clip::video {{$unit.body}}" },
+        {
+          type: "question",
+          name: "topic",
+          variable: { type: "nominal", question: "?", options: [], optionsFrom: { from: "$unit.topics" } },
+        },
+        { type: "question", name: "actors", variable: { type: "span", question: "?", fields: ["body"], options: [] } },
+      ],
+    },
+  ];
+
+  it("accept a list for options, text for spans, and the kind or text for media", () => {
+    const fields = [
+      { name: "photo", type: "image" },
+      { name: "clip", type: "text" },
+      { name: "body", type: "text" },
+      { name: "topics", type: "list" },
+    ] as const;
+    expect(fieldTypeMisfits(items, fields)).toEqual([]);
+  });
+
+  it("list the fields whose type doesn't fit a use, not fields it doesn't declare", () => {
+    const fields = [
+      { name: "photo", type: "audio" },
+      { name: "clip", type: "number" },
+      { name: "body", type: "list" },
+    ] as const;
+    expect(fieldTypeMisfits(items, fields)).toEqual([
+      { field: "body", type: "list", use: "span" },
+      { field: "photo", type: "audio", use: "image" },
+      { field: "clip", type: "number", use: "video" },
+    ]);
   });
 });
