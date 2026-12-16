@@ -29,6 +29,16 @@ When you make (or copy) the study, choose **A crowd** as who the coders are.
 - Everyone starts from one link. You can share it yourself, or have a panel company invite many coders at once.
 - A panel's link can carry a participant id: on the **Coders** page, under **How do coders take part?**, choose **Individual links with a participant id**.
 
+## Unit groups {#crowd-groups}
+
+<!-- page: Coders, state: crowd-groups, mark: unit-groups -->
+
+A crowd's coders can each get a group of the units: answer **Assign coders to unit groups?** with **Yes**, on the **Coders** page.
+
+- **Assign groups…** (**Reassign groups…** once there are groups): **Divide the units into groups**, or **Make them from a column of the units**.
+- Here: the group set **half**, with groups `a` and `b`. Each coder gets a group at their first unit block, the one with the fewest coders first, and codes its units.
+- The design can read a coder's group: `$coder.groups.half`. More in [Unit groups](coders-and-progress.md#unit-groups).
+
 ## Units that still need coders {#crowd-queue}
 
 <!-- page: Coders, state: crowd-queue, mark: divide-numbers -->
@@ -38,7 +48,7 @@ When many coders each code a few units, set **How are units divided?** to **Auto
 - Then recruit coders. Each new coder gets units that still need coders.
 - This codes many units with little work: you never divide units yourself.
 - On the **Coders** page, set how many coders each unit gets, at least and at most: here 3 to 5. Every unit gets 3 first; then coders get units up to 5. You can change this while the study runs.
-- **Units in a batch** decides what you have if you stop early. Empty, every unit gets its first coder before any gets a second (the least bias). With a batch, units are done along the way. Here: batches of 50.
+- **Units in a batch** decides what you have if you stop early. Empty, every unit gets its first coder before any gets a second (the least bias). With a batch, units are done along the way. Here: batches of 4.
 
 ## No sign-in {#crowd-anonymous}
 
@@ -62,7 +72,7 @@ The **Links** page has the study's link. Share it, or give it to whoever recruit
 
 <!-- page: Continue, state: crowd-deployed -->
 
-To continue on another device, a coder opens **Continue on another device** on the coding screen.
+To continue on another device, a coder opens **Continue on another device** (top right on the coding screen), or **Stop for now** in their menu.
 
 - The continue link (or its QR code) opens their session there.
 - They see which devices have their session, and can remove one.

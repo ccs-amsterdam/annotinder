@@ -40,6 +40,7 @@ A panel adds values to the link, such as the participant's id: `?pid=123`.
 
 - Here: some coders see the headline only, others the headline and its body.
 - The condition is in the data as an answer: `version`.
+- In a unit block, **Random groups** draw a group for each unit instead: `$var.<name>` in that block. More in [Random groups](random-condition.md#in-a-unit-block).
 
 ## How the unit looks, per group {#condition-layout}
 

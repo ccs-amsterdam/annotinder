@@ -49,7 +49,7 @@ export function CreateSetMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="outline" className="gap-1.5" disabled={disabled}>
+        <Button data-guide="create-set" size="sm" variant="outline" className="gap-1.5" disabled={disabled}>
           <Plus className="h-3.5 w-3.5" />
           Create special set…
           <ChevronDown className="h-3.5 w-3.5" />

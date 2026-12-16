@@ -9,9 +9,9 @@ order: 1
 
 Units are what coders code: here, news headlines.
 
-- On the **Units** page, click **Upload CSV**.
-- Each column becomes a field of the units: here **headline** and **body**.
-- A column with ids is useful, but not needed: AnnoTinder can create them.
+- On the **Units** page, click **Upload CSV** and choose the file.
+- **Id column**: the column with the units' ids, or **Make random ids**.
+- Every other column is data: a field of the units, with its type. Here **headline** and **body**, both text.
 
 ## Add a unit block {#loop}
 
@@ -75,10 +75,22 @@ A crowd chooses between **Everyone codes all units** and **Automatically divide 
 
 <!-- page: Coders, state: sets, mark: assign-units -->
 
-On the **Coders** page, add the coders by email address. In the coders table, **+** gives a coder units and **−** takes uncoded units away; **Distribute units over the selected coders** gives every unit its coders at once. **Save** keeps the changes.
+On the **Coders** page, add the coders by email address. In the coders table, **+** gives a coder units and **−** takes uncoded units away. **Save** keeps the changes in the draft; deploying gives coders their units.
 
+- **Distribute units over the selected coders** gives every unit its coders at once: which units, in what order, and stratified by a column.
+- **Import assignments…** reads them from a CSV file, with `id` and `email`.
 - The table at the top counts the units by their number of coders: unassigned, assigned and done.
 - **Coders per unit** above 1 lets you check how well coders agree.
+
+## Sets from a column {#sets-from-column}
+
+<!-- page: Units, state: coder-column, mark: create-set -->
+
+Who codes which unit can also come with the units, as a column: here **coder**, with each unit's coder.
+
+- On the **Units** page, choose **Create special set…** → **From a column**, into the coder set, and **Make the sets**.
+- A value is an email address of a coder, or several in JSON: `["anna@uni.example", "bob@uni.example"]`.
+- The column stays as it is: changing the sets later doesn't change it. More in [Sets](sets.md).
 
 ## Deploy {#deploy}
 
@@ -103,7 +115,7 @@ These coders sign in with their email address, so you always know who coded what
 
 - Their answers are theirs: you can follow each coder's progress.
 - They can come back at any time to change answers.
-- When you add units for them, they get them the next time they open the study.
+- When you give them more units and deploy, their coding screen shows them at once.
 
 ## What coders see {#coding}
 
@@ -119,6 +131,7 @@ The **Results** page shows how far coders are, and their answers.
 
 - **Questions**: the answers per question.
 - **Agreement**: how well coders agree on units they both coded.
+- **Units** and **Coders**: the answers per unit, and each coder's progress.
 
 ## Download the data {#download}
 

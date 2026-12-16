@@ -42,6 +42,21 @@ export const SAMPLE_SETS: SetGroupResponse[] = [
   { name: "test_set", sets: [{ name: "overlap", unitIds: OVERLAP, ordered: false }] },
 ];
 
+/** Who codes each unit, as a column of the units could say it: a coder's email address (the overlap units: none). */
+export function sampleCoderOf(unitId: number): string {
+  const name = Object.keys(SETS).find((n) => SETS[n]!.includes(unitId));
+  return name ? `${name}@uni.example` : "";
+}
+
+/** A crowd's group set: two halves of the units, each coder codes one. */
+export const SAMPLE_GROUP_SET: SetGroupResponse = {
+  name: "half",
+  sets: [
+    { name: "a", unitIds: [1, 2, 3, 4, 5, 6], ordered: false },
+    { name: "b", unitIds: [7, 8, 9, 10, 11, 12], ordered: false },
+  ],
+};
+
 /** A coder as the Coders page lists them, with what they coded. */
 export function sampleCoder(name: string, done: number, deployed: boolean): CoderResponse {
   const assigned = SETS[name]!.length + OVERLAP.length;

@@ -77,7 +77,7 @@ function GroupsQuestion({
   const [chosen, setChosen] = useState(false);
   const yes = chosen || groupSets.length > 0;
   return (
-    <section className="flex flex-col gap-2">
+    <section data-guide="unit-groups" className="flex flex-col gap-2">
       <Question
         title="Assign coders to unit groups?"
         help={

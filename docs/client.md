@@ -1018,13 +1018,15 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     - `state`: the sample study after a step of the tutorial
       (`sampleStudy.ts`, `SAMPLE_STATES`, each state built on an earlier
       one): `start` (a team), `units`, `loop`, `topic`, `sets`,
-      `deployed`, `coded`; for a crowd `crowd-age`, `crowd`, `crowd-queue`,
-      `crowd-deployed`, `crowd-coded`; then the features' and layouts'
+      `coder-column`, `deployed`, `coded`; for a crowd `crowd-age`,
+      `crowd`, `crowd-groups`, `crowd-queue`, `crowd-deployed`,
+      `crowd-coded`; then the features' and layouts'
       states (`screening`, `comments`, `highlights`, `spans`, ...).
     - `mark`: the `data-guide` name of the element outlined (`tree`,
       `item-form`, `item-preview`, `upload-units`, `who-codes`,
-      `distribution`, `divide-numbers`, `assign-units`, `coders-table`, `deploy`, `links`,
-      `recruiter`, `download`, ...).
+      `distribution`, `divide-numbers`, `assign-units`, `unit-groups`,
+      `create-set`, `coders-table`, `deploy`, `links`, `recruiter`,
+      `download`, ...).
     - `select` (with `page: Design`): the item selected, by name or by its
       fixed key (`loop`, `layout`, `screening`).
   - The rest is the step's text, in Markdown as the help topics have it

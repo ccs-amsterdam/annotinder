@@ -111,6 +111,10 @@ test("the guide opens on the page's first slide, or where it was; each slide dra
   await page.getByRole("button", { name: "Guide" }).click();
   await expect(guide.getByRole("heading", { name: "How units are assigned to coders" })).toBeVisible();
 
+  // A crowd's unit groups, on its Coders page
+  await guide.getByRole("navigation", { name: "Guide" }).getByRole("button", { name: "Unit groups" }).click();
+  await expect(picture).toContainText("Assign coders to unit groups?");
+
   // The coding slide is the real coding screen, run in memory
   await guide
     .getByRole("navigation", { name: "Guide" })

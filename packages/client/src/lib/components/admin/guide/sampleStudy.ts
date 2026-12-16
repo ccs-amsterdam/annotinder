@@ -13,7 +13,7 @@ import {
   type UnitField,
   type UnitResponse,
 } from "@annotinder/contracts";
-import { SAMPLE_SETS, SAMPLE_HEADLINES } from "./sampleData";
+import { SAMPLE_GROUP_SET, SAMPLE_SETS, SAMPLE_HEADLINES, sampleCoderOf } from "./sampleData";
 import * as I from "./sampleItems";
 
 // The guide's sample study (docs/client.md §7, "Guide"): a small news
@@ -124,6 +124,15 @@ const STEPS = {
   loop: ["units", (s) => withItems(s, I.loop())],
   topic: ["loop", (s) => withItems(s, I.loop(I.TOPIC))],
   sets: ["topic", (s) => ({ ...s, coders: ["anna", "bob", "carla"], groups: SAMPLE_SETS })],
+  // Or: who codes which unit, in a column of the units
+  "coder-column": [
+    "sets",
+    (s) => ({
+      ...s,
+      fields: [...s.fields, { name: "coder", type: "text" }],
+      units: s.units.map((u) => ({ ...u, data: { ...u.data, coder: sampleCoderOf(u.id) } })),
+    }),
+  ],
   deployed: ["sets", deployed],
   coded: [
     "deployed",
@@ -132,13 +141,14 @@ const STEPS = {
   // A simple study with a crowd, who come by the link
   "crowd-age": ["topic", (s) => withItems(s, I.block(I.AGE), I.loop(I.TOPIC))],
   crowd: ["crowd-age", (s) => withKind(s, "crowd")],
+  "crowd-groups": ["crowd", (s) => ({ ...s, groups: [SAMPLE_GROUP_SET] })],
   "crowd-queue": [
     "crowd",
     (s) => ({
       ...s,
       distribution: {
         mode: "divided",
-        divide: { batchSize: 50, codersPerUnit: { min: 3, max: 5 } },
+        divide: { batchSize: 4, codersPerUnit: { min: 3, max: 5 } },
       },
     }),
   ],
