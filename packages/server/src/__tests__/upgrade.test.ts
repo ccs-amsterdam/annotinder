@@ -10,8 +10,8 @@ beforeEach(async () => {
 });
 
 describe("upgrading a database after its migrations", () => {
-  it("brings designs of an older format to the current one, deployed ones too; their invitation says who the coders are", async () => {
-    await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'team')");
+  it("brings designs of an older format to the current one, deployed ones too; their invitation gives a crowd its participant id", async () => {
+    await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'crowd')");
     await query(
       db,
       `INSERT INTO design_versions (study_id, format_version, items, session, immutable)

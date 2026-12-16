@@ -12,10 +12,14 @@ import { rows, type Db } from "./index.js";
 
 // Data steps (db/upgrade.ts): conversions of stored data that SQL says
 // badly, in TypeScript, each applied once (by name, recorded in
-// `data_steps`). A step belongs to a SQL migration (`after`: its index in
-// migrations/meta/_journal.json) and runs on the schema as of that
-// migration's release. Steps are added at the end, never edited once
-// released; old ones can go once no database or export of theirs matters.
+// `data_steps`). They run after all SQL migrations, in this order, on the
+// current schema: a step reads and writes what the migrations left, and
+// where a migration has decided something (such as a study's kind), a step
+// keeps to it. A step belongs to a SQL migration (`after`: its index in
+// migrations/meta/_journal.json): a study export made after that migration
+// doesn't need it (upgradeImported). Steps are added at the end, never
+// edited once released; old ones can go once no database or export of
+// theirs matters.
 
 export interface DataStep {
   /** Unique, never reused. */
@@ -52,16 +56,17 @@ export const DATA_STEPS: readonly DataStep[] = [
     },
   },
   {
-    // Who codes and dividing units were the design's (format 2, 0.10): they are the study's now. Read from the
-    // designs before they are upgraded: the latest design for the draft, the deployed one for the deployment
+    // A crowd's link and dividing units were the design's (format 2, 0.10): they are the study's now. Read from
+    // the designs before they are upgraded: the latest design for the draft, the deployed one for the deployment.
+    // Whether a study is a team or a crowd is migration 0010's (also from these designs)
     name: "0003_study_settings",
     after: 3,
     run: async (db) => {
-      // The deployed design last: who codes in it wins
+      // The deployed design last: a crowd's link as deployed wins
       const designs = (await settingDesigns(db)).sort((a, b) => Number(a.deployed) - Number(b.deployed));
       for (const design of designs) {
         const settings = formatSettings({ items: design.items, session: design.session }, design.format_version);
-        if (settings?.kind) await applyKind(db, design.study_id, settings);
+        if (settings?.kind === "crowd") await applyCrowd(db, design.study_id, settings);
         if (settings?.distribution) await applyDistribution(db, design, settings);
       }
     },
@@ -345,14 +350,12 @@ function settingDesigns(db: Db): Promise<SettingDesign[]> {
   );
 }
 
-/** Who codes in a 0.10 design, as the study's: a team or a crowd, with a crowd's participant id and most coders. */
-async function applyKind(db: Db, studyId: number, settings: FormatSettings): Promise<void> {
-  const crowd = settings.kind === "crowd";
-  const param = crowd && settings.participantParam ? JSON.stringify(settings.participantParam) : null;
-  const most = crowd ? (settings.maxCoders ?? null) : null;
+/** A 0.10 design's crowd link, as a crowd study's: its participant id (none: a single link) and most coders. */
+async function applyCrowd(db: Db, studyId: number, settings: FormatSettings): Promise<void> {
+  const param = settings.participantParam ? JSON.stringify(settings.participantParam) : null;
   await db.execute(
-    sql`UPDATE "studies" SET "kind" = ${settings.kind}, "participant_param" = ${param}::jsonb, "max_coders" = ${most}
-        WHERE "id" = ${studyId}`,
+    sql`UPDATE "studies" SET "participant_param" = ${param}::jsonb, "max_coders" = ${settings.maxCoders ?? null}
+        WHERE "id" = ${studyId} AND "kind" = 'crowd'`,
   );
 }
 

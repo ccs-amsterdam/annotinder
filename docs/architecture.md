@@ -980,7 +980,8 @@ transaction.
 - **Upgrades** (`db/upgrade.ts`): after the SQL migrations, the **data
   steps** the database hasn't had run (`db/dataSteps.ts`: conversions in
   TypeScript, each once, recorded in `data_steps`, each belonging to the
-  migration it follows), then every design version of an older format is
+  migration it follows; they run after all migrations, on the current
+  schema, and keep to what the migrations decided), then every design version of an older format is
   brought to the current one by the design upgrade chain (contracts
   `design/upgrade.ts`), deployed versions too. SQL migrations never touch
   design JSON: the chain is the one place that converts designs, for the

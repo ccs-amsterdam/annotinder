@@ -15,7 +15,8 @@ under one version.
   of the database first: `docs/plans/pilot-upgrade-0.11.md`.
 - **Every study becomes a team or a crowd** (migrations `0004_joining`,
   `0006_link_ways` and `0010_team_or_crowd`). An expert study becomes a
-  team (its coders sign in), a crowd study stays a crowd (with its
+  team (its coders sign in), as does a study with expert coders or with
+  them in its latest design; a crowd study stays a crowd (with its
   participant id parameter and maximum of coders); expert coders become
   coders "added by you", a crowd's coders ones who came by the link. Each
   study has one way of getting units, of its kind's: a team's coders get
@@ -29,7 +30,7 @@ under one version.
   goes. Migration `0012_crowd_groups` adds a study's contact address and
   how a crowd's coders are balanced over its group sets (`contact_email`,
   `group_balance`), and makes a crowd's individual links always need the
-  participant id.
+  participant id: a crowd where it was optional gets a single link.
 - **Pseudonyms become pseudo-IDs** (migration `0013_coder_pseudo_id`, data
   step `0013_pseudo_id`): `coders.pseudonym` is `pseudo_id`, the coders'
   details from the link are `url_details`, and `$session.pseudonym` in
