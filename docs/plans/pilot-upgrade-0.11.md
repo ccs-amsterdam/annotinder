@@ -1,121 +1,96 @@
 # Updating the pilot server to 0.11
 
-How to move the pilot server from its release (0.10.0, or 0.9.0) to 0.11:
+How to move the pilot server from its release (0.10, or 0.9.0) to 0.11:
 what changes for the people using it, how to try it first, and the steps
 on the day. The general steps for an update are in `hosting.md`,
 "Updating"; this is what 0.11 adds to them.
 
 ## In short
 
-- **The database update itself is safe.** The migrations and the steps after
-  them were run on databases as 0.9.0 and 0.10.0 left them, with data, and
-  nothing in them can fail on data those releases wrote. There is no way
-  back without the dump taken before the update.
+- **The database update itself is safe.** The migrations and the data
+  steps after them were run on databases as 0.9.0 and 0.10 left them, with
+  data, and no coder, session or answer is lost. There is no way back
+  without the dump taken before the update.
 - **Nothing changes for whoever runs the server.** `.env`, `compose.yml`, the
   proxy and the login provider stay as they are.
-- **0.11 has no expert studies and crowd studies.** A study has a setting
-  for how coders join (signed in, or by a link), and each coder their own
-  way of getting units. The update gives every study and coder the
-  setting that matches what they were ("What the update makes of studies
-  and coders").
-- **Studies joined by a link (0.10's crowd studies) keep running.** Their
-  link, sessions and settings carry over.
-- **Studies whose coders sign in (0.10's expert studies) need work from
-  their researchers** (below): personal coder links stop working, and
-  every such coder signs in with the email address the study has for
-  them.
+- **Every study becomes a team or a crowd**, fixed from then on. 0.10's
+  expert studies are teams, its crowd studies crowds.
+- **Crowd studies keep running**: their link, sessions and settings carry
+  over.
+- **Team studies need work from their researchers** (below): personal
+  coder links stop working, and every coder signs in with the email
+  address the study has for them.
 - **Open browser tabs** (researchers and coders) should be reloaded after the
   update: an old tab runs the old client.
 
 ## What the update makes of studies and coders
 
-The migration `0004_joining` and the data step after it
-(`0004_link_conditions`) set these; nobody chooses anything at the update.
+Nobody chooses anything at the update.
 
 | In 0.10 | In 0.11 |
 | --- | --- |
-| A study with expert coders | **How coders join**: **Sign in by email** (`join: {"signIn": true}`). Without a saved distribution its draft becomes **A set per coder** (`own`), as it was for expert coders |
-| A crowd study | **How coders join**: **By a link, without signing in**, with its participant id parameter and its maximum of coders |
-| A study that hadn't chosen | Not chosen: it can't be deployed until its researchers choose, on the **Coders** page |
-| An expert coder | A coder **Added by you** (`joined_by: invited`), with their name and email address |
-| A crowd's coder | A coder who joined by the link: **Participant id** (`participant_id`) if they came with one, else **Public link** (`public`) |
-| Which units a coder gets | Each coder gets units as the study's deployed distribution says (a study never deployed: its draft, else all units). From here on it is the coder's own: a later change of the study's distribution is for coders who join after it, and asks what happens to those who are in |
-| A deployed study | The deployment keeps how coders joined at the update, and the numbers of its divided distribution, if it had one |
-| A finished session | `first_completed` is when it ended as complete |
-| An experiment whose condition came from a URL parameter (`draw: url_param`) | A balanced experiment with that parameter (`draw: balanced`, `param`): the link's value is the condition, and a coder whose link has none is drawn one, where 0.10 refused them. Conditions assigned before the update are marked `link` for these experiments, `drawn` for the others (the results' `<experiment>.assigned`) |
+| A study with expert coders (as deployed, in its latest design, or with expert coders added) | **A team** |
+| Any other study (a crowd, or who codes not chosen) | **A crowd** |
+| A crowd whose participant id was required | **Individual links with a participant id**, the same parameter and pattern |
+| A crowd whose participant id was optional | **A single link**. Coders who came with an id keep it |
+| A crowd's maximum of coders | The study's **At most … coders** |
+| An expert coder | A team coder, with their name and email address |
+| A crowd's coder | A crowd coder, with their participant id if they came with one |
+| Personal coder links | Gone. A deployed study without a link gets one |
+| A loop that divided units | **Automatically divide units**, with its numbers (the first such loop's, for the whole study). "Cover all units first" is a window of all units, "finish units first" a batch of 1 |
+| No divided units | A team: **I assign them**; a crowd: **Everyone codes all units** |
+| "Until coders agree" | A **Stop this unit** item at the end of the unit block (reason `agreed`) |
+| Random groups that selected units | In a crowd: a group set of the same name, with each coder's group; in a team, a deploy issue asks to remove them |
+| An experiment whose condition came from a URL parameter | A balanced experiment that the parameter sets: a coder whose link has none is drawn one |
 
-No coder, session or answer is deleted or moved. In 0.11 the first deploy
-fixes nothing: how coders join and the distribution can be changed while
-a study runs, and no deploy deletes coders.
+Every design is brought to the current format at the server's start,
+deployed ones too: no redeploy is needed. Responsive layouts become fixed
+ones.
 
 ## What changes for a running study
 
-### Coders who sign in (0.10's expert coders)
+### A team
 
-- **Personal links stop working.** A study that used them gets one new link
-  (with a new address) at the update: the study's link, on the **Links**
-  page. Researchers send it to their coders.
-- **Every one of these coders signs in**, with the same login as researchers use,
-  and a confirmed email address that matches the one on the study's
-  **Coders** page. That address picks up the coder's work, on any device.
-- **A coder without an email address on record can't start on a new device.**
-  The researcher adds the address on the **Coders** page; the study can't be
-  deployed again until every coder with a set of units has one.
-- **A coder who is already coding on a device goes on** there, also from the
-  old link, until the browser's cookie is gone.
-- **Coders need an account at the login provider.** If some coders can't log
-  in there (no institutional account), that study can't go on with sign-in
-  on 0.11: those coders could only join by a link instead (**How coders
-  join**), as new coders, without their sets and their earlier work. Check
-  this before the update.
+- **Personal links stop working.** Coders open the study's link (on
+  **Links**) or find the study on their **Code** page.
+- **Every coder signs in**, with the same login as researchers use, and a
+  confirmed email address that matches the one on the study's **Coders**
+  page. That address picks up the coder's work, on any device.
+- **A coder without an email address can't go on**, also on the device
+  they were coding on, until the researchers add the address on the
+  **Coders** page.
+- **A coder with an email address who is coding on a device goes on there**
+  without signing in, until the browser's cookie is gone.
+- **Coders need an account at the login provider.** Coders who can't log in
+  there (no institutional account) can't go on in a team. Check this
+  before the update.
 
-### Coders who joined by a link (0.10's crowd)
+### A crowd
 
-- Sessions go on: the same link, device and settings (participant id
-  parameter, maximum number of coders).
-- **They don't sign in.** Coders who signed in to continue on
-  another device use a continue link now (on the coding screen).
-- **Stopping for good gives a deletion link.** A coder who stops gets a
-  link to ask for their answers to be deleted, then or later, instead of a
-  tick box when quitting. Requests made before the update stay.
-- **Transfer links of 0.10 stop working** (they lasted 15 minutes anyway).
-
-### Designs
-
-- Every design is brought to the new format at the server's start, deployed
-  ones too: no redeploy is needed.
-- **Responsive layouts become fixed ones.** Coders on a phone see the same
-  layout as on a laptop.
-- **How coders join and how units are divided move from the design to the study**
-  (the **Coders** page). A deployed study keeps what its design said.
-- **An experiment that took its condition from a URL parameter** becomes a
-  balanced one that the parameter sets (the table above).
-- **One risk:** in 0.10 each unit loop could divide its units its own way;
-  0.11 has one distribution per study. A design with more than one loop
-  that divided units keeps the first loop's settings for all loops. The
-  query below finds such designs.
-- **Shared queues become random**: "cover all units first" becomes
-  **Random** (every unit a first coder, in a random order instead of the
-  set order); "finish units first" becomes **Random, in batches** of 1.
-  New studies choose one of the two.
+- Sessions go on: the same link, device and settings.
+- **A crowd whose participant id was optional has a single link**: anyone
+  with it can take part, with or without the id. To go back to individual
+  links, choose them on **Coders** (a link without the id then doesn't
+  start).
+- **Coders who signed in to continue on another device** use a continue
+  link (on the coding screen). Transfer links of 0.10 stop working.
+- **Stopping for good gives a deletion link**, then or later. Requests made
+  before the update stay.
 
 ### Scripts and AI assistants
 
-- `POST /study/:id/coders` needs `email` (`name` is optional); the coder API's
-  `/transfer` and `/names` are gone; links have no `params`. How coders
-  join and the distribution are set on the study (`PUT /study/:id` with
-  `join`, `PUT /study/:id/distribution` with `{ "distribution": … }`), not
-  in the design: a design sent with them in it loses them.
-- A study has no `coderKind`, `crowd` or `coderSignup`, and a coder no
-  `kind`: read `join` and `joinedBy` instead. `POST /quit` takes no body
-  and returns a deletion key. The results have new columns (`joined_by`,
-  `coder_units`, `coder_blocked`, `first_completed`, `<experiment>.assigned`).
-  `CHANGELOG.md` lists every change; `docs/api/` has the details.
+- A study has `kind` (`team` or `crowd`), `participantParam` and
+  `maxCoders`; no `coderKind`, `crowd` or `coderSignup`. A coder has
+  `joinedBy`, not `kind`. `POST /study/:id/coders` needs `email`.
+- The way of getting units is the study's (`PUT /study/:id/distribution`),
+  not the design's: a design sent with it loses it.
+- `CHANGELOG.md` lists every change; `docs/api/` has the details.
 
 ## Before the update: look at the pilot's data
 
-Run these on the pilot's database (or on a restored copy). They return
-counts and ids only, so their output can be shared without personal data.
+Run these on the pilot's database before the update (or on a restored
+copy). They return counts and ids only, so their output can be shared
+without personal data.
 
 ```bash
 cd /opt/annotinder
@@ -123,33 +98,30 @@ docker compose exec db psql -U annotinder -d annotinder
 ```
 
 ```sql
--- The release the database is at: 2 is 0.9.0, 3 is 0.10.0, 5 is 0.11 (the server's: GET /api/health)
+-- The release the database is at: 2 is 0.9.0, 3 is 0.10, 15 is 0.11 (the server's: GET /api/health)
 SELECT count(*) FROM drizzle.__drizzle_migrations;
 
 -- Studies per kind, and which are deployed
 SELECT s.coder_kind, count(*) AS studies, count(d.study_id) AS deployed
 FROM studies s LEFT JOIN deployments d ON d.study_id = s.id GROUP BY 1;
 
--- Expert coders without an email address, per study (they can't sign in)
+-- Expert coders without an email address, per study (they can't go on until they have one)
 SELECT study_id, count(*) FROM coders WHERE kind = 'expert' AND email IS NULL GROUP BY 1;
 
--- Studies with personal coder links (they get a new link)
-SELECT study_id, count(*) FROM links WHERE params ? 'coder' AND retired_at IS NULL GROUP BY 1;
+-- Studies with expert coders that aren't expert studies (they become teams)
+SELECT DISTINCT c.study_id FROM coders c JOIN studies s ON s.id = c.study_id
+WHERE c.kind = 'expert' AND s.coder_kind IS DISTINCT FROM 'expert';
 
--- Experiments that take their condition from a URL parameter (they become balanced ones)
-SELECT study_id, id FROM design_versions
-WHERE jsonb_path_exists(items, 'strict $.**.variable ? (@.draw == "url_param")');
+-- Crowd designs with an optional participant id (they become a single link)
+SELECT study_id, id FROM design_versions WHERE session->'invite'->'participantParam'->>'optional' = 'true';
 
--- Designs with more than one loop that divides units (see "One risk")
+-- Designs with more than one loop that divides units (the first loop's numbers are kept)
 SELECT study_id, id FROM design_versions
 WHERE (SELECT count(*) FROM jsonb_path_query(items, 'strict $.**.divide')) > 1;
 ```
 
-The second and third query are for a database before the update (0.11 has
-no `coder_kind` and no `kind`). With the answers, the researchers of each
-study with expert coders know what to do:
-add email addresses, check their coders can log in, and plan to send the
-new link.
+With the answers, the researchers of each team know what to do: add email
+addresses, check their coders can log in, and plan to send the link.
 
 ## Trying it first
 
@@ -165,15 +137,15 @@ The safest test is the real data on a copy of the server. Two ways:
    `ANNOTINDER_VERSION` to the branch's tag, start, and check:
    - the log says the migrations and data steps ran, and the server
      answers `/api/ready`;
-   - each study opens on every page; its **Coders** page says how coders
-     join, and the table how each coder joined and gets units;
-   - a coder who signs in can (a test account whose address you add to a
-     study) and sees their units; a study's link without sign-in starts.
+   - each study opens on every page, as a team or a crowd as the table
+     above says;
+   - a team coder who signs in (a test account whose address you add to a
+     study) sees their units; a crowd's link starts.
 2. **Locally, from a checkout**, without the login provider: restore the
    dump into a local Postgres and run
    `cd packages/server && DATABASE_URL=postgres://…/restored AUTH_DEV_MODE=1 pnpm dev`.
    In development mode `POST /api/auth/dev-login {"email": …}` signs anyone
-   in, so you can try being a coder who signs in.
+   in, so you can try being a team coder.
 
 **Should Claude get a copy of the database?** It would let it run the
 update on the real data and check every study, but the dump holds personal
@@ -186,15 +158,14 @@ above, and the log of a test run on your own test machine.
 1. **Release first.** Update to a release (0.11.0), not to the branch's
    image: a branch tag moves with every push.
 2. **Tell the researchers** when, and that open tabs need a reload. For
-   studies with expert coders: that coders will sign in, and the new link
-   they get.
+   teams: that coders will sign in, and with which address.
 3. **At a quiet hour**, take the dump and keep it (`hosting.md`, "Updating":
    `docker compose restart db-backup`), then change `ANNOTINDER_VERSION`,
    `docker compose pull && docker compose up -d`.
-4. **Check** with the smoke test (`scripts/smoke-test.sh`), and open a study
-   of each kind.
-5. **Studies whose coders sign in:** their researchers open **Links**,
-   copy the study's link and send it to their coders.
+4. **Check** with the smoke test (`scripts/smoke-test.sh`), and open a team
+   and a crowd study.
+5. **Teams:** their researchers add missing email addresses, then send
+   their coders the study's link (on **Links**).
 
 ## Going back
 
@@ -207,4 +178,4 @@ within hours, not days.
 A server still on 0.9.0 can update straight to 0.11: the migrations of 0.10
 and 0.11 run one after the other. The steps of 0.10 come first all the same
 ("Before updating a 0.9.0 server" in `CHANGELOG.md`: the login provider
-changes). 0.10.0 itself can't update a 0.9.0 server, so don't stop at 0.10.
+changes). 0.10 itself can't update a 0.9.0 server, so don't stop at 0.10.

@@ -1,7 +1,8 @@
 -- A team or a crowd (CHANGELOG.md): who a study's coders are is fixed when it is made, instead of a join setting;
 -- the study has one way of getting units (no Mixed, no way per coder or per link). A study whose coders sign in
--- (as deployed or in the draft), or that has coders who sign in, is a team; any other a crowd. The data step
--- 0003_study_settings reads who codes from a 0.10 design that was never deployed.
+-- (as deployed or in the draft, also a 0.10 design's expert coders in its latest or deployed design), or that has
+-- coders who sign in, is a team; any other a crowd. The data step 0003_study_settings reads a crowd's participant id and
+-- most coders, and the way of getting units, from a 0.10 design.
 ALTER TABLE "links" DROP CONSTRAINT "links_distribution_check";--> statement-breakpoint
 ALTER TABLE "coders" DROP CONSTRAINT "coders_distribution_check";--> statement-breakpoint
 ALTER TABLE "coders" DROP CONSTRAINT "coders_joined_by_check";--> statement-breakpoint
@@ -13,6 +14,10 @@ UPDATE "studies" s SET "kind" = CASE
   WHEN s."join"->>'signIn' = 'true' THEN 'team'
   WHEN EXISTS (SELECT 1 FROM "deployments" d WHERE d."study_id" = s."id" AND d."join"->>'signIn' = 'true') THEN 'team'
   WHEN EXISTS (SELECT 1 FROM "coders" c WHERE c."study_id" = s."id" AND c."joined_by" IN ('invited', 'signup')) THEN 'team'
+  WHEN EXISTS (SELECT 1 FROM "design_versions" v WHERE v."study_id" = s."id" AND v."format_version" < 3
+    AND v."session"->'invite'->>'mode' = 'coders'
+    AND (v."id" = (SELECT max(l."id") FROM "design_versions" l WHERE l."study_id" = s."id")
+      OR v."id" IN (SELECT d."design_version_id" FROM "deployments" d WHERE d."study_id" = s."id"))) THEN 'team'
   ELSE 'crowd' END;--> statement-breakpoint
 -- A crowd keeps its link's participant id and most coders (as deployed, else the draft); a team the most coders who
 -- signed up

@@ -437,6 +437,39 @@ describe("migrations", () => {
     await db.close();
   }, 60_000);
 
+  it("0.10: expert coders or a team design make a team; an optional participant id makes a single link", async () => {
+    const db = await at090();
+    await migrate(db, TO_0_10);
+    const crowd = (participantParam?: object) => JSON.stringify({ invite: { mode: "crowd", participantParam } });
+    await db.exec(`
+      INSERT INTO studies (name, public_id, coder_kind) VALUES
+        ('experts, then a crowd draft', 'aaaaaaaaaaaa', NULL), ('team draft', 'bbbbbbbbbbbb', NULL),
+        ('optional id', 'cccccccccccc', 'crowd'), ('required id', 'dddddddddddd', 'crowd');
+      INSERT INTO design_versions (study_id, format_version, items, session) VALUES
+        (1, 2, '[]', '${crowd()}'), (2, 2, '[]', '{"invite": {"mode": "coders"}}'),
+        (3, 2, '[]', '${crowd({ param: "PID", optional: true })}'), (4, 2, '[]', '${crowd({ param: "PID" })}');
+      INSERT INTO deployments (study_id, design_version_id, version, updated) VALUES (3, 3, 1, now()), (4, 4, 1, now());
+      INSERT INTO coders (study_id, coder, kind, pseudonym, name, email, participant_id) VALUES
+        (1, 'gina1234', 'expert', 'p1', 'Gina', 'gina@uni.nl', NULL),
+        (3, 'panel123', 'crowd', 'p1', NULL, NULL, 'P1'), (3, 'anon1234', 'crowd', 'p2', NULL, NULL, NULL);
+    `);
+    for (const tag of tagsFrom("0003_release_0_11")) await migrate(db, tag);
+    await upgradeDatabase(onPglite(db));
+    const all = async (text: string) => (await db.query(text)).rows;
+    expect(await all(`SELECT kind, participant_param FROM studies ORDER BY id`)).toEqual([
+      { kind: "team", participant_param: null },
+      { kind: "team", participant_param: null },
+      { kind: "crowd", participant_param: null },
+      { kind: "crowd", participant_param: { param: "PID" } },
+    ]);
+    expect(await all(`SELECT coder, joined_by, blocked_at FROM coders ORDER BY study_id, coder DESC`)).toEqual([
+      { coder: "gina1234", joined_by: "invited", blocked_at: null },
+      { coder: "panel123", joined_by: "participant_id", blocked_at: null },
+      { coder: "anon1234", joined_by: "public", blocked_at: null },
+    ]);
+    await db.close();
+  }, 60_000);
+
   it("a study becomes a team or a crowd, with one way of getting units and one link", async () => {
     const db = await PGlite.create();
     for (const tag of tagsBefore("0010_team_or_crowd")) await migrate(db, tag);
@@ -486,6 +519,22 @@ describe("migrations", () => {
       { secret: "x", retired: false },
       { secret: "y", retired: true },
       { secret: "z", retired: false },
+    ]);
+    await db.close();
+  }, 30_000);
+
+  it("a crowd's optional participant id makes a single link; a required one stays", async () => {
+    const db = await PGlite.create();
+    for (const tag of tagsBefore("0012_crowd_groups")) await migrate(db, tag);
+    await db.exec(`
+      INSERT INTO studies (name, public_id, kind, participant_param) VALUES
+        ('optional', 'aaaaaaaaaaaa', 'crowd', '{"param": "PID", "optional": true}'),
+        ('required', 'bbbbbbbbbbbb', 'crowd', '{"param": "PID", "optional": false}');
+    `);
+    await migrate(db, "0012_crowd_groups");
+    expect((await db.query(`SELECT participant_param FROM studies ORDER BY id`)).rows).toEqual([
+      { participant_param: null },
+      { participant_param: { param: "PID" } },
     ]);
     await db.close();
   }, 30_000);

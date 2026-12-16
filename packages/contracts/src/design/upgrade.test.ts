@@ -160,6 +160,12 @@ describe("format 1 designs", () => {
     // Format 1's coderParam is the participant id's
     const panel = { items: [], session: { invite: { mode: "crowd", coderParam: { param: "PID" } } } };
     expect(formatSettings(panel, 1)).toEqual({ kind: "crowd", participantParam: { param: "PID" } });
+    // An optional participant id: a single link
+    const optional = {
+      items: [],
+      session: { invite: { mode: "crowd", participantParam: { param: "PID", optional: true } } },
+    };
+    expect(formatSettings(optional, 2)).toEqual({ kind: "crowd" });
     expect(formatSettings({ items: [] }, 2)).toBeNull();
   });
 

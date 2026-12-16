@@ -433,7 +433,8 @@ function untilStop(divide: unknown): Json | null {
 /**
  * What a design of an older format said that are study settings now: who
  * the coders are (0.10's expert coders a team, its crowd a crowd), a
- * crowd's participant id and most coders, and the distribution.
+ * crowd's participant id (none where 0.10 had it optional: a single link)
+ * and most coders, and the distribution.
  */
 export interface FormatSettings {
   kind?: StudyKind;
@@ -450,13 +451,16 @@ export function formatSettings(design: WrittenDesign, formatVersion: number): Fo
   if (invite?.mode === "coders") return { kind: "team", distribution: { mode: "own" } };
   const distribution = formatDistribution(design);
   if (invite?.mode !== "crowd") return distribution ? { distribution } : null;
-  // A link without the participant id doesn't start (0.10's `optional` goes)
+  // Individual links need the participant id: a link where 0.10 had it optional is a single link
   const given = isObject(invite.participantParam) ? invite.participantParam : {};
-  const param = ParticipantParamSchema.safeParse({ param: given.param, pattern: given.pattern });
+  const param =
+    given.optional === true
+      ? undefined
+      : ParticipantParamSchema.safeParse({ param: given.param, pattern: given.pattern }).data;
   const most = z.number().int().positive().safeParse(invite.maxCoders);
   return {
     kind: "crowd",
-    ...(param.success ? { participantParam: param.data } : {}),
+    ...(param ? { participantParam: param } : {}),
     ...(most.success ? { maxCoders: most.data } : {}),
     ...(distribution ? { distribution } : {}),
   };
