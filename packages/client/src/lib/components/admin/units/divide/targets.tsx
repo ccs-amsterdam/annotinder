@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import {
   CODER_SET,
   PART_SET,
-  isRoleColumn,
   ownCodersPerUnit,
   type DistributeWay,
   type SetGroupResponse,
@@ -10,6 +9,7 @@ import {
 import type { ResearcherApi } from "../../../../api/httpResearcherApi";
 import { useCodersQuery, useDistributionQuery } from "../../../../admin/queries";
 import { signedInCoders } from "../../../../admin/studyKind";
+import { groupSetNames } from "../../../../admin/setKinds";
 import { NEW_GROUP_SET, groupSetNameProblem, nameTwice, setNames, typedNames } from "../../../../admin/divideUnits";
 import { GroupSetChoice } from "./GroupSetChoice";
 import { SetNamesFields } from "./SetNamesFields";
@@ -63,7 +63,7 @@ export function useParts(groups: readonly SetGroupResponse[], keepValues: boolea
 
 /** "Make groups": a crowd's group set (one there is, or a new one), its groups, and groups per unit. */
 export function useGroups(groups: readonly SetGroupResponse[], keepValues: boolean, first?: string): DivideInto {
-  const groupSets = groups.map((g) => g.name).filter((name) => !isRoleColumn(name));
+  const groupSets = groupSetNames(groups);
   const [chosen, setChosen] = useState(first ?? groupSets[0] ?? NEW_GROUP_SET);
   const [newName, setNewName] = useState(groupSets.length > 0 ? "" : "group");
   const [count, setCount] = useState(2);

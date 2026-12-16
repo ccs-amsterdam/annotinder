@@ -1281,7 +1281,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `unknown_coders`, and the form offers to add them
   (`units/AddUnknownCoders.tsx`: by address, checked as Add coders checks
   them, `parseCoderEmails`). The Units page
-  shows a coder set's coders by name (`roleCells`, `SetsBar`).
+  shows a coder set's coders by name, and a unit's place in an ordered
+  set as "practice (position 2)" (`roleCells`, `SetsBar`).
   A line says how many coders who sign in the study has, with the way to the
   Coders page (`units/CodersSummary.tsx`), and a notice how many units have
   no coder.

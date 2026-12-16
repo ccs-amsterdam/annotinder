@@ -23,7 +23,7 @@ export function AssignGroupsDialog({
   onOpenUnits: () => void;
   onClose: () => void;
 }) {
-  const [way, setWay] = useState<"import" | "divide">("divide");
+  const [way, setWay] = useState<"column" | "divide">("divide");
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-lg">
@@ -37,11 +37,11 @@ export function AssignGroupsDialog({
             Divide the units into groups
           </label>
           <label className="flex items-center gap-2">
-            <input type="radio" name="assign-way" checked={way === "import"} onChange={() => setWay("import")} />
+            <input type="radio" name="assign-way" checked={way === "column"} onChange={() => setWay("column")} />
             Make them from a column of the units
           </label>
         </div>
-        {way === "import" ? (
+        {way === "column" ? (
           <div className="flex flex-col gap-2 text-sm">
             <p className="text-muted-foreground">
               On the Units page, <i>Create special set… → From a column</i>, into a group set: each unit&apos;s groups (

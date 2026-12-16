@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { FilePicker } from "../units/upload/FilePicker";
 import { AddUnknownCoders } from "../units/AddUnknownCoders";
 
+const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
+
 const unknownText = (unknown: readonly string[]) =>
   `No coder of this study signs in with ${unknown.length === 1 ? "this address" : "these addresses"}: ${listedCoders(unknown)}. Add ${unknown.length === 1 ? "this coder" : "these coders"}, then import again.`;
 
@@ -44,8 +46,8 @@ export function ImportAssignmentsDialog({ client, onClose }: { client: Researche
         {read && "error" in read && <p className="text-sm text-destructive">{read.error}</p>}
         {read && "rows" in read && (
           <p className="text-sm text-muted-foreground">
-            {read.name}: {read.rows.length} row{read.rows.length === 1 ? "" : "s"} for{" "}
-            {new Set(read.rows.map((r) => r.email.toLowerCase())).size} coder(s).
+            {read.name}: {count(read.rows.length, "row")} for{" "}
+            {count(new Set(read.rows.map((r) => r.email.toLowerCase())).size, "coder")}.
           </p>
         )}
         {unknown.length > 0 ? (

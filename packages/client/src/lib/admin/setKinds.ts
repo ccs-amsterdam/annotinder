@@ -18,14 +18,17 @@ export const ROLE_LABELS: Record<RoleColumn, string> = {
 };
 
 /** What each role column does, for a tooltip. */
-export const ROLE_INFO: Record<RoleColumn, string> = {
+const ROLE_INFO: Record<RoleColumn, string> = {
   coder_set: "Who codes which units: per unit the ids of its coders (coders who sign in, made on the Coders page).",
   part_set: "Parts of the study, e.g. pre and post: a unit block shows one part.",
   test_set: "Test units: overlap (units everyone codes), practice (with feedback) and check (checked silently).",
 };
 
-/** A column's label: its role's, or its name. */
-export const roleLabel = (name: string) => (isRoleColumn(name) ? ROLE_LABELS[name] : name);
+/** A crowd's group sets: the set columns without a role. */
+export const groupSetsOf = (groups: readonly SetGroupResponse[]) => groups.filter((g) => !isRoleColumn(g.name));
+
+/** The names of a crowd's group sets. */
+export const groupSetNames = (groups: readonly SetGroupResponse[]) => groupSetsOf(groups).map((g) => g.name);
 
 /** A set column's label: its role's, or a group set's with its name. */
 export const setColumnLabel = (name: string) => (isRoleColumn(name) ? ROLE_LABELS[name] : `Group set ${name}`);

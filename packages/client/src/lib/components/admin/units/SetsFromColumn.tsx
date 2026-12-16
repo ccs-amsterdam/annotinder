@@ -9,10 +9,7 @@ import { Input } from "@/components/ui/input";
 import { selectClass } from "@/components/ui/select-class";
 import { HelpButton } from "../../../help/HelpButton";
 import { AddUnknownCoders } from "./AddUnknownCoders";
-import { groupSetNameProblem } from "../../../admin/divideUnits";
-
-/** The choice of a new group set (a crowd's), with its name typed. */
-const NEW_GROUP_SET = "";
+import { NEW_GROUP_SET, groupSetNameProblem } from "../../../admin/divideUnits";
 
 /**
  * Makes a set column from a unit field: each value of the field becomes a

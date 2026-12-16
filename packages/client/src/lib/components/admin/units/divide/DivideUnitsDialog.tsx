@@ -26,6 +26,13 @@ export interface DivideFrom {
   groupSet?: string;
 }
 
+/** Why nothing was divided: every unit had its coders, or (groups) all were test units, which are for every group. */
+const NOTHING_TEXT: Record<DivideTarget, string> = {
+  coders: "No unit could take another coder.",
+  groups: "No units to divide: test units are for every group.",
+  parts: "No units to divide.",
+};
+
 const STRATIFY_TEXT: Record<DivideTarget, string> = {
   coders: "Each value spreads as evenly as possible over the coders.",
   groups: "Each value spreads as evenly as possible over the groups.",
@@ -118,7 +125,7 @@ export function DivideUnitsForm({
         {stratifyBy.length > 0 && STRATIFY_TEXT[target]}
       </p>
       {into.problem && <p className="text-xs text-destructive">{into.problem}</p>}
-      {nothing && <p className="text-xs text-destructive">No unit could take another coder.</p>}
+      {nothing && <p className="text-xs text-destructive">{NOTHING_TEXT[target]}</p>}
       {divide.isError && <p className="text-xs text-destructive">{divide.error.message}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button disabled={!!into.problem || chosen === 0 || divide.isPending} onClick={save}>

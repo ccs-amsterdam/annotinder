@@ -21,6 +21,9 @@ export type { AnswerKeyQuestion };
 /** A checked question, with the column of its right answers. */
 export type CheckedQuestion = AnswerKeyQuestion & { column: string };
 
+/** The test units with right answers: check and practice units. */
+export type AnswerKind = "check" | "practice";
+
 // "Right answers" (docs/architecture.md §6.2): goes through the check or
 // practice units (`test_set`) with the loop's layout, and writes the right
 // answers into the columns their questions name (contracts answerKey.ts for
@@ -28,31 +31,26 @@ export type CheckedQuestion = AnswerKeyQuestion & { column: string };
 
 export function AnswerKeyDialog({
   client,
-  group,
-  set,
-  what,
+  kind,
   questions,
   layout,
   startUnit,
   onClose,
 }: {
   client: ResearcherApi;
-  group: string;
-  set: string;
-  /** "check" or "practice": in texts. */
-  what: string;
+  kind: AnswerKind;
   questions: CheckedQuestion[];
   layout: UnitLayout;
   /** The unit shown first (its id; default: the set's first). */
   startUnit?: number;
   onClose: () => void;
 }) {
-  const key = useAnswerKeyUnits(client, group, set);
+  const key = useAnswerKeyUnits(client, TEST_SET, kind);
   const { units, cell, setCell } = key;
   const [chosen, setIndex] = useState<number | null>(null);
   const index = chosen ?? Math.max(0, units?.findIndex((u) => u.id === startUnit) ?? 0);
   const unit = units?.[index];
-  const rendered = useUnitAsSeen(unit, layout, questions, group, set);
+  const rendered = useUnitAsSeen(unit, layout, questions, kind);
 
   const done = (u: UnitResponse) => questions.every((q) => parseAnswerKey(cell(u, q.column)) !== null);
   const ready = units?.filter(done).length ?? 0;
@@ -64,14 +62,14 @@ export function AnswerKeyDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex max-h-[90vh] max-w-3xl flex-col">
         <DialogHeader>
-          <DialogTitle>Right answers of the {what} units</DialogTitle>
+          <DialogTitle>Right answers of the {kind} units</DialogTitle>
           <DialogDescription>
-            The units marked {set} in test_set:{" "}
+            The units marked {kind} in test_set:{" "}
             {units ? `${ready} of ${units.length} have answers for every checked question` : "loading…"}.
           </DialogDescription>
         </DialogHeader>
         {units && units.length === 0 && (
-          <p className="text-sm">No units are marked {set} in test_set yet: mark them on the Units page.</p>
+          <p className="text-sm">No units are marked {kind} in test_set yet: mark them on the Units page.</p>
         )}
         {units && unit && (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
@@ -114,20 +112,19 @@ export function AnswerKeyDialog({
   );
 }
 
-/** The unit through the loop's layout, as coders see it (`$unit.test_set` is the set the dialog goes through); null until rendered. */
+/** The unit through the loop's layout, as coders see it (`$unit.test_set` is its kind); null until rendered. */
 function useUnitAsSeen(
   unit: UnitResponse | undefined,
   layout: UnitLayout,
   questions: AnswerKeyQuestion[],
-  group: string,
-  set: string,
+  kind: AnswerKind,
 ): RenderedTemplate | null {
   const [rendered, setRendered] = useState<RenderedTemplate | null>(null);
   const questionMap = useMemo(() => new Map(questions.map((q) => [q.name, q.variable])), [questions]);
   useEffect(() => {
     if (!unit) return;
     let cancelled = false;
-    const data = { ...unitScopeData(unit), ...(group === TEST_SET ? { test_set: set } : {}) };
+    const data = { ...unitScopeData(unit), test_set: kind };
     renderTemplate(layout.template, buildScope(questionMap, {}, data), undefined, "answer-key", {
       snippets: layout.snippets,
     }).then(
@@ -137,6 +134,6 @@ function useUnitAsSeen(
     return () => {
       cancelled = true;
     };
-  }, [unit, layout, questionMap, group, set]);
+  }, [unit, layout, questionMap, kind]);
   return rendered;
 }

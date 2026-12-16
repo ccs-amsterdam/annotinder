@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import {
-  TEST_SET,
   type CheckAnswers,
   type CheckQuestion,
   type DesignIssue,
@@ -10,9 +9,14 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { selectClass } from "@/components/ui/select-class";
-import { AnswerKeyDialog, type AnswerKeyQuestion, type CheckedQuestion } from "../units/AnswerKeyDialog";
+import {
+  AnswerKeyDialog,
+  type AnswerKeyQuestion,
+  type AnswerKind,
+  type CheckedQuestion,
+} from "../units/AnswerKeyDialog";
 import { EndTextFields } from "../itemForm/EndItemFields";
-import { labelClass, type AnswerKeyContext } from "./helpers";
+import { labelClass, withColumns, type AnswerKeyContext } from "./helpers";
 
 // The right answers of a unit block's practice and check units, under their
 // kind in the units section (UnitKinds.tsx): per checked question the
@@ -108,13 +112,6 @@ function CheckedQuestions<Q extends CheckQuestion>({
     </div>
   );
 }
-
-/** The questions with their right-answer columns, for the answer-key dialog. */
-const withColumns = (checkable: AnswerKeyQuestion[], checked: CheckQuestion[]): CheckedQuestion[] =>
-  checkable.flatMap((q) => {
-    const column = checked.find((c) => c.question === q.name)?.answer;
-    return column ? [{ ...q, column }] : [];
-  });
 
 /** What the right answers of practice and check units need from the unit block. */
 interface ChecksProps {
@@ -327,7 +324,7 @@ function RightAnswersButton({
   questions,
 }: {
   context: AnswerKeyContext;
-  set: "check" | "practice";
+  set: AnswerKind;
   questions: CheckedQuestion[];
 }) {
   const [open, setOpen] = useState(false);
@@ -340,9 +337,7 @@ function RightAnswersButton({
         <AnswerKeyDialog
           client={context.client}
           layout={context.layout}
-          group={TEST_SET}
-          set={set}
-          what={set}
+          kind={set}
           questions={questions}
           onClose={() => setOpen(false)}
         />

@@ -16,9 +16,9 @@ export function clampOffset(offset: number, total: number, pageSize: number): nu
 }
 
 /**
- * Per set column, each unit's cell: its sets in the column (`a;b#2`, with
- * its position in an ordered set). `label`: how a set is shown (a coder set's
- * coders by name, not by id).
+ * Per set column, each unit's cell: its sets in the column, with its
+ * position in an ordered set (`pre (position 1), post`). `label`: how a set
+ * is shown (a coder set's coders by name, not by id).
  */
 export function roleCells(
   groups: SetGroupResponse[],
@@ -31,11 +31,11 @@ export function roleCells(
       set.unitIds.forEach((id, i) =>
         entries.set(id, [
           ...(entries.get(id) ?? []),
-          set.ordered ? `${label(group.name, set.name)}#${i + 1}` : label(group.name, set.name),
+          set.ordered ? `${label(group.name, set.name)} (position ${i + 1})` : label(group.name, set.name),
         ]),
       );
     }
-    cells.set(group.name, new Map([...entries].map(([id, e]) => [id, e.join(";")])));
+    cells.set(group.name, new Map([...entries].map(([id, e]) => [id, e.join(", ")])));
   }
   return cells;
 }

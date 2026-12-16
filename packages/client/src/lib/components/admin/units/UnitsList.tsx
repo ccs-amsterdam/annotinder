@@ -11,7 +11,8 @@ import type { ShownSet } from "./SetsBar";
 import { selectedUnitActions, unitActions, type UnitHandlers, type UnitRef } from "./UnitActions";
 import { UnitDialog } from "./UnitDialog";
 import { UnitKindDialog } from "./UnitKindDialog";
-import { UnitAnswersDialog, type AnswerKind } from "./UnitAnswersDialog";
+import { UnitAnswersDialog } from "./UnitAnswersDialog";
+import type { AnswerKind } from "./AnswerKeyDialog";
 import { kindOf } from "../../../admin/testUnits";
 import { UnitTable } from "./UnitTable";
 import { useSetChange } from "./useSetChange";
@@ -95,6 +96,7 @@ export function UnitsList({
         fields={fields}
         groups={groups.map((g) => g.name)}
         cells={cells}
+        isPractice={(id) => kindOf(groups, id) === "practice"}
         selection={selection}
         actions={(unit) => unitActions(unit, kindOf(groups, unit.id), current, on)}
         onShow={on.onShow}
