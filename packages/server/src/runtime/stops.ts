@@ -44,12 +44,12 @@ function stopVariables(d: StopDesign): string[] {
  * sets (`set=group`, comma separated; "" without group sets). The same in
  * every loop.
  */
-export function stopGroup(d: StopDesign, session: Record<string, string>): string {
+function stopGroup(d: StopDesign, session: Record<string, string>): string {
   return d.groupSets.map((set) => `${set}=${own(session, groupValueName(set)) ?? ""}`).join(",");
 }
 
 /** Whose answers count for a stop: every coder's (null), those of a group's coders, or one coder's. */
-export type Counted = null | { group: string } | { sessionId: number };
+type Counted = null | { group: string } | { sessionId: number };
 
 /** Whose answers count for a stop item, for a coder (`scope.for`). */
 export function countedFor(

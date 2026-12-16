@@ -1,7 +1,7 @@
-import { DESIGN_FORMAT_VERSION, usedUnitFields } from "@annotinder/contracts";
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
 import {
+  DESIGN_FORMAT_VERSION,
   EMPTY_SESSION,
+  usedUnitFields,
   type UnitChanges,
   type UnitData,
   type UnitDataValue,
@@ -9,6 +9,7 @@ import {
   type UnitMeta,
   type UnitResponse,
 } from "@annotinder/contracts";
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
 import { row, rows, type Db } from "../db/index.js";
 import { lockUnits } from "../db/locks.js";
 import {
@@ -31,7 +32,8 @@ import { newerThan } from "./paging.js";
 // (unit_values). `unit_draft` is each unit's working copy; deploys make
 // versions (unit_versions + unit_version_fields), the current one with
 // to_deploy NULL, of the fields the deployed design uses. A replaced
-// version no answer points to is deleted at the deploy that replaces it. Sets: the draft's and the deployed (`live`) ones.
+// version no answer points to is deleted at the deploy that replaces it.
+// Sets: the draft's and the deployed (`live`) ones.
 
 /** A unit of the draft, with its data. */
 export interface UnitRow {

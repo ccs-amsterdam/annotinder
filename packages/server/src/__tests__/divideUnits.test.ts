@@ -197,4 +197,13 @@ describe("importing a team's assignments", () => {
     ];
     expect((await call("POST", `/study/${id}/coders/assignments`, { rows: someOrder })).status).toBe(400);
   });
+
+  it("is refused while units are divided automatically", async () => {
+    const { id } = await study("team");
+    await json(await call("POST", `/study/${id}/coders`, { coders: [{ email: "anna@uni.nl" }] }));
+    await json(await call("PUT", `/study/${id}/distribution`, { distribution: { mode: "divided", divide: {} } }));
+    const res = await call("POST", `/study/${id}/coders/assignments`, { rows: [{ id: "u0", email: "anna@uni.nl" }] });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "not_assigning" });
+  });
 });

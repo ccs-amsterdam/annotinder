@@ -47,8 +47,8 @@ async function uploadFields(
   const latest = await latestDesignVersion(db, studyId);
   if ((await unitCount(db, studyId)) === 0) {
     const used = latest ? fieldUsage(designVersionItems(latest)) : new Map();
-    const given = new Set(units.flatMap((u) => Object.keys(u.data)));
-    known = declared.filter((f) => used.has(f.name) && !given.has(f.name));
+    const uploaded = new Set(units.flatMap((u) => Object.keys(u.data)));
+    known = declared.filter((f) => used.has(f.name) && !uploaded.has(f.name));
   }
   const added = addedFields(
     units.map((u) => u.data),
@@ -88,13 +88,12 @@ export function units(server: Server): Hono<Env> {
   app.post("/study/:studyId/units", requireStudyUser(server, "WRITE"), async (c) => {
     const body = await parseJson(c, UnitsCreateBodySchema);
     const studyId = c.get("studyId");
-    const { overwrite, overwriteCoded } = body;
+    const { overwrite, overwriteCoded, units } = body;
 
     const declared = await getUnitFields(db, studyId);
-    const upload = await uploadFields(db, studyId, declared, body.units, body.fields);
+    const upload = await uploadFields(db, studyId, declared, units, body.fields);
     if ("error" in upload) return c.json({ error: upload.error }, 400);
     const { fields } = upload;
-    const units = body.units;
     for (const unit of units) {
       const problem = checkUnitData(unit.data, fields);
       if (problem) return c.json({ error: `Unit '${unit.externalId}': ${problem}` }, 400);

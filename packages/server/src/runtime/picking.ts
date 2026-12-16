@@ -18,10 +18,9 @@ import {
   type Route,
 } from "./shares.js";
 import { assignGroups } from "./groups.js";
-import { coderUnit, getUnits, markServed } from "./coderUnit.js";
+import { getUnits, serveUnit } from "./coderUnit.js";
 import { assertOpen } from "./sessionEnd.js";
 import { loadStops, type UnitStops } from "./stops.js";
-import { drawUnitConditions } from "./experiments.js";
 
 // A coder's next units in a loop; divided units picked under a lock, counting every coder.
 
@@ -175,12 +174,8 @@ export async function nextUnits(d: Deployed, coder: Coder, loopName: string, cou
   const units = routeQueues(route).length > 0 ? await pickShared(d, request) : (await pick(d, d.store, [request]))[0]!;
   return Promise.all(
     units.map(async (unit) => {
-      const [shown, answers] = await Promise.all([
-        markServed(d, coder.sessionId, unit, route),
-        d.store.unitAnswers(coder.sessionId, unit.id),
-      ]);
-      const drawn = await drawUnitConditions(d, coder, info, { id: unit.id, versionId: shown.versionId }, answers);
-      return coderUnit(d, route, unit, shown.data, drawn);
+      const answers = await d.store.unitAnswers(coder.sessionId, unit.id);
+      return serveUnit(d, coder, info, route, unit, answers);
     }),
   );
 }

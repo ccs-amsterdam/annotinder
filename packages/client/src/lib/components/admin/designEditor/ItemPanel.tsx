@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import {
   sessionNames,
-  isRoleColumn,
   availableQuestions,
   itemName,
   sessionItem,
@@ -10,6 +9,7 @@ import {
   type SessionItem,
 } from "@annotinder/contracts";
 import { AlertTriangle, ArrowLeft, Code2, Edit3, Eye } from "lucide-react";
+import { groupSetNames } from "../../../admin/setKinds";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import {
   useDistributionQuery,
@@ -234,7 +234,7 @@ export function ItemEditForm({
           item.type === "unit_loop"
             ? {
                 mode: distribution?.draft.mode ?? "all",
-                groupSets: (groupsQuery.data ?? []).map((g) => g.name).filter((name) => !isRoleColumn(name)),
+                groupSets: groupSetNames(groupsQuery.data ?? []),
                 unitCount: unitsQuery.data?.length,
               }
             : undefined

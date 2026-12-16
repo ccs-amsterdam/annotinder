@@ -31,7 +31,7 @@ export function setLikeFields(fields: readonly string[], groups: readonly string
 }
 
 /** The upload's error while no column is the units' ids. */
-export const NO_ID_COLUMN = "Choose the column with each unit's id";
+const NO_ID_COLUMN = "Choose the column with each unit's id";
 
 /**
  * Random unit ids, unique among themselves and not in `taken`: 12 letters

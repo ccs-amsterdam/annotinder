@@ -50,7 +50,7 @@ describe("coders", () => {
 
   it("one link: each coder signs in and gets the units whose coder_set holds them, and the overlap units", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
-    await createSet("bob", ["unit-2", "unit-1"], "coder_set"); // unit-1: anna;bob
+    await createSet("bob", ["unit-2", "unit-1"], "coder_set"); // unit-1: anna and bob
     await createSet("overlap", ["unit-3"], "test_set");
     await redeploy({ units: { overlap: "before" } }, [coders]);
     const secret = await studyLink();
@@ -409,7 +409,7 @@ describe("coders", () => {
 
 describe("assignment edge cases (review of the unit assignment)", () => {
   it("divided units are counted per group: a unit in two groups is coded in each", async () => {
-    // unit-1 is `a;b`: in both groups
+    // unit-1 is in both groups
     await createSet("a", ["unit-1", "unit-2"], "framing");
     await createSet("b", ["unit-1", "unit-3"], "framing");
     await redeploy({}, [crowdSession({ codersPerUnit: { max: 1 } })]);
@@ -703,11 +703,9 @@ describe("columns with a role", () => {
     expect(upload.status).toBe(201);
     expect(await draftFields()).toContainEqual({ name: "coder_set", type: "text" });
     // The sets stay as they were
-    expect(
-      (await server.request("/api/study/1/sets", { headers: adminHeaders }).then((r) => r.json())).map(
-        (g: { name: string }) => g.name,
-      ),
-    ).toContain("coder_set");
+    const res = await server.request("/api/study/1/sets", { headers: adminHeaders });
+    const sets = (await res.json()) as { name: string }[];
+    expect(sets.map((g) => g.name)).toContain("coder_set");
   });
 });
 

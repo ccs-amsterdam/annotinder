@@ -96,7 +96,7 @@ study the user has a role in.
 | `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export (its deployment comes paused without `studies:deploy`) |
 | `studies:write` | saving designs, adding units and sets, adding coders and changing their pseudo-IDs, study settings |
 | `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` and a crowd's participant id (`participantParam`; [updateStudy](#updatestudy)) |
-| `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
+| `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), sets made from it (`sets/:group/from-column`, `sets/:group/divide`, with `studies:write` too), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
 | `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
 | `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search); with `studies:write`, changing the name or email address of a coder who signs in ([updateCoder](#updatecoder)), and refusals that name another coder's name, address or participant id. Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
 
@@ -194,6 +194,7 @@ also has `requestId`):
 | [deleteUnit](#deleteunit) | `DELETE /study/:studyId/units/:id` | WRITE | – | – |
 | [listSetGroups](#listsetgroups) | `GET /study/:studyId/sets` | READ | – | `SetGroupResponseSchema[]` |
 | [putSetGroup](#putsetgroup) | `PUT /study/:studyId/sets/:group` | WRITE | `SetGroupWriteSchema` | `SetGroupResponseSchema` |
+| [putSetGroupFromColumn](#putsetgroupfromcolumn) | `POST /study/:studyId/sets/:group/from-column` | WRITE | `SetsFromColumnSchema` | `SetGroupResponseSchema` |
 | [divideUnits](#divideunits) | `POST /study/:studyId/sets/:group/divide` | WRITE | `DivideUnitsSchema` | `DivideUnitsResultSchema` |
 | [deleteSetGroup](#deletesetgroup) | `DELETE /study/:studyId/sets/:group` | WRITE | – | – |
 | **Links and coders** | | | | |
@@ -1049,8 +1050,8 @@ draft's sets; `?live=true`: the deployed ones (what coders and links get).
 ### putSetGroup
 
 `PUT /study/:studyId/sets/:group` (`{ sets: [{ name, unitIds, ordered? }] }`)
-→ `SetGroupResponseSchema`. Makes or replaces the whole column. `:group` must be a role column, or of a crowd a field name for a
-group set (400 otherwise, also for a team); `test_set` takes only `overlap`,
+→ `SetGroupResponseSchema`. Makes or replaces the whole column. `:group` must be a role column, or of a crowd any name a unit field could
+have, for a group set (400 otherwise, also for a team); `test_set` takes only `overlap`,
 `practice` and `check`, one per unit (400). The unit ids in order: the order coders get
 them in, for loops in set order. Only the study's own units (400
 otherwise). `coder_set`'s set names are ids of the study's coders who sign in

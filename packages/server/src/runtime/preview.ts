@@ -52,10 +52,17 @@ export class PreviewStore implements Store {
   private coders = new Map<number, Coder>();
   /** Device keys -> session id: a device's preview session (a new one on "start over"). */
   private devices = new Map<string, number>();
-  /** `<unitId>/<sessionId>` -> the coder's answers and when they were first written. */
+  /** `<unitId>/<sessionId>` -> the coder's answers, whether any is the coder's own (not drawn), and when they were first written. */
   private annotations = new Map<
     string,
-    { unitId: number; sessionId: number; variables: Record<string, VariableValue>; created: Date; updated: Date }
+    {
+      unitId: number;
+      sessionId: number;
+      variables: Record<string, VariableValue>;
+      answered: boolean;
+      created: Date;
+      updated: Date;
+    }
   >();
   /** Coder-level answers, per coder. */
   private values = new Map<number, Record<string, CoderValue>>();
@@ -330,6 +337,7 @@ export class PreviewStore implements Store {
       sessionId: w.sessionId,
       // A drawn value (`assigned`) doesn't replace one there
       variables: w.assigned ? { ...w.variables, ...existing?.variables } : { ...existing?.variables, ...w.variables },
+      answered: (existing?.answered ?? false) || !w.assigned,
       created: existing?.created ?? now,
       updated: now,
     });
@@ -347,7 +355,7 @@ export class PreviewStore implements Store {
   }
 
   async answeredUnits(sessionId: number): Promise<number[]> {
-    return [...this.annotations.values()].filter((a) => a.sessionId === sessionId).map((a) => a.unitId);
+    return [...this.annotations.values()].filter((a) => a.sessionId === sessionId && a.answered).map((a) => a.unitId);
   }
 
   async stopAnswers(filter: { variables: string[]; unitId?: number }): Promise<StopAnswer[]> {

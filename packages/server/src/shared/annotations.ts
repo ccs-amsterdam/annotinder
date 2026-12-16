@@ -11,7 +11,8 @@ import type { AnnotationWrite, Coding } from "../runtime/types.js";
 /**
  * Upserts a live value per given variable; variables not given are left
  * alone (so values from older design versions stay). `created` is kept
- * on update. Also stores the codings the answers finish, and marks the unit coded.
+ * on update. Also stores the codings the answers finish, and marks the unit
+ * coded (unless only drawn values are written).
  */
 export async function putAnnotation(db: Db, studyId: number, write: AnnotationWrite): Promise<void> {
   await db.transaction(async (tx) => {
@@ -24,7 +25,8 @@ export async function putAnnotation(db: Db, studyId: number, write: AnnotationWr
     await lockUnits(tx, studyId, "read");
     await writeUnitAnswers(tx, studyId, write, await answeredVersion(tx, write));
     await recordCodings(tx, studyId, write);
-    if (!unit.coded) await tx.update(units).set({ coded: true }).where(eq(units.id, write.unitId));
+    // Drawn Random groups (`assigned`) aren't coding
+    if (!unit.coded && !write.assigned) await tx.update(units).set({ coded: true }).where(eq(units.id, write.unitId));
   });
 }
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SetGroupResponse, UnitField, UnitResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useDeleteUnitsMutation } from "../../../admin/queries";
+import { useDeleteUnitsMutation, useStudyKind } from "../../../admin/queries";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { SelectionBar } from "../../lists/SelectionBar";
 import type { UnitSelection } from "./useUnitSelection";
@@ -11,7 +11,8 @@ import type { ShownSet } from "./SetsBar";
 import { selectedUnitActions, unitActions, type UnitHandlers, type UnitRef } from "./UnitActions";
 import { UnitDialog } from "./UnitDialog";
 import { UnitKindDialog } from "./UnitKindDialog";
-import { UnitAnswersDialog, type AnswerKind } from "./UnitAnswersDialog";
+import { UnitAnswersDialog } from "./UnitAnswersDialog";
+import type { AnswerKind } from "./AnswerKeyDialog";
 import { kindOf } from "../../../admin/testUnits";
 import { UnitTable } from "./UnitTable";
 import { useSetChange } from "./useSetChange";
@@ -57,6 +58,7 @@ export function UnitsList({
   const [kindOfUnits, setKindOfUnits] = useState<UnitRef[] | null>(null);
   const [answers, setAnswers] = useState<{ unit: UnitRef; kind: AnswerKind } | null>(null);
   const change = useSetChange(client, groups);
+  const crowd = useStudyKind(client) === "crowd";
   const remove = useDeleteUnitsMutation(client);
   const confirm = useConfirm();
 
@@ -87,7 +89,7 @@ export function UnitsList({
   return (
     <>
       <SelectionBar count={ids.length} actions={selectedUnitActions(selected, current, on)} onClear={selection.clear}>
-        <PutInSet ids={ids} groups={groups} current={current} change={change} />
+        <PutInSet ids={ids} groups={groups} current={current} change={change} crowd={crowd} />
       </SelectionBar>
       {error && <p className="text-sm text-destructive">{error.message}</p>}
       <UnitTable
@@ -95,6 +97,7 @@ export function UnitsList({
         fields={fields}
         groups={groups.map((g) => g.name)}
         cells={cells}
+        isPractice={(id) => kindOf(groups, id) === "practice"}
         selection={selection}
         actions={(unit) => unitActions(unit, kindOf(groups, unit.id), current, on)}
         onShow={on.onShow}

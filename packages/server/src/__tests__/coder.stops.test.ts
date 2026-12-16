@@ -56,6 +56,19 @@ describe("stop items", () => {
     ]);
   });
 
+  it("a unit the coder was only handed (its Random groups drawn, no answers) goes once it is stopped", async () => {
+    const arm = {
+      type: "experiment",
+      name: "arm",
+      variable: { type: "experiment", draw: "random", options: [{ value: "x" }] },
+    };
+    await redeploy({ children: [children[0], arm, ...children.slice(1)] });
+    const c = coder("c");
+    const handed = (await c.next())!;
+    for (const name of ["a", "b"]) expect((await coder(name).submit(handed.id, finished("positive"))).status).toBe(200);
+    expect((await c.next())!.id).not.toBe(handed.id);
+  });
+
   it("a unit comes back for new coders when a changed answer means its rule no longer holds", async () => {
     await redeploy({ children }, [crowdSession({ codersPerUnit: { min: 3, max: 3 }, batchSize: 1 })]);
     const a = coder("a");

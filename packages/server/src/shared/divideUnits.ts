@@ -7,7 +7,6 @@ import {
   isRoleColumn,
   stratumOf,
   type DivideWhich,
-  type SetGroupResponse,
   type UnitSet,
   type UnitValues,
 } from "@annotinder/contracts";
@@ -16,7 +15,7 @@ import type { Db } from "../db/index.js";
 import { lockUnits } from "../db/locks.js";
 import { distributeOverCoders } from "./coderAssignment.js";
 import { HttpError } from "./http.js";
-import { listSetGroups, putSetGroup } from "./sets.js";
+import { columnSets, listSetGroups, putSetGroup, testUnitIds } from "./sets.js";
 import { filteredUnitIds } from "./unitFilter.js";
 import { draftColumnValues, getUnitFields, unitIds } from "./units.js";
 
@@ -45,9 +44,6 @@ async function checkColumns(db: Db, studyId: number, columns: readonly string[])
   if (missing.length > 0)
     throw new HttpError(400, `The units have no field ${missing.map((c) => `'${c}'`).join(", ")}`);
 }
-
-const testUnits = (groups: readonly SetGroupResponse[]) =>
-  new Set(groups.find((g) => g.name === TEST_SET)?.sets.flatMap((s) => s.unitIds) ?? []);
 
 /** Sorts unit ids by the order columns (the units' values in them). */
 const sortedBy = (values: UnitValues, orderBy: readonly string[]) => (ids: number[]) =>
@@ -93,10 +89,9 @@ export async function divideUnitsInto(db: Db, studyId: number, group: string, bo
       sorted: orderBy.length > 0 ? sortedBy(values, orderBy) : undefined,
     });
   const groups = await listSetGroups(db, studyId);
-  const tests = isRoleColumn(group) ? new Set<number>() : testUnits(groups);
+  const tests = isRoleColumn(group) ? new Set<number>() : testUnitIds(groups);
   const units = order.filter((id) => !tests.has(id));
   const divided = divideUnits(units, { names: body.sets, perUnit: body.perUnit, stratum });
-  const existing = groups.find((g) => g.name === group)?.sets ?? [];
-  await putSetGroup(db, studyId, group, columnWith(existing, divided, orderBy.length > 0));
+  await putSetGroup(db, studyId, group, columnWith(columnSets(groups, group), divided, orderBy.length > 0));
   return units.length;
 }

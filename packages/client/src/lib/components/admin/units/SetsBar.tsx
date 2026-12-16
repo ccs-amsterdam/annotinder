@@ -149,7 +149,7 @@ export function SetsBar({
       ))}
       {current && (
         <p className="text-xs text-muted-foreground">
-          Showing the units with {current.set} in {current.group}, in their order.
+          Showing the units with {setLabel(current.group, current.set)} in {current.group}, in their order.
         </p>
       )}
       {deleteGroup.isError && <p className="text-sm text-destructive">{deleteGroup.error.message}</p>}

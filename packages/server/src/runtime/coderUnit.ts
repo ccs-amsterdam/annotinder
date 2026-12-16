@@ -14,6 +14,7 @@ import { type Deployed } from "./deployed.js";
 import { routeOf, routeUnits, testUnits, type Route } from "./shares.js";
 import { closed } from "./sessionEnd.js";
 import { drawUnitConditions } from "./experiments.js";
+import type { LoopInfo } from "./designItems.js";
 
 // A unit as a coder gets it.
 
@@ -44,8 +45,23 @@ export async function loopUnit(
     throw new HttpError(404, "This unit is not part of your session");
   const unit = (await getUnits(d, [unitId])).get(unitId);
   if (!unit) throw new HttpError(404, "Unit not found");
+  return serveUnit(d, coder, d.loops.get(loopName)!, route, unit, answers);
+}
+
+/**
+ * Hands a unit to the coder in a loop: records the version shown
+ * (`markServed`), draws the loop's Random groups for it, and returns it as
+ * the coder gets it.
+ */
+export async function serveUnit(
+  d: Deployed,
+  coder: Coder,
+  info: LoopInfo,
+  route: Route | null,
+  unit: Unit,
+  answers: Record<string, VariableValue>,
+): Promise<CoderUnitResponse> {
   const shown = await markServed(d, coder.sessionId, unit, route);
-  const info = d.loops.get(loopName)!;
   const drawn = await drawUnitConditions(d, coder, info, { id: unit.id, versionId: shown.versionId }, answers);
   return coderUnit(d, route, unit, shown.data, drawn);
 }
@@ -59,7 +75,7 @@ export async function loopUnit(
  * in the browser (docs/architecture.md §6.2). Check units' right answers
  * never leave the server. A test unit says it ignores stop items.
  */
-export function coderUnit(
+function coderUnit(
   d: Deployed,
   route: Route | null,
   unit: { id: number; externalId: string; data: UnitData },
@@ -117,7 +133,7 @@ function testSetOf(route: Route | null, unitId: number): TestSetType | null {
 }
 
 /** Records which version of a unit the coder was shown, and (the first time) what the unit is to them; returns it. */
-export async function markServed(
+async function markServed(
   d: Deployed,
   sessionId: number,
   unit: Unit,
