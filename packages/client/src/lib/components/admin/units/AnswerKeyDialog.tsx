@@ -95,11 +95,7 @@ export function AnswerKeyDialog({
                   {"question" in q.variable && q.variable.question ? q.variable.question : q.name}{" "}
                   <span className="font-normal text-muted-foreground">({q.column})</span>
                 </span>
-                <AnswerInput
-                  question={q}
-                  cell={cell(unit, q.column)}
-                  onChange={(v) => setCell(unit, q.column, v)}
-                />
+                <AnswerInput question={q} cell={cell(unit, q.column)} onChange={(v) => setCell(unit, q.column, v)} />
               </div>
             ))}
           </div>

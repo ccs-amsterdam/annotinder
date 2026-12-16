@@ -1006,7 +1006,11 @@ given there are ignored. An existing external id is a 409, unless
 ([listUnitVersions](#listunitversions)); spans may no longer fit the new
 text. Units go into the draft: coders get them, or a changed unit's new
 version (a new content hash), once they are deployed
-([putDeployment](#putdeployment)).
+([putDeployment](#putdeployment)). A version holds the fields the deployed
+design uses (every `$unit.<field>`, span questions' columns, right-answer
+columns): a change to another column makes no new version, and a deploy
+of a design that starts using a column makes new versions of the units
+with a value in it.
 
 ### deleteUnit
 
@@ -1018,7 +1022,7 @@ unit resets the fields.
 **Set columns.** Three unit columns have a fixed name and meaning, the
 role columns (`docs/architecture.md` §6): `coder_set` (who
 codes a unit, for coders with a set of their own), `part_set` (a loop shows one part) and
-`test_set` (`overlap`, `practice` or `gold`). A crowd also has group sets:
+`test_set` (`overlap`, `practice` or `check`). A crowd also has group sets:
 set columns of any other field name, each value a group of units, a unit
 without a value for every group (§6.1). Their values are named sets
 of units (tables `unit_sets`, `unit_set_members`). The endpoints call a
@@ -1042,7 +1046,7 @@ declares it in the draft as a unit field (type `set`; `test_set`:
 `test_set`; a group set: `group`; 409 if a field of another type has the
 name). `:group` must be a role column, or of a crowd a field name for a
 group set (400 otherwise, also for a team); `test_set` takes only `overlap`,
-`practice` and `gold`, one per unit (400). The unit ids in order: the order coders get
+`practice` and `check`, one per unit (400). The unit ids in order: the order coders get
 them in, for loops in set order. Only the study's own units (400
 otherwise). `coder_set`'s set names are ids of the study's coders who sign in
 ([createCoders](#createcoders)), as written: with any other name the
@@ -1263,7 +1267,7 @@ progress below is counted for the sessions of the page. Per coder session
 study coded it on the link without sign-in anyway (`coder-identity.md` §5; marked
 only, to leave out of the results), started, last active, live answers, `finished`: per
 loop of the live design version (in design order) `{ loop, title, units }` (the loop's id, its label or else its id, the units finished), `testUnits`: the deployed test units
-(`test_set`: `overlap`, `gold`, `practice`) they finished, of how many (for
+(`test_set`: `overlap`, `check`, `practice`) they finished, of how many (for
 the kinds the study has), `variables`: their coder-level values
 (answers outside unit loops, and experiments' conditions),
 `conditionSources`: per experiment, how its condition was assigned (`link`:
@@ -1274,7 +1278,7 @@ coders who sign in; `joinedBy` and `blocked`: how the session's coder
 came in and whether they are blocked;
 `ended`: how the
 session ended (at an `end` item: item, outcome `screenout` or `complete`;
-at a gold check: `gold`, the loop's key, outcome `screenout`; or outcome
+at a check: `check`, the loop's key, outcome `screenout`; or outcome
 `quit`, the coder stopped for good; and the time), or null; `access`:
 whether the coder can go on (`open`, `finished`, `screened_out`,
 `blocked`, `paused` or `timed_out`);
@@ -1455,9 +1459,9 @@ Return `warnings` the researcher should see, as deploy issues: a loop that
 gained questions, which makes units coders finished unfinished again
 (`loop_reopens`), a loop coders worked in that is gone (`loop_removed`),
 a loop's part
-`part_set` doesn't have, a part no loop shows, units no coder gets, practice or gold
-units a loop checks but doesn't have (or without right answers in
-`answer_<q>`), an end item's redirect setting without a URL
+`part_set` doesn't have, a part no loop shows, units no coder gets, practice or check
+units a loop checks but doesn't have (or without right answers in the
+columns it names), right answers the design also shows (`answers_shown`), an end item's redirect setting without a URL
 (`redirect_unset`), or a return link that uses `$session.participant_id`
 while the study's link carries none (`participant_id_unset`).
 
@@ -1475,7 +1479,7 @@ deploy's `error` is its errors' texts. Codes: `design_invalid`,
 `undeclared_fields`, `no_coder_set`, `distribution_invalid`, `coders_without_email`,
 `groups_unknown`, `groups_in_team`, `coder_details_in_team`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
-`answer_keys_missing`, `loop_removed`, `loop_reopens`, `redirect_unset`,
+`answer_keys_missing`, `answers_shown`, `loop_removed`, `loop_reopens`, `redirect_unset`,
 `participant_id_unset`.
 
 A deploy is planned (server `shared/deployPlan.ts`) inside its
@@ -1577,7 +1581,9 @@ Implementation: [`researcher/annotations.ts`](../../packages/server/src/research
 one row per answer: unit, coder session (`sessionId`) and variable (`value` is a
 `VariableValue`), with the unit's `externalId`, the coder id
 (`coder`), the design version it was answered under, the unit
-version the coder saw (`unitVersionId`), the device (`deviceId`), how
+version the coder saw (`unitVersionId`), the unit's kind when the coder got
+it (`unitKind`: `practice`, `check`, `overlap` or `none`; null for answers
+outside unit loops), the device (`deviceId`), how
 long the coder took as their browser measured it (`timing`), for unit
 answers when the server first handed the unit to the coder (`servedAt`),
 and `created` / `updated`. Answers outside unit loops (survey questions) are

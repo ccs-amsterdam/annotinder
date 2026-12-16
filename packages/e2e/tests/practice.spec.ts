@@ -2,11 +2,11 @@ import { expect, test } from "./fixtures";
 import type { StudyResponse } from "@annotinder/contracts";
 import { addCoders, api, createStudy, list, question, signIn, studyLink } from "./helpers";
 
-// Practice and gold units (docs/architecture.md §6.2): a practice question
-// tells the coder when they are wrong, and they answer again; a gold unit is checked silently, and
+// Practice and check units (docs/architecture.md §6.2): a practice question
+// tells the coder when they are wrong, and they answer again; a check unit is checked silently, and
 // running out of health ends the session at a screen-out.
 
-test("a practice question gives feedback when wrong, answered again until right; a wrong gold unit ends the session at a screen-out", async ({
+test("a practice question gives feedback when wrong, answered again until right; a wrong check unit ends the session at a screen-out", async ({
   page,
   request,
   browser,
@@ -19,7 +19,7 @@ test("a practice question gives feedback when wrong, answered again until right;
   const study = (await list<StudyResponse>(request, "/study")).find((j) => j.name === "Checked coders")!;
   await addCoders(request, study.id, ["s1"]);
 
-  // The design first: answer_ and feedback_ columns are for its questions
+  // The design first: each checked question names its right-answer column, practice ones a message
   const codebook = await api<{ id: number }>(request, "POST", `/study/${study.id}/design`, {
     items: [
       {
@@ -27,10 +27,12 @@ test("a practice question gives feedback when wrong, answered again until right;
         id: "loop_1",
         units: {
           practice: "before",
-          practiceCheck: { questions: ["topic"] },
-          gold: "after",
-          goldCheck: {
-            questions: ["topic"],
+          practiceAnswers: {
+            questions: [{ question: "topic", answer: "answer_topic", message: "$unit.feedback_topic" }],
+          },
+          check: "after",
+          checkAnswers: {
+            questions: [{ question: "topic", answer: "answer_topic" }],
             health: { start: 1, wrong: -1, message: "Sorry, this study is over for you." },
           },
         },
@@ -45,7 +47,7 @@ test("a practice question gives feedback when wrong, answered again until right;
       },
     ],
   });
-  // Units with a coder set, test units and answer columns (role columns: taken as such by their names)
+  // Units with a coder set, test units and right answers (role columns: taken as such by their names)
   await page.getByRole("button", { name: "Units", exact: true }).click();
   await page.getByRole("button", { name: /Upload CSV/ }).click();
   await page.locator("input[type=file]").setInputFiles({
@@ -56,7 +58,7 @@ test("a practice question gives feedback when wrong, answered again until right;
         "p1,Practice text,,practice,politics,It is about an election.\n" +
         "p2,Second practice,,practice,politics|other,\n" +
         "u1,Own text,s1@example.org,,,\n" +
-        "g1,Gold text,,gold,politics,\n",
+        "g1,Check text,,check,politics,\n",
     ),
   });
   await page.getByRole("button", { name: /Use column names/ }).click();
@@ -89,14 +91,14 @@ test("a practice question gives feedback when wrong, answered again until right;
   await expect(coder.getByText("Own text")).toBeVisible();
   await coder.getByRole("button", { name: "politics", exact: true }).click();
 
-  // The gold unit looks like any other; a wrong answer ends the session here
-  await expect(coder.getByText("Gold text")).toBeVisible();
+  // The check unit looks like any other; a wrong answer ends the session here
+  await expect(coder.getByText("Check text")).toBeVisible();
   await coder.getByRole("button", { name: "other", exact: true }).click();
   await expect(coder.getByText("Sorry, this study is over for you.")).toBeVisible();
 });
 
-test("the right answers of gold units, written in the loop editor", async ({ page, request }) => {
-  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Gold answers" });
+test("the right answers of check units, written in the loop editor", async ({ page, request }) => {
+  const study = await api<StudyResponse>(request, "POST", "/study", { name: "Check answers" });
   const units = await api<{ id: number; externalId: string }[]>(request, "POST", `/study/${study.id}/units`, {
     units: [
       { externalId: "u1", data: { text: "Own text" } },
@@ -105,7 +107,7 @@ test("the right answers of gold units, written in the loop editor", async ({ pag
   });
   const id = (externalId: string) => units.find((u) => u.externalId === externalId)!.id;
   await api(request, "PUT", `/study/${study.id}/sets/test_set`, {
-    sets: [{ name: "gold", unitIds: [id("g1")] }],
+    sets: [{ name: "check", unitIds: [id("g1")] }],
   });
   await api(request, "POST", `/study/${study.id}/design`, {
     items: [
@@ -113,7 +115,7 @@ test("the right answers of gold units, written in the loop editor", async ({ pag
         type: "unit_loop",
         id: "loop_1",
         name: "articles",
-        units: { gold: "after", goldCheck: { questions: ["topic"] } },
+        units: { check: "after", checkAnswers: { questions: [{ question: "topic", answer: "topic_answer" }] } },
         children: [
           { type: "layout", template: "$unit.text" },
           {
@@ -127,16 +129,17 @@ test("the right answers of gold units, written in the loop editor", async ({ pag
   });
 
   await page.goto("/research");
-  await page.getByText("Gold answers").click();
+  await page.getByText("Check answers").click();
   await page.getByRole("button", { name: "Questions", exact: true }).click();
   // The loop's form: which units coders get
   await page
     .getByRole("button", { name: /^Unit block/ })
     .first()
     .click();
-  // The gold units are listed with their place and their checks
-  await expect(page.getByLabel("Where gold units go")).toHaveValue("after");
-  await page.getByRole("button", { name: "Create gold values…" }).click();
+  // The check units are listed with their place, their checks and the column of their right answers
+  await expect(page.getByLabel("Where check units go")).toHaveValue("after");
+  await expect(page.getByLabel("topic: column with the right answers")).toHaveValue("topic_answer");
+  await page.getByRole("button", { name: "Write check answers…" }).click();
 
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("An election report")).toBeVisible();
@@ -152,5 +155,5 @@ test("the right answers of gold units, written in the loop editor", async ({ pag
     "GET",
     `/study/${study.id}/units/page?offset=0&limit=10`,
   );
-  expect(page1.units.find((u) => u.externalId === "g1")!.data.answer_topic).toBe("politics|other");
+  expect(page1.units.find((u) => u.externalId === "g1")!.data.topic_answer).toBe("politics|other");
 });

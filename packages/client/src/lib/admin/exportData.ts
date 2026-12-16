@@ -218,7 +218,9 @@ export function codersTable(
   // since labels can repeat and hold spaces; the variables table has each loop's id and label
   const loops = [...new Set(coders.flatMap((c) => c.finished.map((f) => f.loop)))];
   // Units of the special sets each coder finished (overlap, check, practice)
-  const specials = (["overlap", "check", "practice"] as const).filter((kind) => coders.some((c) => c.testUnits?.[kind]));
+  const specials = (["overlap", "check", "practice"] as const).filter((kind) =>
+    coders.some((c) => c.testUnits?.[kind]),
+  );
   // The session's values (URL parameters, source) by their $session name; its coder has its own column
   const sessionNames = [...new Set(coders.flatMap((c) => Object.keys(c.session ?? {})))]
     .filter((n) => n !== "coder")

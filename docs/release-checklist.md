@@ -117,7 +117,7 @@ To do on the server (the guide's steps):
   (not job), `links`, `design` (design versions), everything under
   `/api`, experiments (`POST /experiment/:name`, `assignCondition`, in
   the coder API).
-- **Answer keys**: the "Create gold values" dialog has no input for a
+- **Answer keys**: the "Write check answers" dialog has no input for a
   range (`3..5`); ranges are typed in the cell.
 - **Accessibility**: the researcher UI has about 55 form labels not linked
   to their inputs (`label` without `htmlFor`, or inputs without `id`).

@@ -106,7 +106,7 @@ recognized by themselves; choose `list` for a column of words with `;`.
 Columns named `coder_set`, `part_set` or `test_set` are
 those [columns with a role](sets.md), not fields: who codes each unit
 (`anna@uni.nl`, `anna@uni.nl;bob@uni.nl`), each part's units, and the
-test units (`overlap`, `practice`, `gold`). Their **Type** is **column with
+test units (`overlap`, `practice`, `check`). Their **Type** is **column with
 a role**; any column can be made one. See
 [Role columns in your CSV](sets.md#role-columns-in-your-csv).
 
@@ -128,22 +128,6 @@ set, and uploading it replaces its groups.
 > lose their … : uploading the column replaces it_). To add units to a
 > column without touching the others, leave the column out of the file: the
 > upload then asks whether the new units join its sets.
-
-### Columns named `answer_…` and `feedback_…`
-
-These names are reserved. `answer_<question>` holds the right answer to a
-question on practice and gold units, `feedback_<question>` the feedback on
-practice units (see
-[Test units](special-units.md)); coders never get
-these columns.
-
-So a new column with such a name is only accepted when `<question>` is a
-question of the study's design. Otherwise the upload is refused: _Column
-'answer_text': names starting with answer\_ and feedback\_ are reserved
-… Rename the column, or add the question first_. If the column is
-ordinary data (an "answer text" from a survey, say), upload it under
-another name (**Upload as field**); if it is a right answer, add the
-question to the design first, then upload.
 
 ## Uploading more units later
 

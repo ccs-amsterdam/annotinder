@@ -32,7 +32,7 @@ only some coders, write `anna;bob` in `coder_set` instead.
 Spread: 100 own units and 4 that everyone codes gives one after every 20. With
 [Units that still need coders](shared-queues.md) and no maximum of units per coder,
 they come at random (about one in ten, at most twenty apart). Coders can't
-tell which units everyone codes. Gold and practice units are placed the same
+tell which units everyone codes. Check and practice units are placed the same
 way.
 
 - **Spread** (best practice): coded fresh and tired alike, and coders
@@ -55,8 +55,8 @@ about two. With a [Stop this unit](stop-this-unit.md) item that stops
 units once coders agree, the overlap is the honest place to measure
 reliability.
 
-## Gold units
+## Check units
 
-Units with a known answer: `gold` in `test_set`; answers are checked and
+Units with a known answer: `check` in `test_set`; answers are checked and
 coders who fail can be stopped. See
 [Test units](special-units.md).

@@ -1,11 +1,5 @@
 import { useState } from "react";
-import {
-  DATA_FIELD_TYPES,
-  isSetType,
-  type FieldUse,
-  type UnitField,
-  type UnitFieldType,
-} from "@annotinder/contracts";
+import { DATA_FIELD_TYPES, isSetType, type FieldUse, type UnitField, type UnitFieldType } from "@annotinder/contracts";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,7 +22,7 @@ const USE_LABEL: Record<FieldUse | "none", { label: string; title: string; class
   server: {
     label: "server only",
     title:
-      "An answer column of gold or practice questions, or a column with a role the design uses (the test set in all unit blocks): read on the server, never sent to coders",
+      "A right-answer column of check or practice questions, or a column with a role the design uses (the test set in all unit blocks): read on the server, never sent to coders",
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
   },
   none: {

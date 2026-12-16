@@ -151,9 +151,7 @@ describe("test units per coder", () => {
     await createSet("overlap", ["unit-2"], "test_set");
     await createSet("check", ["g1"], "test_set");
     const checkAnswers = { questions: [{ question: "sentiment", answer: "right" }] };
-    await redeploy({ units: { overlap: "after", check: "after", checkAnswers } }, [
-      teamSession(),
-    ]);
+    await redeploy({ units: { overlap: "after", check: "after", checkAnswers } }, [teamSession()]);
     const c = await signedInCoder("s1");
     const seen: string[] = [];
     for (let unit = await c.next(); unit; unit = await c.next()) {

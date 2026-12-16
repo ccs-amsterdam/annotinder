@@ -47,7 +47,7 @@ before the first are asked without the unit. See
 ## Its units
 
 Select the unit block to set which units it shows: the kinds of units
-there are (normal units, units everyone codes, practice and gold units),
+there are (normal units, units everyone codes, practice and check units),
 each ticked by default, where the test units go, a **Part**, and the
 **Order**. See [Handing out units](unit-distribution.md).
 

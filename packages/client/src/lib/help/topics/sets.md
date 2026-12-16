@@ -14,7 +14,7 @@ empty for every group.
 | --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`    | the **Coders** page (see [Giving each coder their own units](own-units.md))                |
 | `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | unit blocks show one part (see [Handing out units](unit-distribution.md))               |
-| `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where unit blocks put test units, and their checks (see [Test units](special-units.md)) |
+| `test_set`      | Test set      | `overlap`, `practice` or `check` (empty: a coding unit) | where unit blocks put test units, and their checks (see [Test units](special-units.md)) |
 
 Without them every coder gets all units. Each value of a `*_set` column is
 a **set**: the units with that value.
@@ -31,7 +31,7 @@ Name a column like the role and it is that column (see
 | `anna#3`   | for `anna`, as her third unit |
 | _(empty)_  | in no set                     |
 
-`test_set` takes one of `overlap`, `practice` or `gold` per unit. Values
+`test_set` takes one of `overlap`, `practice` or `check` per unit. Values
 can't contain `;` or `#`. Uploading a role column again replaces it.
 
 `coder_set` names **your coders who sign in** only (the **Coders** page, **Add
@@ -56,7 +56,7 @@ counts; click a value to see its units. The table shows each unit's cell.
   per line (`pre`, `post`). Units are shuffled and divided evenly (also
   **Make a part set…** in the form of unit questions).
 - A crowd's **group sets** are made on **Coders** (**Assign groups…**).
-- **Test set**: a number of units everyone codes, practice and gold
+- **Test set**: a number of units everyone codes, practice and check
   units: the units with the most coders (practice units in the order
   taken). Or change a unit's **Kind…** in its menu on **Units** (see
   [Test units](special-units.md)).

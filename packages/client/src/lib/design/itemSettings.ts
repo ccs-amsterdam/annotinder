@@ -74,7 +74,7 @@ export function redirectKind(end: Pick<EndItem, "redirectUrl" | "redirectSetting
   return end.redirectUrl !== undefined ? "url" : "";
 }
 
-/** An end's texts: an end item's, the study's normal end, a gold check's end. */
+/** An end's texts: an end item's, the study's normal end, a check's end. */
 export type EndTexts = Pick<EndItem, "message" | "redirectUrl" | "redirectSetting">;
 
 /** An end (of this `outcome`) sending coders somewhere else: the other kind's setting is removed. */

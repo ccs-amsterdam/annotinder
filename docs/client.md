@@ -1183,10 +1183,11 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   the draft in Settings, narrowed by the groups that get units before the
   block, all of them; `design/assignment.ts` `shareSummary`), the kinds of
   units the study has (`unitLoop/UnitKinds.tsx`, `design/unitKinds.ts`:
-  normal, units everyone codes, practice, gold; each ticked unless the
+  normal, units everyone codes, practice, check; each ticked unless the
   block leaves it out, the test kinds with their placement, practice and
-  gold with their checks, `unitLoop/TestChecks.tsx`: right answers in
-  `answer_<q>`, "Create gold values…") and the **Part** (a value of
+  check with their checks, `unitLoop/TestChecks.tsx`: per question the
+  column with its right answers, for practice a message template, "Write
+  check answers…") and the **Part** (a value of
   `part_set`; off without a part set, with "Make a part set…"). How coders
   get units is the study's (Settings), not the block's. Folded below
   (`FoldedSection` in `unitLoop/Section.tsx`): "Order" (`architecture.md`
@@ -1271,9 +1272,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   was read (`hints`: read as semicolons, a quote never closed, rows with
   more or fewer cells than the first line). Uploading a role column replaces
   it: the form says how many units not in the file lose their value. When
-  the server refuses the upload (a column `answer_<x>` or `feedback_<x>`
-  where `<x>` is no question of the design: the prefixes are reserved), its
-  message is shown as it is. A `coder_set` column names coders as people
+  the server refuses the upload, its message is shown as it is. A `coder_set` column names coders as people
   write them: each value is looked up as the email address of a coder who signs in
   (ignoring case), else an exact coder id
   (`CoderNames.idOf`, `admin/coderNames.ts`), and uploaded by id. One that
@@ -1300,10 +1299,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   get one and the rest stays (`AssignMode.tsx`, `admin/setKinds.ts`
   `assignWithoutValue`). The table is a list as **Lists** (§7) describes
   (`units/UnitsList.tsx`, `units/UnitActions.ts`): a unit's menu has
-  **Show**, **Right answers…** (a practice or gold unit:
+  **Show**, **Right answers…** (a practice or check unit:
   `UnitAnswersDialog.tsx`, the answer-key dialog of the first unit block
-  that checks that kind, else of the first with questions that can be
-  checked), **Kind…** (`UnitKindDialog.tsx`: normal or a test set),
+  that checks that kind), **Kind…** (`UnitKindDialog.tsx`: normal or a test set),
   **Remove from** the set shown, **Reset answers…** and **Delete…** (not
   for a coded unit); the selected units have all but the first two, and
   **Put in set** (`units/PutInSet.tsx`), in the bar. Deleting

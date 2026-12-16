@@ -64,6 +64,9 @@ under one version.
   researcher signs in again; those in a study need what the study asks.
   `AUTH_INSECURE_DISABLE_2FA` turns off the second factor for admin access
   and for studies.
+- **Gold units become check units** (migration `0014_check_units`): the
+  units' `gold` test sets are named `check`, sessions that a check ended
+  keep it, and each unit served so far gets the kind its test set has.
 
 ### For researchers
 
@@ -277,6 +280,25 @@ under one version.
   study's link carries none, and stops on group sets the design reads but
   the units don't have, and on group sets or coder details in a team.
 
+#### Check units and right answers
+
+- **Gold units are check units**, in the editor, the Units page, the
+  results and the API.
+- **Right answers are in a column of any name**: a practice or check
+  question names the column with its right answers. A practice question
+  has its own message when wrong, a template that can use any unit value
+  (e.g. `$unit.why`). Designs that used `answer_<question>` and
+  `feedback_<question>` keep those columns; the names are no longer
+  reserved on upload.
+- **Each annotation says the kind its unit had when the coder got it**:
+  `unit_kind` in `annotations.csv` (`practice`, `check`, `overlap`,
+  `none`), `unitKind` in the API.
+- **Deploying warns when the design shows a right-answer column**: coders
+  would get it with every unit.
+- **A unit version holds the fields the design uses**: changing another
+  column makes no new version; a design that starts using a column makes
+  new versions of the units with a value in it.
+
 ### For coders
 
 - **A menu on the coding screen** with who you are (your email address,
@@ -390,6 +412,14 @@ under one version.
   `create_study` takes `kind`; `list_coders` gives how each coder came in
   and whether they are blocked; `set_distribution` takes one way of the
   study's kind; `set_sets` also writes a crowd's group sets.
+
+- **Check units** (design format 11): a loop's `units.gold`,
+  `goldCheck` and `practiceCheck` are `check`, `checkAnswers` and
+  `practiceAnswers`, whose `questions` are `{ question, answer, message? }`
+  (`answer`: the right-answer column). `test_set` takes `check` instead of
+  `gold`; a session ended at a check has `ended.check`, the coder API
+  `checkEnd`. Older designs are converted. Answers have `unitKind`; the
+  results export is format 4 (`unit_kind` in `annotations.csv`).
 
 ## 0.10.1 (2026-12-07)
 

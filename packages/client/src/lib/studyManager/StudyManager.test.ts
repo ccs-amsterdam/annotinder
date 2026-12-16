@@ -1146,6 +1146,27 @@ describe("practice and check units (docs/architecture.md §6.2)", () => {
     });
   });
 
+  it("a practice message is a template of the unit's values; one that shows nothing gives way to the loop's", async () => {
+    const wrongMessage = async (why: string) => {
+      const unit: CoderUnitResponse = {
+        ...practiceUnit(true),
+        data: { test_set: "practice", why },
+        practice: { retry: true, message: "Look again.", questions: { q1: { key: "B", message: "$unit.why" } } },
+      };
+      let served = false;
+      const server = makeFlakyServer({
+        getSession: vi.fn(async () => session([unitLoop("main", [unitVar("q1")])])),
+        getNextUnit: vi.fn(async () => (served ? null : ((served = true), unit))),
+      });
+      const manager = new StudyManager(server, { timer: new QuestionTimer(() => 0) });
+      await manager.start();
+      await manager.answer(A);
+      return manager.getSnapshot().practiceWrong!.messages[0];
+    };
+    expect(JSON.stringify((await wrongMessage("It is B.")).values)).toContain("It is B.");
+    expect((await wrongMessage("")).markdown).toBe("Look again.");
+  });
+
   it("without retry, the coder may go on with a wrong answer", async () => {
     const postUnitVariables = vi.fn(async () => ({}));
     let served = false;

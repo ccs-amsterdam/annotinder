@@ -206,11 +206,10 @@ names is always that role's column (uploads, the Units page, validation):
 | --- | --- | --- |
 | `coder_set` | the study's coders who sign in, by their random id (stored), or as people write them in a CSV: an email address or an id (`anna@uni.nl;bob@uni.nl`: several; `coder-identity.md` §2) | coders with a set of their own: who codes the unit |
 | `part_set` | parts of the study, e.g. `pre`, `post` (several per unit) | a loop shows one part |
-| `test_set` | one of `overlap`, `practice`, `gold`, or empty (a coding unit) | where loops place test units, and their checks |
+| `test_set` | one of `overlap`, `practice`, `check`, or empty (a coding unit) | where loops place test units, and their checks |
 
-Right answers of practice and gold units are in the unit columns
-`answer_<q>` (and practice feedback in `feedback_<q>`), one per question
-`q` (§6.2).
+Right answers of practice and check units are in unit columns the loop
+names, one per checked question (§6.2).
 
 One idea, *who is this session for*, decides a session's units: how its
 coder gets units (all units, units that still need coders, or their
@@ -353,7 +352,7 @@ where the unit has a value. Test units are everyone's, not selected by
 
 Defined in `contracts/src/design/unitLoop.ts`. A loop has one optional
 `units` object (absent: all the session's units, once, test units where
-they go by default: practice units before, overlap and gold units spread;
+they go by default: practice units before, overlap and check units spread;
 `DEFAULT_PLACEMENT`)
 and works within the session's units:
 
@@ -366,9 +365,13 @@ units:
   coding: true                                 # the coding units (default); false: only test units
   overlap: spread                              # ignore | before | after | spread
   practice: before
-  gold: spread
-  practiceCheck: { questions: [sentiment], retry: true }
-  goldCheck: { questions: [sentiment], health: { start: 5, wrong: -1, message: "Thank you." } }
+  check: spread
+  practiceAnswers:
+    questions: [{ question: sentiment, answer: sentiment_answer, message: "$unit.sentiment_why" }]
+    retry: true
+  checkAnswers:
+    questions: [{ question: sentiment, answer: sentiment_answer }]
+    health: { start: 5, wrong: -1, message: "Thank you." }
 ```
 
 - **`part`**: only the units with this value in `part_set`, e.g. a pre and
@@ -387,11 +390,11 @@ runtime's sets carry `ordered`. `order: random` shuffles them per coder
 (the same order on every reload). With divided units the queue's order
 applies instead (§6.3).
 
-**Test units.** The units' `test_set` (`overlap`, `practice`, `gold`; one
+**Test units.** The units' `test_set` (`overlap`, `practice`, `check`; one
 per unit) are placed among the coder's coding units: `ignore`, `before`,
-`after`, or `spread` (by default practice units `before`, overlap and gold
+`after`, or `spread` (by default practice units `before`, overlap and check
 units `spread`). Overlap units are coded by every coder (to
-compare coders); practice units give feedback; gold units are checked
+compare coders); practice units give feedback; check units are checked
 silently. Spreading needs the number of units a coder gets; with divided
 units without `unitsPerCoder.max` it becomes a rate: about one in ten,
 seeded per coder, never more than twenty apart (`DEFAULT_RATE`). Positions
@@ -399,22 +402,26 @@ seeded per coder, never more than twenty apart (`DEFAULT_RATE`). Positions
 test set (null for a coding unit), e.g. for a note on practice units in the
 layout: sent when the design uses it, and always with practice units.
 
-- **Answer columns.** For each checked question `q`, the right answer is in
-  unit column `answer_<q>`, practice feedback in `feedback_<q>` (optional);
-  one column for practice and gold alike (the unit's test type says how it
-  is used). Never served to coders: a layout or script that uses
-  `$unit.answer_*` or `$unit.feedback_*` is a validation error. Cells
-  (contracts `answerKey.ts`): `positive` (exactly), `a;b` (together),
-  `positive|neutral` (any of), `3..5` (a range).
-- **Practice** (`practiceCheck`) is checked in the browser per question. A
-  wrong answer shows the unit's feedback, the loop's `message` or the
-  expected answer; the coder retries until right (`retry`, default) or goes
-  on. Tries are stored with the answer's timing.
-- **Gold** (`goldCheck`) is checked on the server; coders see nothing. With
+- **Right-answer columns.** Each checked question names the unit column
+  with its right answers (`answer`), of any name; practice and check
+  questions may name the same column. Cells (contracts `answerKey.ts`):
+  `positive` (exactly), `a;b` (together), `positive|neutral` (any of),
+  `3..5` (a range). Check answers stay on the server; practice answers
+  come with practice units. Deploying warns when the design also shows a
+  right-answer column (`answers_shown`): it then comes with every unit.
+- **Practice** (`practiceAnswers`) is checked in the browser per question. A
+  wrong answer shows the question's `message` (a template, e.g.
+  `$unit.sentiment_why`), else the loop's `message`, else the expected
+  answer; the coder retries until right (`retry`, default) or goes on.
+  Tries are stored with the answer's timing.
+- **Check** (`checkAnswers`) is checked on the server; coders see nothing. With
   `health`, a score starts at `start` and changes by `wrong` and `right`
   (never above `start`); at 0 the session ends, screened out, with the
   health's own end: `message`, and `redirectUrl` or `redirectSetting`, as
   an end item has them.
+- **The kind served.** `unit_serves.kind` keeps the kind a unit had when
+  the coder got it (`practice`, `check`, `overlap`, `none`), in the
+  exports as `unit_kind`.
 
 **Nothing to route.** A coder's units follow from their session values,
 recomputed per request; nothing about them is stored except which loops a
@@ -580,7 +587,7 @@ set) is a unit field (`units.fields`; type `set`, `test_set` type
 `test_set`, a group set type `group`), stored as a set group (`unit_sets`,
 `unit_set_members`, draft and `live`). Each unit's cell names its values:
 `anna`, `anna;bob`, `anna#3` (with a position); `test_set` one of
-`overlap`, `practice`, `gold`. Sets aren't unit data: changing them makes no
+`overlap`, `practice`, `check`. Sets aren't unit data: changing them makes no
 new unit version. Only set columns can be written
 (`PUT /study/:studyId/sets/:group`, `group` one of `coder_set`,
 `part_set`, `test_set`, or a crowd's group set by its name); an upload
@@ -624,7 +631,7 @@ their coder id and units by database id, never names or unit data.
   (`participant_id_unset`); a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop
   has a part); units no coder gets (not test units, and without a coder
-  with own units, or a part a loop shows); loops that check practice or gold
+  with own units, or a part a loop shows); loops that check practice or check
   units without such units, or without right answers (or with answers that
   can never be right).
 
@@ -816,13 +823,17 @@ field the design uses exists.
   changes only change the draft.
 - **Versions** (`unit_versions`, `unit_version_fields`) are made only by
   deploys: a deploy that changes a unit closes its version (`to_deploy`) and
-  opens a new one (`from_deploy`). A replaced version no answer points to is
+  opens a new one (`from_deploy`). A version holds the fields the deployed
+  design uses (contracts `usedUnitFields`: every `$unit.<field>`, span
+  questions' columns, right-answer columns), so a change to another
+  column makes no version. A deploy of a design that uses another column
+  makes new versions of the units with a value in it. A replaced version no answer points to is
   deleted, as are unreferenced values: only coded content is kept.
   `deployment_versions` records what each deploy changed.
 - **Sets** (`unit_sets`, `unit_set_members`): the draft's and the deployed
   (`live`) ones. No history.
 - **What coders get**: the current versions, with only the fields the
-  codebook uses (`shownUnitFields`; metadata and answer columns stay on the
+  codebook uses (`shownUnitFields`; metadata and check answers stay on the
   server). Every answer points to the unit version its coder saw
   (`annotation_values.unit_version_id`) and its design version.
 - **Replacing a coded unit** needs `overwriteCoded`: a new version at the next
@@ -988,7 +999,7 @@ transaction.
 
 | Where | What |
 | --- | --- |
-| `contracts/src/design/unitLoop.ts` | a loop's `units`: part, coding units or not, placements of test units, practice and gold checks (`effectiveLoopUnits`) |
+| `contracts/src/design/unitLoop.ts` | a loop's `units`: part, coding units or not, placements of test units, practice and check answers (`effectiveLoopUnits`) |
 | `contracts/src/design/stop.ts` | "Stop this unit" items: their rules, scope and when they hold (`stopHolds`) |
 | `contracts/src/distribution.ts` | which units coders get (`DistributionSchema`, `DivideSchema`), the ways of each kind (`STUDY_KIND_MODES`), `defaultDistribution`, `distributionProblem` |
 | `contracts/src/assignUnits.ts` | assigning units to a team's coders: `Assignment` (add, take away, distribute, the units by their number of coders), `CoderUnitsAssignSchema` |
@@ -1025,7 +1036,7 @@ transaction.
 | `server/src/runtime/startSession.ts`, `sessionValues.ts` | a device's session, or a new one from its link (a coder who signs in by their login, a coder by the link by participant id, the anonymous start, the link's uses, at most 5 sessions per coder); a new session's `$session` values |
 | `server/src/runtime/shares.ts` | which units are a coder's in a loop (`Share`, `Route`, `shareOf`): pure lookups in the sets; the queues of divided units (`Queue`, `queueCodings`) and the units drawn in earlier loops (`drawnUnits`) |
 | `server/src/runtime/picking.ts` | a coder's next units; entering a loop (`drawn`, `units`); divided units under the study's lock, for every request waiting |
-| `server/src/runtime/submit.ts` | answers coming in: validation, the unit version seen, gold checks; coder-level answers |
+| `server/src/runtime/submit.ts` | answers coming in: validation, the unit version seen, check answers; coder-level answers |
 | `server/src/runtime/coderUnit.ts` | a unit as a coder gets it (practice checks, `$unit.test_set`) |
 | `server/src/runtime/experiments.ts` | an experiment's condition: from the link, random, or balanced under a lock (counting the coders who still take a place) |
 | `server/src/runtime/sessionView.ts`, `sessionEnd.ts`, `continueLinks.ts` | the session as the client loads it (new units); ending, reopening, the time to finish, stopping for good and the deletion key; the continue link and devices |

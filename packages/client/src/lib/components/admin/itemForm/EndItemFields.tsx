@@ -51,7 +51,7 @@ export function EndItemFields({
 
 /**
  * An end's message and where coders are sent next: of an end item, the
- * study's normal end, or a gold check's end (`outcome`: the default
+ * study's normal end, or a check's end (`outcome`: the default
  * setting name for a panel's return link goes by it).
  */
 export function EndTextFields<T extends EndTexts>({

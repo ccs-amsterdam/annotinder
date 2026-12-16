@@ -108,7 +108,7 @@ export function csvUpload(
 /**
  * What is wrong with a set column: a group set's name that can't be a
  * field's, a cell that can't be read, or sets the role doesn't allow
- * (test_set: only overlap, practice or gold, one per unit).
+ * (test_set: only overlap, practice or check, one per unit).
  */
 function roleCellsProblem(group: string, cells: { cell: string }[]): string | null {
   const name = fieldNameProblem(group);

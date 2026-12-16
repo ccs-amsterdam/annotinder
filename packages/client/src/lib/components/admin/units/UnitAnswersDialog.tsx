@@ -1,11 +1,5 @@
 import { useMemo } from "react";
-import {
-  TEST_SET,
-  loopLayouts,
-  unitLoops,
-  type DesignItem,
-  type UnitLayout,
-} from "@annotinder/contracts";
+import { TEST_SET, loopLayouts, unitLoops, type DesignItem, type UnitLayout } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDesignVersionQuery, useDesignVersionsQuery } from "../../../admin/queries";
 import { checkableQuestions } from "../unitLoop/helpers";
@@ -69,8 +63,8 @@ export function UnitAnswersDialog({
           <DialogHeader>
             <DialogTitle>Right answers</DialogTitle>
             <DialogDescription>
-              No unit block checks the answers on {kind} units yet: choose the questions it checks, and the columns
-              of their right answers, in the unit block first.
+              No unit block checks the answers on {kind} units yet: choose the questions it checks, and the columns of
+              their right answers, in the unit block first.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end">

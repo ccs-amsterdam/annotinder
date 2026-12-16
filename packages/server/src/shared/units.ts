@@ -429,14 +429,14 @@ export async function deployUnits(db: Db, studyId: number, deploy: number, scope
  * fields, for every added or changed unit.
  */
 async function deployUnitVersions(db: Db, studyId: number, deploy: number, scope: VersionScope): Promise<void> {
-  // Added or changed units (with the version they replace, if any), and removed ones
-  const changed = await rows<{ unitId: number; versionId: number | null }>(
+  // Added or changed units with their new content (and the version they replace, if any), and removed ones
+  const changed = await rows<{ unitId: number; versionId: number | null; content: Record<string, number> | null }>(
     db,
     sql`${targets(studyId, scope)}
-    SELECT t.unit_id AS "unitId", l.version_id AS "versionId" FROM target t LEFT JOIN live l ON l.unit_id = t.unit_id
+    SELECT t.unit_id AS "unitId", l.version_id AS "versionId", t.content FROM target t LEFT JOIN live l ON l.unit_id = t.unit_id
     WHERE l.unit_id IS NULL OR l.content <> t.content
     UNION ALL
-    SELECT l.unit_id, l.version_id FROM live l WHERE NOT EXISTS (SELECT 1 FROM target t WHERE t.unit_id = l.unit_id)`,
+    SELECT l.unit_id, l.version_id, NULL FROM live l WHERE NOT EXISTS (SELECT 1 FROM target t WHERE t.unit_id = l.unit_id)`,
   );
   const closing = changed.flatMap((c) => (c.versionId === null ? [] : [c.versionId]));
   if (closing.length > 0)
@@ -444,25 +444,18 @@ async function deployUnitVersions(db: Db, studyId: number, deploy: number, scope
       .update(unitVersions)
       .set({ toDeploy: deploy - 1 })
       .where(anyOf(unitVersions.id, closing));
-  const opening = await rows<{ id: number }>(
-    db,
-    sql`INSERT INTO unit_versions (study_id, unit_id, from_deploy)
+  const contents = changed.filter((c) => c.content !== null);
+  if (contents.length === 0) return;
+  await db.execute(sql`INSERT INTO unit_versions (study_id, unit_id, from_deploy)
     SELECT ${studyId}, u.id, ${deploy} FROM units u WHERE ${anyOf(
       sql`u.id`,
-      changed.map((c) => c.unitId),
-    )} AND u.in_draft
-    RETURNING id`,
-  );
-  if (opening.length > 0) {
-    await db.execute(sql`${targets(studyId, scope)}
-      INSERT INTO unit_version_fields (version_id, field_id, value_id)
-      SELECT v.id, e.key::int, e.value::bigint FROM unit_versions v JOIN target t ON t.unit_id = v.unit_id
-      CROSS JOIN LATERAL jsonb_each_text(t.content) e
-      WHERE ${anyOf(
-        sql`v.id`,
-        opening.map((o) => o.id),
-      )}`);
-  }
+      contents.map((c) => c.unitId),
+    )}`);
+  const byUnit = JSON.stringify(Object.fromEntries(contents.map((c) => [c.unitId, c.content])));
+  await db.execute(sql`INSERT INTO unit_version_fields (version_id, field_id, value_id)
+    SELECT v.id, e.key::int, e.value::bigint FROM jsonb_each(${byUnit}::jsonb) c
+    JOIN unit_versions v ON v.unit_id = c.key::int AND v.study_id = ${studyId} AND v.from_deploy = ${deploy}
+    CROSS JOIN LATERAL jsonb_each_text(c.value) e`);
 }
 
 /** Makes the draft's sets the live ones. */

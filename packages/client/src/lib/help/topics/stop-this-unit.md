@@ -50,7 +50,7 @@ rules are checked over every coder's answers to the unit.
   no longer hold, the unit goes to new coders again. A coder at the end
   of the study is told about units that came back.
 
-Test units (practice, gold, units everyone codes) never stop.
+Test units (practice, check, units everyone codes) never stop.
 
 It works with every way of getting units. With **All units**, a stopped
 unit is not coded by every coder.

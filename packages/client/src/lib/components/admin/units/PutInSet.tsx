@@ -29,12 +29,12 @@ export function PutInSet({
         aria-label="Set"
         list="unitpage-sets"
         className="h-7 w-32 rounded-md border border-input bg-background px-2 font-mono text-xs"
-        placeholder={group === TEST_SET ? "e.g. gold" : "e.g. anna or pre"}
+        placeholder={group === TEST_SET ? "e.g. check" : "e.g. anna or pre"}
         value={setName}
         onChange={(e) => setSetName(e.target.value)}
       />
       <datalist id="unitpage-sets">
-        {(group === TEST_SET ? ["overlap", "practice", "gold"] : sets.map((s) => s.name)).map((option) => (
+        {(group === TEST_SET ? ["overlap", "practice", "check"] : sets.map((s) => s.name)).map((option) => (
           <option key={option} value={option} />
         ))}
       </datalist>

@@ -87,6 +87,7 @@ A row per unit a coder coded:
 | ---------------------------------- | --------------------------------------------------------------- |
 | `unit_id`                          | your unit id                                                    |
 | `unit_version_id`                  | the version the coder saw (see `units.csv`)                     |
+| `unit_kind`                        | the unit's kind when the coder got it: `practice`, `check`, `overlap` or `none` |
 | `session_id`, `coder`, `link`      | the session, coder id and link label                            |
 | `first_answer`, `last_change`      | first answer and last change for this unit                      |
 | `design_version`                   | the version first answered under                                |
@@ -130,7 +131,7 @@ has two):
 | `display`                                                | keys and theme, e.g. `numbers; letters, dark`                                                                                                                      |
 | `session.<name>`                                         | URL parameters and `source`                                                                                                                                        |
 | `finished_<loop id>`                                     | units finished per unit block, e.g. `finished_loop_1` (see `variables.csv` for their labels)                                                                       |
-| `overlap_finished`, `gold_finished`, `practice_finished` | test units finished (see [Test units](special-units.md))                                                                                                           |
+| `overlap_finished`, `check_finished`, `practice_finished` | test units finished (see [Test units](special-units.md))                                                                                                           |
 | one column per question                                  | answers to survey questions and [Random groups](random-condition.md)                                                                                               |
 | `<name>.assigned`                                        | after the column of Random groups, how its condition was assigned: `link` (the link's URL parameter set it) or `drawn`                                             |
 
@@ -170,6 +171,8 @@ A row per **unit version** that was coded: `unit_version_id`, `unit_id`,
 (`coder_set`, `part_set`, `test_set`, and a crowd's group sets). A unit replaced after coding (see
 [Uploading units](uploading-units.md#replacing-units)) has a row per
 version: join on `unit_version_id` to know which text an answer is about.
+A version holds the fields the deployed design uses (what coders see, and
+the right answers): a change to another column makes no new version.
 
 The units' fields come only with the units' data: in the web page always,
 through an API key only with **Read unit data** (`units:read`). Without

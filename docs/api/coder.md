@@ -198,8 +198,8 @@ paused) or `timed_out` (their time to finish is over); `blockMessage`:
 what a blocked coder sees. `contactEmail`: the study's contact address
 (null: none), shown with a closed state. `deadline`: when the coder's time to finish
 ends (contracts `finishDeadline`), or null; a completed session can be
-reopened until then at the latest. `goldEnd`: with a
-session that a gold check ended (`ended.gold`, the loop's key), that
+reopened until then at the latest. `checkEnd`: with a
+session that a check ended (`ended.check`, the loop's key), that
 check's `message` and `redirectUrl`.
 
 ### getSummary
@@ -251,16 +251,16 @@ Empty: the coder is done with the loop. 409 while the study is paused
 (`active: false`).
 
 A loop can add the **test units** (the units' `test_set`: overlap,
-practice, gold; `docs/architecture.md` §6.2) among the coder's own.
-Their answer columns (`answer_<question>`, `feedback_<question>`) are not in
+practice, check; `docs/architecture.md` §6.2) among the coder's own.
+The right-answer columns of check units are not in
 the unit's data. The unit's data has
-`test_set`, its test set (`practice`, `overlap`, `gold`; null for a coding
+`test_set`, its test set (`practice`, `overlap`, `check`; null for a coding
 unit), when the design uses `$unit.test_set`, and always on practice units.
 A practice unit has `practice: { retry, message?, questions: { <question>: { key,
-message? } } }`: the answer cells and feedback, so the client checks each
+message? } } }`: the answer cells and message templates, so the client checks each
 practice question as it is answered (contracts `answerKey.ts`), shows the
-feedback, and with `retry` asks again until right. Gold and overlap units
-look like any other (unless the design uses `$unit.test_set`); gold cells
+feedback, and with `retry` asks again until right. Check and overlap units
+look like any other (unless the design uses `$unit.test_set`); check cells
 never leave the server. In a design with stop items, a test unit has
 `ignoresStops: true`: it never stops.
 
@@ -299,10 +299,10 @@ coder took, as the browser measured it (`AnswerTimingSchema`,
 `coder-identity.md` §10).
 
 The response is usually `{}`. On practice questions the timing has
-`tries`: the answers given until right. For a gold unit that brings the
-coder's health to 0: `goldEnd`, the gold check's `message` and
+`tries`: the answers given until right. For a check unit that brings the
+coder's health to 0: `checkEnd`, the check's `message` and
 `redirectUrl` (a setting's URL filled in); the session ends, screened out,
-and the client shows it. A gold unit's response never says right or wrong.
+and the client shows it. A check unit's response never says right or wrong.
 `unitsChanged: true`: the coder's units changed since they last loaded the
 session (the researcher gave them units or took some away); the client
 loads the session again to see what is open, without moving the coder. The

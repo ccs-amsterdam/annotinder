@@ -118,4 +118,27 @@ describe("unit versions are made by deploys", () => {
     expect(await versions()).toBe(2);
     expect(await value("second edit")).toBe(1);
   });
+
+  it("holds the fields the design uses: another column's change makes no version, a design that starts using it does", async () => {
+    await redeploy({ layout: { template: "$unit.text" } });
+    const id = (await unitByExternalId("unit-1")).id;
+    const { data } = await draftUnit(id);
+    const current = () => count("SELECT MAX(id)::int AS n FROM unit_versions WHERE unit_id = $1", [id]);
+    const before = await current();
+    await upload([{ externalId: "unit-1", data: { ...data, note: "first" } }]);
+    await deployDrafts();
+    await upload([{ externalId: "unit-1", data: { ...data, note: "second" } }]);
+    await deployDrafts();
+    expect(await current()).toBe(before);
+    // A design that shows the note, deployed without the draft units: a new version with the note
+    await redeploy({ layout: { template: "$unit.text $unit.note" } }, [], { units: false });
+    expect(await current()).not.toBe(before);
+    const page = (await (await server.request("/api/study/1/unit-versions", { headers: adminHeaders })).json()) as {
+      versions: { unitId: number; data: UnitData }[];
+    };
+    expect(page.versions.filter((v) => v.unitId === id).at(-1)?.data).toMatchObject({
+      text: data.text,
+      note: "second",
+    });
+  });
 });

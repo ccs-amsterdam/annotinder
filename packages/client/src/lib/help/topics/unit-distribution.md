@@ -14,7 +14,7 @@ Three things decide which units a coder gets:
    [Unit groups](coders-and-progress.md#unit-groups)).
 3. **Unit blocks** select from those: all by default, or one part
    (`part_set`), with the test units (units everyone codes, practice,
-   gold) placed among them.
+   check) placed among them.
 
 ## How coders get units
 
@@ -49,7 +49,7 @@ there are, each with a checkbox, all ticked by default:
 
 - **Normal units**: the units that aren't test units. Untick them for a
   block of only test units, e.g. a practice round.
-- **Units everyone codes**, **Practice units**, **Gold units**: the test
+- **Units everyone codes**, **Practice units**, **Check units**: the test
   units, each with where they go (see [Test units](#test-units)).
 - **Part**: **All units** (default), or one value of the units'
   `part_set`: e.g. a unit block for `pre`, some survey questions, a unit
@@ -71,7 +71,7 @@ Test units come from the units' `test_set`. Each kind the units have is
 listed in the **Units** section of a unit block; ticked, it has where it
 goes: **Before the normal units** (the default for practice units),
 **After the normal units** or **Spread throughout** (the default for
-units everyone codes and gold units). Unticked, the block leaves it out.
+units everyone codes and check units). Unticked, the block leaves it out.
 See [Units everyone codes](overlap.md) and [Test units](special-units.md).
 
 ## Order

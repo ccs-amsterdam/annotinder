@@ -27,7 +27,7 @@ reducing disagreement between annotators as much as possible.
 
 AnnoTinder brings both traditions into one design. From content analysis it
 takes the protocol: a codebook, training with feedback (practice units),
-checks against known answers (gold units), and overlap between coders to
+checks against known answers (check units), and overlap between coders to
 measure agreement. From survey and experimental research it takes the
 person: questions about coders before and after coding, randomly assigned
 conditions, links for panels, and respect for people's time and their right
@@ -38,7 +38,7 @@ study (vary what coders see, compare how groups read the same texts).
 
 1. **Coding is measurement.** Every answer comes with what the coder saw
    (the exact unit version and design version), when, and how long it took.
-   Agreement, gold checks and overlap are measurements too, not just quality
+   Agreement, check units and overlap are measurements too, not just quality
    control.
 2. **Coders are research subjects too.** You can measure them as well:
    surveys before and after, experimental conditions, practice. Their

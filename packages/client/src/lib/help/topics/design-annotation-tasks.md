@@ -83,7 +83,7 @@ Here `feedback` is a [confirm question](confirm.md) after `topic`.
 
 > Fields the design uses reach the coder's browser, also those shown
 > later: don't put test units' expert answers in their data (use
-> [gold units](special-units.md), whose answers stay on the server).
+> [check units](special-units.md), whose answers stay on the server).
 
 ## Pilot, then test reliability
 
@@ -119,8 +119,8 @@ combines many untrained coders.
 - **Several coders per unit** with
   [Units that still need coders](shared-queues.md);
   combine afterwards (e.g. majority), keep the individual answers.
-- **Gold units** with known answers, checked silently; coders who fail
-  too many can be screened out (see [Gold units](overlap.md#gold-units)).
+- **Check units** with known answers, checked silently; coders who fail
+  too many can be screened out (see [Check units](overlap.md#check-units)).
 - **Attention checks and screening** with [End here](end-items.md) (see
   [Online panels and crowd coding](online-panels.md)).
 

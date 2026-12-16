@@ -116,13 +116,13 @@ function ColumnsToUpload({ csv, studyFields, crowd }: { csv: CsvMapping; studyFi
         field of this study is uploaded as that field, with its type. Columns with a role: <code>coder_set</code> (who
         codes a unit: <code>anna</code> or <code>anna;bob</code>), <code>part_set</code> (e.g. <code>pre</code>,{" "}
         <code>post</code>), optionally with a position (<code>anna#3</code>); and <code>test_set</code> (
-        <code>overlap</code>, <code>practice</code> or <code>gold</code>). A column with such a name is one; uploading
+        <code>overlap</code>, <code>practice</code> or <code>check</code>). A column with such a name is one; uploading
         it replaces what it had.
         {crowd && (
           <>
             {" "}
-            A group set (type <i>group set</i>) names each unit&apos;s groups (<code>a</code> or <code>a;b</code>; empty:
-            for every group): each coder gets a group in it and its units.
+            A group set (type <i>group set</i>) names each unit&apos;s groups (<code>a</code> or <code>a;b</code>;
+            empty: for every group): each coder gets a group in it and its units.
           </>
         )}
       </p>

@@ -253,6 +253,7 @@ function mainLoopId(extraItems: object[]): string {
 export async function redeploy(
   { layout, ...loop }: { layout?: object } & Record<string, unknown>,
   extraItems: object[] = [],
+  { units = true }: { units?: boolean } = {},
 ): Promise<DeploymentResponse> {
   const mainLoop = {
     type: "unit_loop",
@@ -277,7 +278,7 @@ export async function redeploy(
   const deploy = await server.request("/api/study/1/deployment", {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify({ designVersionId: codebook.id, units: true }),
+    body: JSON.stringify({ designVersionId: codebook.id, units }),
   });
   expect(deploy.status, await deploy.clone().text()).toBe(200);
   return (await deploy.json()) as DeploymentResponse;

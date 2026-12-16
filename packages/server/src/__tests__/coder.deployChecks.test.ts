@@ -163,7 +163,10 @@ describe("deploy checks of the columns with a role", () => {
     ]);
     expect(JSON.stringify(issues)).not.toMatch(/g1|unit-1|nope/);
     // A right answer that is also shown goes to coders with every unit
-    const shown = { ...checked, children: [{ type: "layout", template: "$unit.answer_sentiment_main" }, checked.children[1]] };
+    const shown = {
+      ...checked,
+      children: [{ type: "layout", template: "$unit.answer_sentiment_main" }, checked.children[1]],
+    };
     expect(await deploy([shown])).toContain(
       "The right answers in answer_sentiment_main are also shown or used in the unit blocks: coders get them with every unit. Show another column instead.",
     );

@@ -3,16 +3,16 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { coders, fromExample, question } from "./helpers";
 
-// The example with practice and gold units (server/examples/gold-practice.json):
-// practice headlines give feedback when an answer is wrong, gold headlines are
-// checked silently, and two wrong gold answers end the session at a screen-out.
+// The example with practice and check units (server/examples/check-practice.json):
+// practice headlines give feedback when an answer is wrong, check headlines are
+// checked silently, and two wrong check answers end the session at a screen-out.
 
 interface ExampleUnit {
   id: string;
-  data: { headline: string; answer_topic?: string; answer_clickbait?: string };
+  data: { headline: string; topic_answer?: string; clickbait_answer?: string };
 }
 const example = JSON.parse(
-  readFileSync(new URL("../../server/examples/gold-practice.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../server/examples/check-practice.json", import.meta.url), "utf8"),
 ) as { units: ExampleUnit[]; sets: { sets: { name: string; units: string[] }[] }[] };
 const kind = (id: string) => example.sets[0].sets.find((s) => s.units.includes(id))?.name ?? "coding";
 const byHeadline = new Map(example.units.map((u) => [u.data.headline, u]));
@@ -45,11 +45,11 @@ async function currentUnit(page: Page, previous: string | null): Promise<Example
   return found!;
 }
 
-test("practice headlines give feedback until right; two wrong gold headlines screen the coder out", async ({
+test("practice headlines give feedback until right; two wrong check headlines screen the coder out", async ({
   page,
   request,
 }) => {
-  const { study, link } = await fromExample(request, "gold-practice");
+  const { study, link } = await fromExample(request, "check-practice");
   const examples = (await coders(request, study.id)).map((c) => c.id);
   await page.goto(link);
   await page.getByRole("button", { name: "Yes, start" }).click();
@@ -63,8 +63,8 @@ test("practice headlines give feedback until right; two wrong gold headlines scr
   };
   let previous: string | null = null;
   let practiced = 0;
-  let goldWrong = 0;
-  for (let step = 0; step < 25 && goldWrong < 2; step++) {
+  let checkWrong = 0;
+  for (let step = 0; step < 25 && checkWrong < 2; step++) {
     await question(page, TOPIC);
     const unit = await currentUnit(page, previous);
     previous = unit.id;
@@ -74,7 +74,7 @@ test("practice headlines give feedback until right; two wrong gold headlines scr
     if (set === "practice") {
       // The practice headlines come first, marked as such
       await expect(page.getByText("Practice headline.")).toBeVisible();
-      const right = unit.data.answer_topic!.split("|")[0];
+      const right = unit.data.topic_answer!.split("|")[0];
       if (practiced === 0) {
         // A wrong answer: the unit's own feedback, and the coder answers again
         await answer(right === "other" ? "Politics" : "Other");
@@ -86,28 +86,28 @@ test("practice headlines give feedback until right; two wrong gold headlines scr
       practiced++;
       // The clickbait question, answered right
       await question(page, "Is this headline clickbait?");
-      await answer(unit.data.answer_clickbait === "yes" ? "Clickbait (swipe right)" : "No (swipe left)");
+      await answer(unit.data.clickbait_answer === "yes" ? "Clickbait (swipe right)" : "No (swipe left)");
     } else {
       expect(practiced).toBe(4);
       await expect(page.getByText("Practice headline.")).toHaveCount(0);
-      // Gold headlines look like the others: answered wrongly here
-      const wrong = set === "gold" && unit.data.answer_topic !== "culture" ? "Culture" : "Other";
-      await answer(set === "gold" ? wrong : "Other");
+      // Check headlines look like the others: answered wrongly here
+      const wrong = set === "check" && unit.data.topic_answer !== "culture" ? "Culture" : "Other";
+      await answer(set === "check" ? wrong : "Other");
       await question(page, "Is this headline clickbait?");
       await answer("No (swipe left)");
-      if (set === "gold") goldWrong++;
+      if (set === "check") checkWrong++;
     }
   }
-  expect(goldWrong).toBe(2);
+  expect(checkWrong).toBe(2);
   await expect(page.getByText("This is where the study ends for you.")).toBeVisible();
 
   // Screened out; the special units they finished are counted (Coders, Sessions)
   const mine = (await coders(request, study.id)).filter((c) => !examples.includes(c.id));
   expect(mine).toHaveLength(1);
-  expect(mine[0].ended).toMatchObject({ outcome: "screenout", gold: expect.any(String) });
+  expect(mine[0].ended).toMatchObject({ outcome: "screenout", check: expect.any(String) });
   expect(mine[0].testUnits).toMatchObject({
     practice: { done: 4 },
-    gold: { done: 2 },
+    check: { done: 2 },
   });
 });
 
@@ -115,7 +115,7 @@ test("the example's layout marks practice headlines with $unit.test_set, a unit'
   page,
   request,
 }) => {
-  const { study } = await fromExample(request, "gold-practice");
+  const { study } = await fromExample(request, "check-practice");
   // The editor knows it (as $unit.id): no warning once the unit fields are in (not "networkidle": the live
   // updates' stream stays open)
   const fields = page.waitForResponse((r) => r.url().endsWith(`/study/${study.id}/units/fields`) && r.ok());

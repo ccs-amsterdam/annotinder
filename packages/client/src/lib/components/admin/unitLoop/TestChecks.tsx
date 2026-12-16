@@ -18,7 +18,7 @@ import { labelClass, type AnswerKeyContext } from "./helpers";
 // kind in the units section (UnitKinds.tsx): per checked question the
 // column with its right answers, and on practice units a message when wrong.
 
-/** The column a question's right answers are in: one of the units' fields. */
+/** The column a question's right answers are in: one of the units' fields, or a new `<question>_answer`. */
 function AnswerColumnSelect({
   question,
   value,
@@ -30,7 +30,8 @@ function AnswerColumnSelect({
   fields: readonly string[];
   onChange: (column: string) => void;
 }) {
-  const choices = value && !fields.includes(value) ? [value, ...fields] : fields;
+  const fresh = `${question}_answer`;
+  const choices = [...new Set([...(value ? [value] : []), ...fields, fresh])];
   return (
     <select
       aria-label={`${question}: column with the right answers`}
@@ -41,7 +42,7 @@ function AnswerColumnSelect({
       <option value="">Choose the column…</option>
       {choices.map((f) => (
         <option key={f} value={f}>
-          {f}
+          {fields.includes(f) ? f : `${f} (new column)`}
         </option>
       ))}
     </select>
@@ -207,11 +208,7 @@ export function PracticeChecks({
         </label>
       )}
       {answerKey && withColumns(checkable, questions).length > 0 && (
-        <RightAnswersButton
-          context={answerKey}
-          set="practice"
-          questions={withColumns(checkable, questions)}
-        />
+        <RightAnswersButton context={answerKey} set="practice" questions={withColumns(checkable, questions)} />
       )}
     </div>
   );
