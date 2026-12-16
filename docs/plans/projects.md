@@ -1,23 +1,23 @@
-# Plan: studies and projects
+# Plan: projects
 
-Status: preliminary. To discuss after units-as-data.md. Nothing decided.
+Status: preliminary. Nothing decided beyond §1.
 
-## 1. Decided so far
+## 1. Decided
 
-- **Every study stays standalone.** Studies never share units. Using the
-  same data in another study means copying it; the redundant storage is
+- **Every study is standalone.** Studies never share units. Using the
+  same data in another study means copying it; the extra storage is
   accepted.
-- **Units are made and changed only by importing them** (units-as-data.md
-  §1). Anything that turns a study's answers into unit data is an explicit
-  import step.
+- **Unit data is made and changed only by importing it.** Turning a
+  study's answers into unit data is an explicit step: making a new study
+  from it (§2).
 
 ## 2. A new study from another study's data
 
-Copying a study exists (design and/or units). To add:
+Copying a study exists (its design and/or its units). To add:
 
 - **Answers as columns**: when copying the units, add chosen questions'
   answers as columns (for example decided answers, final-answers.md), so
-  they can be right answers of check units in the new study.
+  that they can be the right answers of check units in the new study.
 - **Which units**: all, or a set or a filter of the other study.
 
 ## 3. Projects: grouping studies
@@ -33,7 +33,7 @@ project. Small features on top, each optional:
 
 - Can a study move between projects, and who may do it (a role on both)?
 - Do project members get roles on its studies, or stay per study?
-- Project coders: only email addresses, or also names; is a coder removed
+- Project coders: only email addresses, or also names? Is a coder removed
   from studies when removed from the project?
 - Answers as columns: which answer when several coders answered (only
   decided answers, or one column per coder)?

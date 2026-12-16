@@ -2,7 +2,7 @@ import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { VariableValueSchema } from "./variableValue.js";
 
-// The researcher's look at the answers so far (docs/plans/results-viewer.md):
+// The researcher's look at the answers so far (docs/api/researcher.md, "getResultsAnswers" and after):
 // counts per question and agreement per question, computed by the server
 // from the live answers under the deployed design.
 
@@ -129,7 +129,7 @@ export type ResultCoder = z.infer<typeof ResultCoderSchema>;
 export const ResultsCodersSchema = z.object({ coders: z.array(ResultCoderSchema) });
 export type ResultsCoders = z.infer<typeof ResultsCodersSchema>;
 
-/** `POST /study/:studyId/results/export`: a short-lived link to the study's raw export (docs/plans/exports-and-files.md). */
+/** `POST /study/:studyId/results/export`: a short-lived link to the study's raw export (docs/api/researcher.md "exportResults"). */
 export const ResultsExportSchema = z.object({
   /** Relative to the server (`/api/files/...`) or, later, a storage service's link. No login needed: the link is the key. */
   url: z.string(),

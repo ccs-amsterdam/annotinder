@@ -60,8 +60,8 @@ function useCounts(client: ResearcherApi, target: DivideTarget, column: string, 
 
 /**
  * The one dialog behind "Distribute units over coders" (a team),
- * "Make groups" (a crowd) and "Split into parts" (docs/plans/
- * units-as-data.md §7): which units, optionally ordered and stratified by
+ * "Make groups" (a crowd) and "Split into parts" (docs/client.md
+ * §7, "Units"): which units, optionally ordered and stratified by
  * columns, over the coders, groups or parts. The server divides them
  * (`POST /sets/:group/divide`); the units divided leave the column's other
  * sets, the rest stays.

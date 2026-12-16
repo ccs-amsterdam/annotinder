@@ -20,8 +20,8 @@ function alphaClass(alpha: number | null): string {
 }
 
 /**
- * Agreement per unit-loop question so far (docs/plans/results-viewer.md,
- * "Agreement"); a row opens each coder's agreement with the others.
+ * Agreement per unit-loop question so far (docs/client.md §7,
+ * "Results"); a row opens each coder's agreement with the others.
  */
 export function AgreementView({ questions, labels }: { questions: QuestionAgreement[]; labels: DesignLabels }) {
   const [open, setOpen] = useState<string | null>(null);

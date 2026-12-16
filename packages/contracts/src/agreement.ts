@@ -1,4 +1,4 @@
-// Agreement between coders (docs/plans/results-viewer.md): Krippendorff's
+// Agreement between coders (docs/api/researcher.md "getResultsAgreement"): Krippendorff's
 // alpha, percent agreement and Cohen's kappa, from codings: one value per
 // unit and coder. Pure functions, used by the server's results.
 

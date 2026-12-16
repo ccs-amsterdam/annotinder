@@ -126,8 +126,6 @@ To do on the server (the guide's steps):
 - The scale question's "Grid (columns)" layout label is unclear.
 - Relation questions: the dropdowns show values rather than labels, and
   validation doesn't check for cycles (A → B → A).
-- **The design viewer** (`plans/design-viewer.md`) needs real release
-  versioning (the packages are all `0.1.0`).
 
 Known limitations, documented rather than fixed:
 

@@ -42,6 +42,10 @@ Nobody chooses anything at the update.
 | "Until coders agree" | A **Stop this unit** item at the end of the unit block (reason `agreed`) |
 | Random groups that selected units | In a crowd: a group set of the same name, with each coder's group; in a team, a deploy issue asks to remove them |
 | An experiment whose condition came from a URL parameter | A balanced experiment that the parameter sets: a coder whose link has none is drawn one |
+| Gold units | **Check units**. Sessions that a gold check ended were ended by a check; each unit served so far gets the kind its test set has |
+| Right answers in `answer_<question>` and practice messages in `feedback_<question>` | The question's right-answer column and its message, the same columns. The names are ordinary column names from then on |
+| Set columns of the units (coder set, part set, test set, group sets) | Sets, as they were, kept apart from the unit data: the design drops its set fields |
+| A unit version: every uploaded field | The same versions. A new version comes only when a field the design uses changes |
 
 Every design is brought to the current format at the server's start,
 deployed ones too: no redeploy is needed. Responsive layouts become fixed
@@ -77,6 +81,17 @@ ones.
 - **Stopping for good gives a deletion link**, then or later. Requests made
   before the update stay.
 
+### Every study
+
+- **Gold units are called check units**, in the editor, the Units page
+  and the results. Nothing to do.
+- **Uploading a file with a column named like a set** (`coder_set`,
+  `part_set`, `test_set`) adds it as data. The Units page then offers to
+  make sets from it (**Create special set…** → **From a column**).
+- **A unit's kind is kept with each answer** (`unit_kind` in
+  `annotations.csv`). For answers given before the update it is the kind
+  the unit had at the update.
+
 ### Scripts and AI assistants
 
 - A study has `kind` (`team` or `crowd`), `participantParam` and
@@ -84,6 +99,13 @@ ones.
   `joinedBy`, not `kind`. `POST /study/:id/coders` needs `email`.
 - The way of getting units is the study's (`PUT /study/:id/distribution`),
   not the design's: a design sent with it loses it.
+- Gold is check everywhere: a loop's `units.check`, `checkAnswers` and
+  `practiceAnswers`, each question with its right-answer column
+  (`answer`); `test_set` takes `check`. A script that sends a design with
+  `gold` gets it converted; one that reads `gold` back finds `check`.
+- Sets are not unit fields: the field types `set`, `test_set` and `group`
+  are gone. Sets are made from a column (`POST /study/:id/sets/:group/from-column`)
+  or by dividing units (`POST /study/:id/sets/:group/divide`).
 - `CHANGELOG.md` lists every change; `docs/api/` has the details.
 
 ## Before the update: look at the pilot's data
@@ -114,6 +136,10 @@ WHERE c.kind = 'expert' AND s.coder_kind IS DISTINCT FROM 'expert';
 
 -- Crowd designs with an optional participant id (they become a single link)
 SELECT study_id, id FROM design_versions WHERE session->'invite'->'participantParam'->>'optional' = 'true';
+
+-- Gold units per study (they become check units)
+SELECT s.study_id, count(*) FROM unit_sets s JOIN unit_set_members m ON m.set_id = s.id
+WHERE s.grp = 'test_set' AND s.name = 'gold' AND s.live GROUP BY 1;
 
 -- Designs with more than one loop that divides units (the first loop's numbers are kept)
 SELECT study_id, id FROM design_versions

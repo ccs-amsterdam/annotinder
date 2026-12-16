@@ -7,9 +7,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 
-// Files the server keeps (docs/plans/exports-and-files.md): exports now,
-// multimedia later. Behind this interface so S3 can replace the disk; the
-// API hands out download links, never the file itself.
+// Files the server keeps (docs/api/researcher.md "exportResults"): exports;
+// S3 and multimedia are planned (docs/plans/exports-and-files.md). Behind
+// this interface so S3 can replace the disk; the API hands out download
+// links, never the file itself.
 
 /** Where files go. Keys are paths like `exports/12/abc.zip`. */
 export interface FileStore {

@@ -115,8 +115,8 @@ also use the group names in the Questions editor:
 `$coder.groups.<group set>`, e.g. `$coder.groups.tone.is("positive")`.
 
 Answer **Assign coders to unit groups?** with **Yes**. A **group set**
-is a column of the units: each value a group, a unit can be in several
-groups, and a unit without a value is for every group. A study can have
+holds groups of units: a unit can be in several groups, and a unit in
+none of them is for every group. A study can have
 several group sets, e.g. `tone` and `length`. **Assign groups…** offers
 two ways:
 
