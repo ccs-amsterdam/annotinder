@@ -57,7 +57,26 @@ export function upgradeDesign<T extends WrittenDesign>(
   // Format 6 to 7 adds stop items: nothing changes in a design (the study's "until coders agree" is the server's data step)
   step(7, upgradeFormat7);
   step(8, upgradeFormat8);
+  step(9, upgradeFormat9);
   return upgraded;
+}
+
+/**
+ * Format 9 to 10: a stop item says for whom it stops the unit
+ * (`scope.for`: everyone, group, me) instead of whose answers count
+ * (`scope.groups`: all, own). Random groups can be in a unit block: nothing
+ * changes for those.
+ */
+function upgradeFormat9<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  forEachItem<Json>(copy.items, (item) => {
+    if (item.type !== "stop" || !isObject(item.scope)) return;
+    const { groups, ...scope } = item.scope;
+    if (groups === "own") scope.for = "group";
+    if (Object.keys(scope).length > 0) item.scope = scope;
+    else delete item.scope;
+  });
+  return copy;
 }
 
 /**

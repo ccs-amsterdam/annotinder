@@ -59,16 +59,26 @@ unit is not coded by every coder.
 
 Under **More**:
 
+- **For whom**:
+  - **Everyone** (default): every coder's answers count, and new coders
+    don't get the unit.
+  - **The coder's group**: only the answers of the coders in the coder's
+    own group (of a group set) count. Then a unit stops for each group by
+    itself.
+  - **Only this coder**: the coder's own answer counts, so a rule is
+    _the coder answered_ an option. The coder skips the rest of the unit,
+    and the unit in all their later unit blocks. Other coders still get
+    it. To skip items within one unit block, use
+    [Only for some coders](conditions.md) instead.
 - **Stops the unit in**: this unit block (default), or every unit block
-  with the same units.
-- **Counts the answers of**: every coder (default), or only the coders of
-  the coder's own group (of Random groups that give each condition its
-  own units). Then a unit stops for each group by itself.
+  with the same units. Not for **Only this coder**: it counts in all the
+  coder's later unit blocks.
 
 ## In the results
 
 The results export has `stops.jsonl`: each stopped unit, its unit block
-and reason (and group). The downloaded units table has a `stopped`
+and reason (and group). A stop for only this coder isn't listed: the
+coder's answers show it. The downloaded units table has a `stopped`
 column with the reasons.
 
 ## In the design format
@@ -80,8 +90,10 @@ A `stop` item, directly in the unit block's `children`:
   "type": "stop",
   "reason": "done",
   "when": [{ "question": "sentiment", "agree": 3 }],
-  "scope": { "blocks": "this", "groups": "all" }
+  "scope": { "blocks": "this", "for": "everyone" }
 }
 ```
 
 A rule is `{ "question", "agree": n }` or `{ "question", "value", "coders": n }`.
+`for` is `everyone`, `group` or `me`; with `me`, every rule is
+`{ "question", "value", "coders": 1 }`, and there is no `blocks`.

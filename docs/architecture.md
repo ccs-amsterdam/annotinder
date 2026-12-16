@@ -540,9 +540,11 @@ units within their group**).
 it: `{ question, agree: n }` (n coders gave the same answer; one
 categorical answer) or `{ question, value, coders: n }` (n coders answered
 that option). Its `reason` goes with the unit into the results. Scope:
-`blocks` `this` (default: the item's loop) or `all` (every loop); `groups`
-`all` (default: every coder's answers) or `own` (the answers of the
-coders in the same groups of a crowd's group sets, for that group only).
+`for` (for whom) `everyone` (default: every coder's answers), `group`
+(the answers of the coders in the same groups of a crowd's group sets,
+for that group only) or `me` (the coder's own answers: every rule
+`coders: 1`, no `blocks`); `blocks` `this` (default: the item's loop) or
+`all` (every loop).
 
 - **Never stored.** Whether a unit is stopped is worked out from the
   live answers to the stop questions whenever it is needed: picking, a
@@ -552,6 +554,10 @@ coders in the same groups of a crowd's group sets, for that group only).
   (`UnitPool.closed`), in every pool of the coder's own units: queues
   and fixed units alike. Coders who have it keep it. Test units ignore
   stops (`CoderUnitResponse.ignoresStops` where the design has any).
+- **For me.** A stop for me holding for the coder's own answers skips
+  the unit for that coder in every loop after the item's
+  (`UnitStops.skippedFor`), answered or not; nobody else's units change,
+  and the results export doesn't list it.
 - **A save point.** When the coder reaches a stop item whose rules count
   other coders' answers, the client posts the answers above it with
   `stop` (the item's number among the loop's stop items,

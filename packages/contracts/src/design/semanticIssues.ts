@@ -713,6 +713,30 @@ class SemanticChecker {
     (Array.isArray(rules) ? (rules as { question?: unknown; agree?: unknown; value?: unknown }[]) : []).forEach(
       (rule, r) => this.checkStopRule(rule, [...itemPath, "when", r], loop),
     );
+    if ((item as { scope?: { for?: unknown } }).scope?.for === "me") this.checkStopForMe(item, itemPath);
+  }
+
+  /**
+   * A stop item for me: its rules are on the coder's own answer (an
+   * answered value, by 1 coder), and it has no blocks (it counts in all the
+   * coder's later unit blocks).
+   */
+  private checkStopForMe(item: RawItem, itemPath: Path): void {
+    const { when: rules, scope } = item as { when?: unknown; scope: { blocks?: unknown } };
+    if (scope.blocks !== undefined)
+      this.issue(
+        [...itemPath, "scope", "blocks"],
+        "For the coder only, the unit is skipped in all their later unit blocks: leave out the unit blocks",
+      );
+    (Array.isArray(rules) ? (rules as { agree?: unknown; coders?: unknown }[]) : []).forEach((rule, r) => {
+      if (rule?.agree !== undefined)
+        this.issue(
+          [...itemPath, "when", r, "agree"],
+          "For the coder only, a rule is on their own answer: coders agreeing means nothing for one coder",
+        );
+      else if (rule?.coders !== undefined && rule.coders !== 1)
+        this.issue([...itemPath, "when", r, "coders"], "For the coder only, a rule counts 1 coder: the coder");
+    });
   }
 
   /** A stop rule's question: above it in the block, one that can agree (`agree`) or has the value. */

@@ -231,8 +231,9 @@ under one version.
 - **Stop this unit**: a new item in a unit block stops a unit early when
   coders' answers say so: "3 coders gave the same answer to sentiment",
   "1 coder answered relevant = no", or both. It has a reason (kept in the
-  results) and, under **More**, a scope: this unit block or all, every
-  coder or the coder's group. When a coder gets to it, the answers so
+  results) and, under **More**, for whom (everyone, the coder's group, or
+  only this coder: then the coder skips the unit in their later unit
+  blocks) and in which unit blocks (this one or all). When a coder gets to it, the answers so
   far are saved; when the rules hold, the coder skips the rest of the
   unit and new coders don't get it. A changed answer can bring a unit
   back. It replaces "until coders agree" in Units that still need

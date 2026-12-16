@@ -403,4 +403,22 @@ describe("format 1 designs", () => {
       ]);
     });
   });
+
+  describe("format 9 to 10", () => {
+    it("a stop item's groups scope says for whom: all is everyone (the default), own the group", () => {
+      const stop = (scope?: object) => ({ type: "stop", reason: "done", when: [], ...(scope ? { scope } : {}) });
+      const design = {
+        items: [
+          {
+            type: "unit_loop",
+            id: "loop_1",
+            children: [stop({ groups: "own", blocks: "all" }), stop({ groups: "all" }), stop()],
+          },
+        ],
+      };
+      expect(upgradeDesign(design, 9).items).toEqual([
+        { type: "unit_loop", id: "loop_1", children: [stop({ blocks: "all", for: "group" }), stop(), stop()] },
+      ]);
+    });
+  });
 });

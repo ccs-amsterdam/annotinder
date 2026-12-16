@@ -87,14 +87,16 @@ interface TurnState {
 
 /**
  * The units a coder doesn't get in a loop: stopped ones (stops.ts) they have
- * no answers for (`answered`). Units they answered, finished or hold a lease
- * on stay theirs.
+ * no answers for (`answered`), and those a stop for me skips for them. Units
+ * they answered, finished or hold a lease on stay theirs.
  */
 function closedUnits(state: TurnState, request: PickRequest, answered: ReadonlySet<number>) {
   const { stops } = state;
   if (!stops) return undefined;
+  const { info, coder } = request;
   return (unitId: number) =>
-    !answered.has(unitId) && stops.stoppedIn(request.info.key, unitId, request.coder.session) !== null;
+    stops.skippedFor(info.key, unitId, coder.sessionId) ||
+    (!answered.has(unitId) && stops.stoppedIn(info.key, unitId, coder.session) !== null);
 }
 
 /** A route's pools, working on the turn's codings and leases; `answered`: the units the coder has answers for. */
