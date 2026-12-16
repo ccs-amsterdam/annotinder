@@ -159,8 +159,15 @@ export function coders(server: Server): Hono<Env> {
     return c.body(null, 204);
   });
 
-  // "Import assignments": the draft's coder set from rows of unit id, email address and order
+  // "Import assignments": the draft's coder set from rows of unit id, email address and order.
+  // The coder set then tells which coder has an address: only for who may see coders' details.
   app.post("/study/:studyId/coders/assignments", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
+    if (!maySeeCoderDetails(c))
+      throw new HttpError(
+        403,
+        "Importing assignments names coders by email address: it needs the scopes coders:details and results:read",
+        "insufficient_scope",
+      );
     const { rows } = await parseJson(c, AssignmentsImportSchema);
     const studyId = c.get("studyId");
     await db.transaction((tx) => importAssignments(tx, studyId, rows));

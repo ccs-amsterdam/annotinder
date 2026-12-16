@@ -4,6 +4,7 @@ import {
   defaultDistribution,
   distributionProblem,
   divideRule,
+  MAX_OWN_CODERS_PER_UNIT,
   ownCodersPerUnit,
 } from "./distribution.js";
 
@@ -22,6 +23,8 @@ describe("a study's distribution", () => {
   it("keeps a team's coders per unit with the way the researchers assign units", () => {
     expect(schemaErrors({ mode: "own", codersPerUnit: 2 })).toEqual([]);
     expect(schemaErrors({ mode: "own", codersPerUnit: 0 })).not.toEqual([]);
+    expect(schemaErrors({ mode: "own", codersPerUnit: MAX_OWN_CODERS_PER_UNIT })).toEqual([]);
+    expect(schemaErrors({ mode: "own", codersPerUnit: MAX_OWN_CODERS_PER_UNIT + 1 })).not.toEqual([]);
     expect(ownCodersPerUnit({ mode: "own" })).toBe(1);
     expect(ownCodersPerUnit({ mode: "own", codersPerUnit: 3 })).toBe(3);
   });

@@ -158,7 +158,9 @@ step-up, so it can do less than its user:
   spans' text, which quotes the unit, too), and
   `coders:details` (coders' names, email addresses and participant ids,
   only with `results:read`; also needed to change the name or email
-  address of a coder who signs in, and to be told which one another coder has already),
+  address of a coder who signs in, to name coders by their address in a
+  coder set (importing assignments, a coder set from a column), and to be
+  told which one another coder has already),
   which an MCP key never has: the MCP endpoint names coders only by their coder id and pseudo-ID. Through
   OAuth, an API key gets it only when its application asks for it (never
   by default) and the researcher ticks it on the consent page (unticked,

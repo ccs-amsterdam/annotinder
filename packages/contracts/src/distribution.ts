@@ -65,9 +65,15 @@ export type Divide = z.infer<typeof DivideSchema>;
  * unit's codings count whoever made them). It can change while the study
  * runs (`STUDY_KIND_MODES`: which ways a study's kind has).
  */
+/** The most coders the researchers assign a unit to (`own`): the Coders page counts units per number of coders up to it. */
+export const MAX_OWN_CODERS_PER_UNIT = 1000;
+
 export const DistributionSchema = z.discriminatedUnion("mode", [
   z.strictObject({ mode: z.literal("all") }),
-  z.strictObject({ mode: z.literal("own"), codersPerUnit: z.number().int().min(1).optional() }),
+  z.strictObject({
+    mode: z.literal("own"),
+    codersPerUnit: z.number().int().min(1).max(MAX_OWN_CODERS_PER_UNIT).optional(),
+  }),
   z.strictObject({ mode: z.literal("divided"), divide: DivideSchema }),
 ]);
 export type Distribution = z.infer<typeof DistributionSchema>;

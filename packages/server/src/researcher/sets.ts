@@ -14,6 +14,7 @@ import { signInCoders } from "../shared/studyCoders.js";
 import { parseJson } from "../shared/request.js";
 import { changeTestUnits } from "../shared/coderAssignment.js";
 import { divideUnitsInto } from "../shared/divideUnits.js";
+import { maySeeCoderDetails } from "./coders.js";
 
 // The set columns (docs/architecture.md §6): the draft's.
 // Coders and links get them when they are deployed (docs/architecture.md §8.4).
@@ -43,7 +44,7 @@ export function sets(server: Server): Hono<Env> {
     const { column } = await parseJson(c, SetsFromColumnSchema);
     const studyId = c.get("studyId");
     const group = c.req.param("group")!;
-    const coderIdOf = await coderIds(db, studyId);
+    const coderIdOf = await coderIds(db, studyId, maySeeCoderDetails(c));
     await db.transaction((tx) =>
       whenTestUnits(tx, studyId, group, () => putSetGroupFromColumn(tx, studyId, group, column, coderIdOf)),
     );
@@ -79,13 +80,17 @@ export function sets(server: Server): Hono<Env> {
 const whenTestUnits = <T>(db: Db, studyId: number, group: string, change: () => Promise<T>) =>
   group === TEST_SET ? changeTestUnits(db, studyId, change) : change();
 
-/** The id of the study's coder who signs in that a value names: by id, or by email address (ignoring case). */
-async function coderIds(db: Db, studyId: number): Promise<(value: string) => string | undefined> {
+/**
+ * The id of the study's coder who signs in that a value names: by id, or
+ * by email address (ignoring case) only for who may see coders' details
+ * (`byEmail`): the coder set would tell others which coder has an address.
+ */
+async function coderIds(db: Db, studyId: number, byEmail: boolean): Promise<(value: string) => string | undefined> {
   const coders = await signInCoders(db, studyId);
   const ids = new Map<string, string>();
   for (const c of coders) {
     ids.set(c.coder, c.coder);
-    if (c.email) ids.set(c.email.toLowerCase(), c.coder);
+    if (byEmail && c.email) ids.set(c.email.toLowerCase(), c.coder);
   }
   return (value) => ids.get(value) ?? ids.get(value.toLowerCase());
 }

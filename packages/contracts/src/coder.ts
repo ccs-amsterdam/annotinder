@@ -320,6 +320,9 @@ export const CodersQuerySchema = z.object({
 /** The most coders one request creates. */
 export const MAX_CODERS_PER_REQUEST = 5000;
 
+/** The highest "most units" a coder can be given (`maxUnits`; the database column is a 32-bit integer). */
+export const MAX_UNITS_PER_CODER = 1_000_000;
+
 /**
  * Body of `POST /study/:studyId/coders`: a team's coders to create
  * (`joinedBy: invited`), each with an email address (unique in the study)
@@ -370,7 +373,7 @@ export const CodersUpdateSchema = z
     coders: z.array(z.string().min(1)).min(1).max(MAX_CODERS_PER_REQUEST),
     blocked: z.boolean().optional(),
     blockMessage: BlockMessageSchema.optional(),
-    maxUnits: z.number().int().positive().nullable().optional(),
+    maxUnits: z.number().int().positive().max(MAX_UNITS_PER_CODER).nullable().optional(),
   })
   .refine((u) => u.blocked !== undefined || u.maxUnits !== undefined, {
     message: "Say whether the coders are blocked, or their most units",

@@ -3,7 +3,9 @@ import {
   CoderPatchSchema,
   CodersCreateSchema,
   CodersQuerySchema,
+  CodersUpdateSchema,
   DeleteCodersSchema,
+  MAX_UNITS_PER_CODER,
   coderSetChecks,
   coderLabel,
   coderNameProblem,
@@ -145,5 +147,14 @@ describe("what the invitation asks of the assigned coders", () => {
       { code: "coders_without_email", severity: "error", params: { count: 2 }, coders: ["b2c3d4e5"] },
     ]);
     expect(coderSetChecks([anna])).toEqual([]);
+  });
+});
+
+describe("a change of coders", () => {
+  it("takes their most units up to MAX_UNITS_PER_CODER (the column is a 32-bit integer)", () => {
+    const update = (maxUnits: number) => CodersUpdateSchema.safeParse({ coders: ["a2b3c4d5"], maxUnits }).success;
+    expect(update(MAX_UNITS_PER_CODER)).toBe(true);
+    expect(update(MAX_UNITS_PER_CODER + 1)).toBe(false);
+    expect(update(2 ** 31)).toBe(false);
   });
 });
