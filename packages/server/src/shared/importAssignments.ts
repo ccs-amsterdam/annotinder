@@ -7,7 +7,7 @@ import { HttpError } from "./http.js";
 import { putSetGroup } from "./sets.js";
 import { signInCoders } from "./studyCoders.js";
 
-// "Import assignments" (docs/plans/units-as-data.md §4): a team's coder set
+// "Import assignments" (docs/architecture.md §6.4): a team's coder set
 // from a file of unit ids and coders' email addresses, with an optional
 // order per row. It replaces the draft's coder set; deploying applies it.
 

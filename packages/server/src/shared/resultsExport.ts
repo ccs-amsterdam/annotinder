@@ -28,7 +28,7 @@ import { getDistribution } from "./distribution.js";
 import { unitIds } from "./units.js";
 import { openUrlDetails, shownUrlDetails } from "./studyCoders.js";
 
-// The raw results export (docs/plans/exports-and-files.md): a zip of
+// The raw results export (docs/api/researcher.md "exportResults"): a zip of
 // JSON-lines files, one per table, in the researcher API's shapes. The
 // answers and unit versions stream from a database cursor in batches; the
 // small tables come whole. One read-only snapshot for all of them. Clients

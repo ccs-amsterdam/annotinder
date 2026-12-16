@@ -8,7 +8,7 @@ const FAST = 1 / 3;
 
 /**
  * Per coder: their units, time per unit, practice tries, and agreement with
- * the others (docs/plans/results-viewer.md, "Coders"), lowest agreement
+ * the others (docs/client.md §7, "Results"), lowest agreement
  * first: who to look at.
  */
 export function CodersView({ coders, agreement }: { coders: ResultCoder[]; agreement: QuestionAgreement[] }) {

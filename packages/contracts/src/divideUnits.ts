@@ -4,8 +4,8 @@ import { SetNameSchema, seededShuffle } from "./sets.js";
 import { UnitFilterSchema } from "./unitFilter.js";
 import { MAX_CODERS_PER_REQUEST } from "./coder.js";
 
-// Dividing units over sets (the Units page's one dialog, docs/plans/
-// units-as-data.md §7): over coders (a team's coder set), groups (a crowd's
+// Dividing units over sets (the Units page's one dialog, docs/architecture.md
+// §6.4): over coders (a team's coder set), groups (a crowd's
 // group set) or parts (the part set). Which units: all, some by id (a
 // selection) or those a filter finds. Order by: columns that give the units
 // their order (the sets are then ordered); without, they are shuffled.
