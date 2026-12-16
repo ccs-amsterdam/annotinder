@@ -9,7 +9,7 @@
 - The fast checks after a change:
   - `pnpm -r lint`
   - contracts: `cd packages/contracts && pnpm build && pnpm test`
-  - server: `cd packages/server && npx tsc --noEmit -p . && pnpm test`
+  - server: `cd packages/server && npx tsc --noEmit -p . && npx tsc --noEmit -p tsconfig.test.json && pnpm test`
   - client: `cd packages/client && npx tsc --noEmit -p tsconfig.app.json && pnpm test`
     (the client's root tsconfig checks no files; use `tsconfig.app.json`)
   - server on Postgres, after a server change (CI runs it; the `*.pg.test.ts`
