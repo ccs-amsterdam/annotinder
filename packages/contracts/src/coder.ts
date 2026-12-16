@@ -111,8 +111,7 @@ export const MAX_CODER_NAME = 64;
 /**
  * Why a text can't be a coder's name (or a pseudo-ID), or null if it
  * can: 1 to 64 characters, no spaces at its ends, no control characters, and
- * no `;` or `#` (a CSV's `coder_set` cells name coders, and use them as
- * separators).
+ * no `;` or `#`.
  */
 export function coderNameProblem(name: string): string | null {
   if (name.length === 0) return "A name can't be empty";
