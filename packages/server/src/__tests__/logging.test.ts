@@ -384,6 +384,23 @@ describe("the study's history", () => {
     for (const content of [SECRET_TEXT, "Anna", "anna@uni.nl"]) expect(text).not.toContain(content);
   });
 
+  it("records dividing units and importing assignments as changed sets", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const studyId = await createStudy(server.app, jane, "Pilot", { kind: "team" });
+    const units = [1, 2].map((i) => ({ externalId: `u${i}`, data: { text: `Unit ${i}` } }));
+    await json(request(jane, `/study/${studyId}/units`, "POST", { units }));
+    await json(request(jane, `/study/${studyId}/coders`, "POST", { coders: [{ name: "Anna", email: "anna@uni.nl" }] }));
+    const divide = { units: { from: "all" }, sets: ["a", "b"] };
+    await json(request(jane, `/study/${studyId}/sets/part_set/divide`, "POST", divide));
+    const rows = [{ id: "u1", email: "anna@uni.nl" }];
+    expect((await request(jane, `/study/${studyId}/coders/assignments`, "POST", { rows })).status).toBe(204);
+    const { changes } = await history(jane, studyId, "?limit=2");
+    expect(changes.map((c) => [c.what, c.details])).toEqual([
+      ["sets_changed", { group: "coder_set" }],
+      ["sets_changed", { group: "part_set" }],
+    ]);
+  });
+
   it("is read with READ, by a key with studies:read, newest first in pages; an export leaves this server's users behind", async () => {
     const jane = await researcher(db, "jane@uni.nl");
     const studyId = await createStudy(server.app, jane);
