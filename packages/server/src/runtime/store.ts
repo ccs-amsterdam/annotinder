@@ -105,7 +105,7 @@ export interface Store {
   listFinished(request: FinishedRequest): Promise<Finished[]>;
   /** One coder's live answers for one unit, by variable (empty if none). */
   unitAnswers(sessionId: number, unitId: number): Promise<Record<string, VariableValue>>;
-  /** Units the coder has live answers for. */
+  /** Units the coder has live answers of their own for (not only drawn Random groups). */
   answeredUnits(sessionId: number): Promise<number[]>;
   /**
    * Every coder's live answers to these questions (those stop items ask

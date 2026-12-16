@@ -85,6 +85,10 @@ describe("Random groups in a unit block", () => {
     const a = coder("a");
     const unit = (await a.next())!;
     expect(unit.variables.arm).toEqual({ done: true, skip: false, values: [{ value: "b" }] });
+    // A drawn value isn't coding: the unit isn't coded yet
+    const listed = await server.request("/api/study/1/units", { headers: adminHeaders });
+    const { units } = (await listed.json()) as { units: { id: number; coded: boolean }[] };
+    expect(units.find((u) => u.id === unit.id)?.coded).toBe(false);
     // Asked again (or after a restart that would draw otherwise): the same value
     useServer(restart({ random: () => 0 }));
     expect((await coder("a", null).next())!.variables.arm?.values).toEqual([{ value: "b" }]);

@@ -371,7 +371,15 @@ export class DbStore implements Store {
     const found = await this.db
       .selectDistinct({ unitId: a.unitId })
       .from(a)
-      .where(and(eq(a.studyId, this.studyId), eq(a.sessionId, sessionId), isNotNull(a.unitId), isNull(a.retiredAt)));
+      .where(
+        and(
+          eq(a.studyId, this.studyId),
+          eq(a.sessionId, sessionId),
+          isNotNull(a.unitId),
+          isNull(a.retiredAt),
+          eq(a.assigned, false),
+        ),
+      );
     return found.flatMap((r) => (r.unitId === null ? [] : [r.unitId]));
   }
 
