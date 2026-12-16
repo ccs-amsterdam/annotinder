@@ -320,7 +320,7 @@ under one version.
 - **Practice units come before the coding units** unless the unit
   block says otherwise. Existing unit blocks keep their placement.
 - **A check has its own end**: under **At 0: screened out**, a message
-  and where to send coders, as **End here** has them. A gold check that
+  and where to send coders, as **End here** has them. An upgraded gold check that
   named an end item gets that item's message and redirect; the end item
   stays.
 - **Right answers are in a column of any name**: a practice or check

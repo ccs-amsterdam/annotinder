@@ -1111,8 +1111,10 @@ the contract schemas), `login.test.ts` login against a mock provider. The
 12. **Unit cache** for the researcher UI (IndexedDB).
 13. **Sample size targets**: coders per condition,
     shown on the Links page.
-14. **Planned** (`plans/`): question loops and value branches, the design
-    viewer, templates and an examples library, encrypting answers.
+14. **Planned** (`plans/README.md` lists them): question loops and value
+    branches, the design viewer, the results viewer, final answers,
+    projects, recruitment and the study report, file storage, encrypting
+    answers.
 
 Smaller: a swipe-card UI review; `VariableValue` as a discriminated union.
 Client gaps: `client.md` §9.
