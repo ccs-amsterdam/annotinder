@@ -856,7 +856,9 @@ gets `_param` after its name (keeping its key), and `$session.pseudonym`
 becomes `$session.pseudo_id`; for stored studies the data step
 `0013_pseudo_id` does the same in the return links and the sessions' values.
 A design of format 9 is converted too: a stop item's `scope.groups` becomes
-`scope.for` (`own` is `group`; `all`, the default, goes).
+`scope.for` (`own` is `group`; `all`, the default, goes). Format 10 also
+lets an `experiment` item be directly in a unit loop (`draw: "random"`,
+no `param`): a condition per coder and unit.
 
 **Stop items.** A unit loop's `children` can hold `stop` items (directly,
 not in a branch): `{ type: "stop", reason, when, scope? }`. `reason` (up

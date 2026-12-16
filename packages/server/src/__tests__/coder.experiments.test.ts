@@ -7,7 +7,9 @@ import {
   restart,
   send,
   coder,
+  sentiment,
   sentimentQuestion,
+  dbAnnotations,
   redeploy,
   createSet,
   reach,
@@ -67,6 +69,35 @@ describe("group sets", () => {
     }
     // Every combination once
     expect([...combinations].sort()).toEqual(["fa/tx", "fa/ty", "fb/tx", "fb/ty"]);
+  });
+});
+
+describe("Random groups in a unit block", () => {
+  const arm = {
+    type: "experiment",
+    name: "arm",
+    variable: { type: "experiment", draw: "random", options: [{ value: "a", weight: 3 }, { value: "b" }] },
+  };
+
+  it("draw a condition per unit as it is handed out, stored as an answer that stays", async () => {
+    useServer(restart({ random: () => 0.9 }));
+    await redeploy({ children: [{ type: "layout", template: "" }, arm, sentimentQuestion] });
+    const a = coder("a");
+    const unit = (await a.next())!;
+    expect(unit.variables.arm).toEqual({ done: true, skip: false, values: [{ value: "b" }] });
+    // Asked again (or after a restart that would draw otherwise): the same value
+    useServer(restart({ random: () => 0 }));
+    expect((await coder("a", null).next())!.variables.arm?.values).toEqual([{ value: "b" }]);
+    // The coder can't answer it; finishing the unit leaves it as it was
+    expect(
+      (await a.submit(unit.id, { ...sentiment("positive"), arm: { done: true, values: [{ value: "a" }] } })).status,
+    ).toBe(400);
+    expect((await a.submit(unit.id, sentiment("positive"))).status).toBe(200);
+    const stored = (await dbAnnotations()).find((r) => r.unitId === unit.id)!;
+    expect(stored.variables.arm?.values).toEqual([{ value: "b" }]);
+    // Each unit its own draw
+    const next = (await a.next())!;
+    expect(next.variables.arm?.values).toEqual([{ value: "a" }]);
   });
 });
 

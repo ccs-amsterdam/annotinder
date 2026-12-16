@@ -328,7 +328,8 @@ export class PreviewStore implements Store {
     this.annotations.set(key, {
       unitId: w.unitId,
       sessionId: w.sessionId,
-      variables: { ...existing?.variables, ...w.variables },
+      // A drawn value (`assigned`) doesn't replace one there
+      variables: w.assigned ? { ...w.variables, ...existing?.variables } : { ...existing?.variables, ...w.variables },
       created: existing?.created ?? now,
       updated: now,
     });

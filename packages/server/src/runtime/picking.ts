@@ -21,6 +21,7 @@ import { assignGroups } from "./groups.js";
 import { coderUnit, getUnits, markServed } from "./coderUnit.js";
 import { assertOpen } from "./sessionEnd.js";
 import { loadStops, type UnitStops } from "./stops.js";
+import { drawUnitConditions } from "./experiments.js";
 
 // A coder's next units in a loop; divided units picked under a lock, counting every coder.
 
@@ -178,7 +179,8 @@ export async function nextUnits(d: Deployed, coder: Coder, loopName: string, cou
         markServed(d, coder.sessionId, unit),
         d.store.unitAnswers(coder.sessionId, unit.id),
       ]);
-      return coderUnit(d, route, unit, shown.data, answers);
+      const drawn = await drawUnitConditions(d, coder, info, { id: unit.id, versionId: shown.versionId }, answers);
+      return coderUnit(d, route, unit, shown.data, drawn);
     }),
   );
 }

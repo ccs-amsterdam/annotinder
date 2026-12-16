@@ -651,6 +651,12 @@ goes on with the condition. Coders screened out before one don't count.
   (`coder_sessions.condition_sources`: `link` or `drawn`), and is in the
   results (`<experiment>.assigned`).
 - Random groups never select units: a crowd's group sets do (§6.1).
+- **Per unit.** An experiment directly in a unit loop (only `draw:
+  "random"`, no `param`) gives each unit a coder gets a condition: drawn
+  when the server hands out the unit (`drawUnitConditions`, in `next` and
+  the unit of a loop), stored as an answer on the unit (`assigned`), sent
+  in the unit's `variables`. It is not a question of the loop (not needed
+  to finish it); the whole loop reads it as `$var.<name>`.
 
 The client can't overwrite assigned values.
 

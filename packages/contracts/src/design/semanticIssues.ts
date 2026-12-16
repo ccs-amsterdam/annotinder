@@ -61,6 +61,8 @@ interface LoopContext {
   candidates: Map<string, (LayoutItem | null)[]>;
   /** What each layout item shows, once checked (it comes before the questions it applies to). */
   layoutNames: Map<object, TemplateNames>;
+  /** Its Random groups: drawn when the unit is handed out, so every item of the block reads them. */
+  experiments: string[];
 }
 
 /** What a template shows (`templateNames`): what a question's `field` can point at, and what span questions can select in. */
@@ -465,6 +467,7 @@ class SemanticChecker {
       order: [...loopQuestions],
       candidates: layoutsByItem(loop.children),
       layoutNames: new Map(),
+      experiments: unitExperiments(loop.children),
     };
   }
 
@@ -477,7 +480,7 @@ class SemanticChecker {
       {
         path: [...itemPath, "template"],
         loop: loop.name,
-        available: this.coderAvailable,
+        available: new Set([...this.coderAvailable, ...loop.experiments]),
         snippets: layout.snippets ?? {},
         loopOrder: loop.order,
       },
@@ -590,18 +593,42 @@ class SemanticChecker {
   }
 
   /**
-   * An experiment: outside loops; a condition from a URL parameter of the
+   * An experiment: in a coder block, a condition from a URL parameter of the
    * Study entry, whose values are the conditions; stratified on earlier
-   * answers or session values.
+   * answers or session values. In a unit block (`checkUnitExperiment`): only
+   * conditions and weights.
    */
   private checkExperiment(item: RawItem, itemPath: Path, inLoop: boolean, available: ReadonlySet<string>): void {
     const variable = (item as { variable?: unknown }).variable as RawExperiment | undefined;
-    if (inLoop)
-      return this.issue([...itemPath, "type"], `Random groups '${item.name}' can only be used in a coder block`);
     if (variable?.type !== "experiment") return;
+    if (inLoop) return this.checkUnitExperiment(item, itemPath, variable);
     if (typeof variable.param === "string")
       this.checkConditionParam(item, variable, variable.param, [...itemPath, "variable", "param"]);
     this.checkStratify(item, variable, [...itemPath, "variable", "stratify"], available);
+  }
+
+  /**
+   * Random groups in a unit block, drawn for each unit when the server
+   * hands it out: directly in the block, at random (by weight), without a
+   * URL parameter.
+   */
+  private checkUnitExperiment(item: RawItem, itemPath: Path, variable: RawExperiment): void {
+    // Directly in the block: [block, "children", index]
+    if (itemPath.length !== 3)
+      this.issue(
+        [...itemPath, "type"],
+        `Random groups '${item.name}' go directly in the unit block, not in “Only for some coders”`,
+      );
+    if (variable.param !== undefined)
+      this.issue(
+        [...itemPath, "variable", "param"],
+        `Random groups '${item.name}' in a unit block are drawn for each unit: no URL parameter`,
+      );
+    if (variable.draw !== "random")
+      this.issue(
+        [...itemPath, "variable", "draw"],
+        `Random groups '${item.name}' in a unit block are drawn at random for each unit: not balanced`,
+      );
   }
 
   /** A condition from a URL parameter: the parameter is declared, and its values are the conditions. */
@@ -913,7 +940,8 @@ class SemanticChecker {
     });
     // An empty block: the item schema says so
     if (!loop) {
-      this.loopAvailable = new Set();
+      // Its Random groups are drawn when the unit is handed out: every item of the block can read them
+      this.loopAvailable = new Set(context.experiments);
       this.walk(item.children, [...itemPath, "children"], context);
       this.loopAvailable = new Set();
     }
@@ -1083,3 +1111,10 @@ function displayBlocks(source: string): DisplayNode[] {
 /** Why a URL parameter that is a coder detail can't be used in the design. */
 const coderDetailProblem = (name: string) =>
   `URL parameter '${name}' is a coder detail, not a design value: it can't be used in the design (make it a design value in the Study entry)`;
+
+/** The names of the Random groups directly in a unit block's items. */
+function unitExperiments(children: unknown): string[] {
+  return (Array.isArray(children) ? (children as (RawItem | null)[]) : []).flatMap((item) =>
+    item?.type === "experiment" && typeof item.name === "string" ? [item.name] : [],
+  );
+}

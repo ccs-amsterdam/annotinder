@@ -239,6 +239,9 @@ under one version.
   back. It replaces "until coders agree" in Units that still need
   coders: existing rules become stop items. Test units never stop. The
   results export has `stops.jsonl`, the units table a `stopped` column.
+- **Random groups in a unit block** give each unit a coder gets a
+  condition, drawn at random (by weight) when the coder gets it, and read
+  as `$var.<name>` in that block.
 - **Practice units come before the coding units** unless the unit
   block says otherwise. Existing unit blocks keep their placement.
 - **A gold check has its own end**: under **At 0: screened out**, a

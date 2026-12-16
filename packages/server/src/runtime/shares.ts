@@ -128,7 +128,7 @@ function groupUnits(d: Deployed, group: string): Set<number> | null {
  * A coder's units before the loop's part and test units: those of their
  * coder set (`coderSet`, else every unit), narrowed by their groups
  * (`groups`: per group set the coder's group). In the order of the first
- * ordered set (docs/plans/units-as-data.md §8): the loop's part
+ * ordered set (docs/architecture.md §6, Order): the loop's part
  * (`part`), then the coder's groups, then their coder set; else the
  * units' order.
  */

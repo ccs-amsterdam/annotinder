@@ -44,6 +44,22 @@ describe("the coder codebook", () => {
     ]);
   });
 
+  it("gives a unit block's Random groups without their weights", () => {
+    const arm = { type: "experiment", name: "arm", variable: { type: "experiment", draw: "random" } };
+    const loop = {
+      type: "unit_loop",
+      id: "loop_1",
+      children: [{ ...arm, variable: { ...arm.variable, options: [{ value: "a", weight: 3 }, { value: "b" }] } }],
+    };
+    expect(toCoderItems([loop] as TopLevelItem[])).toEqual([
+      {
+        type: "unit_loop",
+        id: "loop_1",
+        children: [{ ...arm, variable: { type: "experiment", options: [{ value: "a" }, { value: "b" }] } }],
+      },
+    ]);
+  });
+
   it("gives a coder block's items in its place, under its condition as a branch", () => {
     const question = { type: "question", name: "age", variable: { type: "numeric", question: "Age?" } };
     const end = { type: "end", name: "stop", outcome: "screenout" };

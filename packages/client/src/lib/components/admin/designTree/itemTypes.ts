@@ -78,6 +78,7 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
   experiment: {
     label: "Random groups",
     description: "Each coder is put in one of its groups, at random or balanced (never asked)",
+    inLoop: { label: "Random groups", description: "Each unit a coder gets is put in one of its groups, at random" },
     icon: FlaskConical,
     color: "text-secondary-dark",
     nameClass: "font-mono text-[13px] font-normal text-foreground/75",
