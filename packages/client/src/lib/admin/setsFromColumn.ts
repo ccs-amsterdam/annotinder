@@ -1,13 +1,13 @@
-import { CODER_SET, ROLE_COLUMNS, isRoleColumn, listedCoders, type SetGroupResponse } from "@annotinder/contracts";
+import { CODER_SET, ROLE_COLUMNS, listedCoders, type SetGroupResponse } from "@annotinder/contracts";
 import { ResearcherApiError } from "../api/httpResearcherApi";
+import { groupSetNames } from "./setKinds";
 
 // Making a set column from a unit field (the Units page): each value of
 // the field a set (contracts `setsFromColumn`); the field stays as it is.
 
 /** The set columns a field can be made into: those with a role and, in a crowd, its group sets. */
 export function setColumnChoices(groups: readonly SetGroupResponse[], crowd: boolean): string[] {
-  const groupSets = crowd ? groups.map((g) => g.name).filter((name) => !isRoleColumn(name)) : [];
-  return [...ROLE_COLUMNS, ...groupSets];
+  return [...ROLE_COLUMNS, ...(crowd ? groupSetNames(groups) : [])];
 }
 
 /** The set column a field is made into first: the one it is named like, else a part set. */

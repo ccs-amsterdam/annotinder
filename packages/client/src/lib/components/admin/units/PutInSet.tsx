@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ROLE_COLUMNS, TEST_SET, isRoleColumn, type SetGroupResponse } from "@annotinder/contracts";
+import { ROLE_COLUMNS, TEST_SET, TEST_SET_TYPES, type SetGroupResponse } from "@annotinder/contracts";
+import { groupSetNames } from "../../../admin/setKinds";
 import { Button } from "@/components/ui/button";
 import type { ShownSet } from "./SetsBar";
 import type { SetChange } from "./useSetChange";
@@ -34,7 +35,7 @@ export function PutInSet({
         onChange={(e) => setSetName(e.target.value)}
       />
       <datalist id="unitpage-sets">
-        {(group === TEST_SET ? ["overlap", "practice", "check"] : sets.map((s) => s.name)).map((option) => (
+        {(group === TEST_SET ? TEST_SET_TYPES : sets.map((s) => s.name)).map((option) => (
           <option key={option} value={option} />
         ))}
       </datalist>
@@ -45,7 +46,7 @@ export function PutInSet({
         value={group}
         onChange={(e) => setGroup(e.target.value)}
       >
-        {[...ROLE_COLUMNS, ...groups.map((g) => g.name).filter((name) => !isRoleColumn(name))].map((c) => (
+        {[...ROLE_COLUMNS, ...groupSetNames(groups)].map((c) => (
           <option key={c} value={c}>
             {c}
           </option>

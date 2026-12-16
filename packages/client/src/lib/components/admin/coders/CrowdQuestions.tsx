@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   DEFAULT_PARTICIPANT_PARAM,
-  isRoleColumn,
   type DistributionMode,
   type ParticipantParam,
   type SetGroupResponse,
@@ -16,6 +15,7 @@ import {
   useStudyQuery,
   useUpdateStudyMutation,
 } from "../../../admin/queries";
+import { groupSetsOf } from "../../../admin/setKinds";
 import { distributionWithMode, WAY_LABELS } from "../../../admin/studyKind";
 import { canonicalJson } from "../../../design/jsonFormat";
 import { HelpButton } from "../../../help/HelpButton";
@@ -23,9 +23,6 @@ import { Button } from "@/components/ui/button";
 import { GroupSetsPanel, type GroupFilter } from "./GroupSetsPanel";
 import { ParticipantParamFields } from "./ParticipantParamFields";
 import { Answer, DeployToApply, Question } from "./RadioQuestion";
-
-/** A crowd's group sets: the units' set columns without a role. */
-const groupSetsOf = (groups: readonly SetGroupResponse[]) => groups.filter((g) => !isRoleColumn(g.name));
 
 /**
  * A crowd's three questions at the top of the Coders page
