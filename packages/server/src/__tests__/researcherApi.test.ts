@@ -255,6 +255,18 @@ describe("authentication", () => {
     const id = { studyId: study.id };
     expect((await call(writer, "createPreview", id)).status).toBe(403);
     expect((await call(owner, "createPreview", id)).status).toBe(200);
+    // Sets made from the units' data: their names and order would tell it
+    const units = [{ externalId: "u1", data: { topic: "A secret topic" } }];
+    expect((await call(owner, "createUnits", id, { units })).status).toBe(201);
+    const fromColumn = { ...id, group: "topic_set" };
+    expect((await call(writer, "putSetGroupFromColumn", fromColumn, { column: "topic" })).status).toBe(403);
+    expect((await call(owner, "putSetGroupFromColumn", fromColumn, { column: "topic" })).status).toBe(200);
+    const divide = {
+      units: { from: "filter", filter: [{ field: "topic", op: "contains", value: "secret" }] },
+      sets: ["a"],
+    };
+    expect((await call(writer, "divideUnits", { ...id, group: "part_set" }, divide)).status).toBe(403);
+    expect((await call(owner, "divideUnits", { ...id, group: "part_set" }, divide)).status).toBe(200);
     // Redirect URLs carry coders' $session values: as deploying
     const redirect = {
       name: "Scoped",

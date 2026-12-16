@@ -1,5 +1,11 @@
 import { Hono } from "hono";
-import { DivideUnitsSchema, SetGroupWriteSchema, SetsFromColumnSchema, TEST_SET } from "@annotinder/contracts";
+import {
+  DivideUnitsSchema,
+  SetGroupWriteSchema,
+  SetsFromColumnSchema,
+  TEST_SET,
+  type ApiScope,
+} from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser } from "./auth.js";
@@ -11,6 +17,9 @@ import { divideUnitsInto } from "../shared/divideUnits.js";
 
 // The set columns (docs/architecture.md §6): the draft's.
 // Coders and links get them when they are deployed (docs/architecture.md §8.4).
+/** Writes that read the units' data (set names from it, units found or ordered by it): a key needs `units:read` too. */
+const UNIT_DATA_WRITE: ApiScope[] = ["studies:write", "units:read"];
+
 export function sets(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -30,7 +39,7 @@ export function sets(server: Server): Hono<Env> {
   });
 
   // Each value of a unit field a set; the field stays as it is
-  app.post("/study/:studyId/sets/:group/from-column", requireStudyUser(server, "WRITE"), async (c) => {
+  app.post("/study/:studyId/sets/:group/from-column", requireStudyUser(server, "WRITE", UNIT_DATA_WRITE), async (c) => {
     const { column } = await parseJson(c, SetsFromColumnSchema);
     const studyId = c.get("studyId");
     const group = c.req.param("group")!;
@@ -43,7 +52,7 @@ export function sets(server: Server): Hono<Env> {
   });
 
   // Units divided over a column's sets (or the coders of the coder set), ordered and stratified by columns
-  app.post("/study/:studyId/sets/:group/divide", requireStudyUser(server, "WRITE"), async (c) => {
+  app.post("/study/:studyId/sets/:group/divide", requireStudyUser(server, "WRITE", UNIT_DATA_WRITE), async (c) => {
     const body = await parseJson(c, DivideUnitsSchema);
     const studyId = c.get("studyId");
     const group = c.req.param("group")!;
