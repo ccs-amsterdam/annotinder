@@ -30,7 +30,7 @@ function units(
         units={settings}
         groups={withGroups}
         context={{ mode, groupSets: [], unitCount: count }}
-        checks={{ checkable: [], goldEndIssues: [] }}
+        checks={{ checkable: [], checkEndIssues: [], fields: [] }}
         issues={[]}
         onChange={onChange}
       />
@@ -55,8 +55,8 @@ describe("a unit block's units", () => {
       true,
       true,
     ]);
-    // No gold units: not listed
-    expect(screen.queryByRole("checkbox", { name: /^Gold units/ })).toBeNull();
+    // No check units: not listed
+    expect(screen.queryByRole("checkbox", { name: /^Check units/ })).toBeNull();
     expect(screen.getByLabelText<HTMLSelectElement>("Where practice units go").value).toBe("before");
     expect(screen.getByLabelText<HTMLSelectElement>("Where units everyone codes go").value).toBe("spread");
   });

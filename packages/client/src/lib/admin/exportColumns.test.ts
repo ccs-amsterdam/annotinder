@@ -35,6 +35,7 @@ const row = (variable: string, value: VariableValue, unitId: number | null = 1):
   assigned: false,
   timing: null,
   servedAt: null,
+  unitKind: unitId === null ? null : "none",
   created: at,
   updated: at,
 });
@@ -49,7 +50,7 @@ const coder = (variables: Record<string, VariableValue> = {}): CoderProgress => 
   lastActive: at,
   answers: 0,
   finished: [{ loop: "loop_1", title: "main", units: 1 }],
-  testUnits: { gold: { done: 1, total: 2 } },
+  testUnits: { check: { done: 1, total: 2 } },
   variables,
   conditionSources: {},
   joinedBy: "public",
@@ -81,7 +82,7 @@ describe("the download's column names", () => {
   it("a question named like a column of the download is refused by the design", () => {
     const refused = (name: string) =>
       `'${name}' is a column of the data download (as are session_id, coder, link, started, …): choose another name`;
-    for (const name of [...ANNOTATION_COLUMNS, ...CODER_COLUMNS, "gold_finished", "finished_loop_1", "Coder"]) {
+    for (const name of [...ANNOTATION_COLUMNS, ...CODER_COLUMNS, "check_finished", "finished_loop_1", "Coder"]) {
       expect(errors(design([pick(name)])), name).toEqual([refused(name)]);
       expect(errors(design([pick("q")], [pick(name)])), name).toEqual([refused(name)]);
     }
@@ -121,7 +122,7 @@ describe("the download's column names", () => {
       choices: { email: "include" },
       hashes: new Map(),
     });
-    expect(table.headers).toEqual([...CODER_COLUMNS, "finished_loop_1", "gold_finished", "age"]);
+    expect(table.headers).toEqual([...CODER_COLUMNS, "finished_loop_1", "check_finished", "age"]);
     expect(unique(table.headers)).toBe(true);
   });
 

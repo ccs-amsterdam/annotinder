@@ -142,9 +142,9 @@ describe("distributeUnits", () => {
 describe("roleColumnProblem", () => {
   it("takes only the test sets in test_set, one per unit; set columns any values", () => {
     const set = (name: string, unitIds: number[]) => ({ name, unitIds, ordered: false });
-    expect(roleColumnProblem("test_set", [set("practice", [1, 2]), set("gold", [3])])).toBeNull();
-    expect(roleColumnProblem("test_set", [set("_gold", [1])])).toContain("not a test set");
-    expect(roleColumnProblem("test_set", [set("practice", [1]), set("gold", [1])])).toContain("one test set at most");
+    expect(roleColumnProblem("test_set", [set("practice", [1, 2]), set("check", [3])])).toBeNull();
+    expect(roleColumnProblem("test_set", [set("_check", [1])])).toContain("not a test set");
+    expect(roleColumnProblem("test_set", [set("practice", [1]), set("check", [1])])).toContain("one test set at most");
     expect(roleColumnProblem("part_set", [set("pre", [1]), set("post", [1])])).toBeNull();
   });
 });

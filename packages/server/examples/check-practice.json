@@ -1,205 +1,205 @@
 {
   "category": "Many coders by a link",
-  "title": "Practice and gold units",
-  "description": "Coders who join by the link sort made-up news headlines by topic and say whether they are clickbait. They start with 4 practice headlines that give feedback when an answer is wrong; the 12 headlines are divided among the coders so that each is coded by two coders; 3 gold headlines with a known topic are spread among them, checked silently, and coders who get too many wrong are screened out. With example answers from 2 coders, one of whom got a gold headline wrong.",
+  "title": "Practice and check units",
+  "description": "Coders who join by the link sort made-up news headlines by topic and say whether they are clickbait. They start with 4 practice headlines that give feedback when an answer is wrong; the 12 headlines are divided among the coders so that each is coded by two coders; 3 check headlines with a known topic are spread among them, checked silently, and coders who get too many wrong are screened out. With example answers from 2 coders, one of whom got a check headline wrong.",
   "tryThis": [
     "Open the link (Links page) in a private window and answer a practice headline wrongly: you see why, and answer again.",
-    "Code on and get two gold headlines wrong in a row (the burglar, the unemployment figures, the swimming club): the study ends with the gold check's message.",
-    "See the right answers in the units: the columns answer_topic, feedback_topic, answer_clickbait and feedback_clickbait, and the column test_set with practice and gold (Units page). Coders never get these columns.",
-    "Open the Coders page: the headlines are divided among coders (two per headline). Open the unit loop on the Design page: practice units before them, gold units spread throughout, and the health that ends a session, with its message.",
+    "Code on and get two check headlines wrong in a row (the burglar, the unemployment figures, the swimming club): the study ends with the check's message.",
+    "See the right answers in the units: the columns topic_answer and clickbait_answer, the explanations of practice answers in topic_why and clickbait_why, and the column test_set with practice and check (Units page). Coders never get the right answers of check units.",
+    "Open the Coders page: the headlines are divided among coders (two per headline). Open the unit loop on the Design page: practice units before them, check units spread throughout, and the health that ends a session, with its message.",
     "See how each coder did on the test units in Results › Coders."
   ],
-  "name": "Practice and gold units",
+  "name": "Practice and check units",
   "deploy": true,
   "units": [
     {
       "id": "practice-1",
       "data": {
         "headline": "Council votes to raise parking fees in the city centre",
-        "answer_topic": "politics",
-        "feedback_topic": "A decision of the city council is politics, even when it is about money.",
-        "answer_clickbait": "no",
-        "feedback_clickbait": "The headline says plainly what happened: not clickbait."
+        "topic_answer": "politics",
+        "topic_why": "A decision of the city council is politics, even when it is about money.",
+        "clickbait_answer": "no",
+        "clickbait_why": "The headline says plainly what happened: not clickbait."
       }
     },
     {
       "id": "practice-2",
       "data": {
         "headline": "Bakery chain opens twenty new shops and hires 300 staff",
-        "answer_topic": "economy",
-        "feedback_topic": "Companies, jobs and prices are economy.",
-        "answer_clickbait": "no",
-        "feedback_clickbait": "It tells you the news itself: not clickbait."
+        "topic_answer": "economy",
+        "topic_why": "Companies, jobs and prices are economy.",
+        "clickbait_answer": "no",
+        "clickbait_why": "It tells you the news itself: not clickbait."
       }
     },
     {
       "id": "practice-3",
       "data": {
         "headline": "This striker's goal celebration left the whole stadium speechless",
-        "answer_topic": "sports",
-        "feedback_topic": "It is about a football match: sports.",
-        "answer_clickbait": "yes",
-        "feedback_clickbait": "It teases ('left the whole stadium speechless') without telling you what happened: clickbait."
+        "topic_answer": "sports",
+        "topic_why": "It is about a football match: sports.",
+        "clickbait_answer": "yes",
+        "clickbait_why": "It teases ('left the whole stadium speechless') without telling you what happened: clickbait."
       }
     },
     {
       "id": "practice-4",
       "data": {
         "headline": "Theatre festival cancelled after the province cuts its budget",
-        "answer_topic": "culture|politics",
-        "feedback_topic": "Culture and politics are both right here: the festival is culture, the budget cut is politics.",
-        "answer_clickbait": "no",
-        "feedback_clickbait": "It says what happened and why: not clickbait."
+        "topic_answer": "culture|politics",
+        "topic_why": "Culture and politics are both right here: the festival is culture, the budget cut is politics.",
+        "clickbait_answer": "no",
+        "clickbait_why": "It says what happened and why: not clickbait."
       }
     },
     {
       "id": "headline-01",
       "data": {
         "headline": "Mayor and opposition clash over plans for a new ring road",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-02",
       "data": {
         "headline": "Shoe factory to close at the end of the year",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-03",
       "data": {
         "headline": "Woman, 34, charged with stealing bicycles from the station",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-04",
       "data": {
         "headline": "Nine things every cyclist in town needs to know before Monday",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
-      "id": "gold-1",
+      "id": "check-1",
       "data": {
         "headline": "Burglar caught after leaving his phone at the scene",
-        "answer_topic": "crime",
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": "crime",
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-05",
       "data": {
         "headline": "Ice hockey team signs a goalkeeper from Finland",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-06",
       "data": {
         "headline": "City museum opens an exhibition of children's drawings",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-07",
       "data": {
         "headline": "What happened next at the town hall meeting will surprise you",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-08",
       "data": {
         "headline": "Rents in the old harbour district rise by twelve percent",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
-      "id": "gold-2",
+      "id": "check-2",
       "data": {
         "headline": "Unemployment in the region falls to its lowest level in ten years",
-        "answer_topic": "economy",
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": "economy",
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-09",
       "data": {
         "headline": "Province approves money for three new primary schools",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-10",
       "data": {
         "headline": "Heat wave expected to last until the weekend",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-11",
       "data": {
         "headline": "Fans storm the pitch after a last-minute winner",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
       "id": "headline-12",
       "data": {
         "headline": "Jazz festival moves to the park after record ticket sales",
-        "answer_topic": null,
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": null,
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     },
     {
-      "id": "gold-3",
+      "id": "check-3",
       "data": {
         "headline": "Local swimming club wins the national relay championship",
-        "answer_topic": "sports",
-        "feedback_topic": null,
-        "answer_clickbait": null,
-        "feedback_clickbait": null
+        "topic_answer": "sports",
+        "topic_why": null,
+        "clickbait_answer": null,
+        "clickbait_why": null
       }
     }
   ],
@@ -222,15 +222,15 @@
           "ordered": true
         },
         {
-          "name": "gold",
-          "units": ["gold-1", "gold-2", "gold-3"]
+          "name": "check",
+          "units": ["check-1", "check-2", "check-3"]
         }
       ]
     }
   ],
   "kind": "crowd",
   "design": {
-    "note": "Example: practice and gold units",
+    "note": "Example: practice and check units",
     "public": {
       "title": "Sorting news headlines"
     },
@@ -284,12 +284,15 @@
         "label": "Headlines",
         "units": {
           "practice": "before",
-          "practiceCheck": {
-            "questions": ["topic", "clickbait"]
+          "practiceAnswers": {
+            "questions": [
+              { "question": "topic", "answer": "topic_answer", "message": "$unit.topic_why" },
+              { "question": "clickbait", "answer": "clickbait_answer", "message": "$unit.clickbait_why" }
+            ]
           },
-          "gold": "spread",
-          "goldCheck": {
-            "questions": ["topic"],
+          "check": "spread",
+          "checkAnswers": {
+            "questions": [{ "question": "topic", "answer": "topic_answer" }],
             "health": {
               "start": 2,
               "wrong": -1,
@@ -442,15 +445,15 @@
           "topic": "culture",
           "clickbait": "no"
         },
-        "gold-1": {
+        "check-1": {
           "topic": "crime",
           "clickbait": "no"
         },
-        "gold-2": {
+        "check-2": {
           "topic": "economy",
           "clickbait": "no"
         },
-        "gold-3": {
+        "check-3": {
           "topic": "sports",
           "clickbait": "no"
         },
@@ -503,15 +506,15 @@
           "topic": "culture",
           "clickbait": "no"
         },
-        "gold-1": {
+        "check-1": {
           "topic": "crime",
           "clickbait": "no"
         },
-        "gold-2": {
+        "check-2": {
           "topic": "politics",
           "clickbait": "no"
         },
-        "gold-3": {
+        "check-3": {
           "topic": "sports",
           "clickbait": "no"
         },

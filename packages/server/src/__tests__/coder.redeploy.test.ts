@@ -58,7 +58,7 @@ describe("a deploy while coders work", () => {
   });
 
   it("a unit whose content a deploy replaced while a coder had it: the answer is about the content there is", async () => {
-    await redeploy({});
+    await redeploy({ layout: { template: "$unit.text" } });
     const c = coder("mid-unit");
     const unit = (await c.next())!;
     const { externalId, data } = await draftUnit(unit.id);

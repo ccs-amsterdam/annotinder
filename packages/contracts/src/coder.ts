@@ -2,6 +2,7 @@ import { z } from "zod";
 import { IdSchema } from "./common.js";
 import { deployIssue, type DeployIssue } from "./deployIssues.js";
 import { isEmail } from "./design/session.js";
+import { TestSetTypeSchema } from "./sets.js";
 import { JoinedBySchema } from "./studyKind.js";
 import { ListQuerySchema, QueryFlagSchema, SearchListQuerySchema } from "./paging.js";
 import { CoderAccessSchema, DeletionRequestSchema, DisplayChangeSchema, SessionEndSchema } from "./session.js";
@@ -42,12 +43,12 @@ export const CoderProgressSchema = z.object({
     }),
   ),
   /**
-   * Deployed test units (`test_set`: overlap, gold, practice;
+   * Deployed test units (`test_set`: overlap, check, practice;
    * docs/architecture.md §6.2) the coder finished, of how many (empty
    * before the coder reached a loop).
    */
   testUnits: z.partialRecord(
-    z.enum(["overlap", "gold", "practice"]),
+    TestSetTypeSchema,
     z.object({ done: z.number().int().nonnegative(), total: z.number().int().nonnegative() }),
   ),
   /** Coder-level values: answers outside unit loops, and experiments' conditions. */

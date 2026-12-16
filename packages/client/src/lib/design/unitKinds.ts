@@ -10,7 +10,7 @@ import {
 
 // The kinds of units a unit block can show (docs/architecture.md §6.2):
 // normal units, and the test units of `test_set` (overlap: units everyone
-// codes, practice, gold). The units section lists the kinds there are, and
+// codes, practice, check). The units section lists the kinds there are, and
 // the tree's summary those a block shows.
 
 export type UnitKind = "normal" | TestSetType;
@@ -41,7 +41,7 @@ export function unitKindCounts(units: StudyUnits, part?: string): Record<UnitKin
   const testCount = (kind: TestSetType) =>
     [...unitIdsOf(units.groups, TEST_SET, kind)].filter((id) => !inPart || inPart.has(id) || !withPart.has(id)).length;
   const normal = inPart ? [...inPart].filter((id) => !tests.has(id)).length : units.count - tests.size;
-  return { normal, overlap: testCount("overlap"), practice: testCount("practice"), gold: testCount("gold") };
+  return { normal, overlap: testCount("overlap"), practice: testCount("practice"), check: testCount("check") };
 }
 
 /** Whether a block's settings include a kind of unit (normal: `coding`; a test kind: not left out). */
@@ -66,7 +66,7 @@ export function shownKinds(settings: LoopUnits, counts: Record<UnitKind, number>
   return UNIT_KINDS.filter((kind) => counts[kind] > 0 && includesKind(settings, kind));
 }
 
-/** Kinds in words: "Normal and overlap units", "Normal, practice and gold units". */
+/** Kinds in words: "Normal and overlap units", "Normal, practice and check units". */
 export function kindsText(kinds: readonly UnitKind[]): string {
   if (kinds.length === 0) return "No units";
   const words = kinds.length === 1 ? kinds[0]! : `${kinds.slice(0, -1).join(", ")} and ${kinds.at(-1)}`;

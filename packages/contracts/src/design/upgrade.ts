@@ -57,7 +57,50 @@ export function upgradeDesign<T extends WrittenDesign>(
   // Format 6 to 7 adds stop items: nothing changes in a design (the study's "until coders agree" is the server's data step)
   step(7, upgradeFormat7);
   step(8, upgradeFormat8);
+  step(9, upgradeFormat9);
   return upgraded;
+}
+
+/**
+ * Format 9 to 10: gold units are check units (`units.gold` is
+ * `units.check`, `goldCheck` is `checkAnswers`, and `$unit.test_set` is
+ * "check" on them). A practice or check question names the column of its
+ * right answer, `answer_<question>` as before; a practice question's
+ * message is the unit's `feedback_<question>` (`practiceCheck` is
+ * `practiceAnswers`; its own message stays the fallback).
+ */
+function upgradeFormat9<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  forEachItem<Json>(copy.items, (item) => {
+    if (item.type !== "unit_loop" || !isObject(item.units)) return;
+    const units = item.units;
+    rename(units, "gold", "check");
+    rename(units, "goldCheck", "checkAnswers");
+    rename(units, "practiceCheck", "practiceAnswers");
+    const named = (message: boolean) => (q: unknown) =>
+      typeof q !== "string"
+        ? q
+        : { question: q, answer: `answer_${q}`, ...(message ? { message: `$unit.feedback_${q}` } : {}) };
+    for (const [key, message] of [
+      ["checkAnswers", false],
+      ["practiceAnswers", true],
+    ] as const) {
+      const check = units[key];
+      if (isObject(check) && Array.isArray(check.questions)) check.questions = check.questions.map(named(message));
+    }
+  });
+  const rewrite = (value: unknown) =>
+    JSON.parse(
+      JSON.stringify(value).replace(/(\$unit\.test_set\s*[!=]==?\s*)(\\"|')gold\2/g, "$1$2check$2"),
+    ) as unknown;
+  return { ...copy, items: rewrite(copy.items) as unknown[] };
+}
+
+/** Renames a key of an object (in place), if it has it. */
+function rename(object: Json, from: string, to: string): void {
+  if (!(from in object)) return;
+  object[to] = object[from];
+  delete object[from];
 }
 
 /**

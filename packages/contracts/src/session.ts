@@ -34,14 +34,14 @@ export type EndUnit = z.infer<typeof EndUnitSchema>;
 
 /**
  * How a session ended: at an `end` item (its name and outcome, screened out
- * or complete), at a gold check's end (`gold`: its loop's key; screened
+ * or complete), at a check's end (`check`: its loop's key; screened
  * out), or because the coder quit (`quit`, no item). `unit`: an end inside
  * a unit loop was reached on this unit, so the ending can be shown again
  * with the unit's values (its message may use them).
  */
 export const SessionEndSchema = z.object({
   item: z.string().optional(),
-  gold: z.string().optional(),
+  check: z.string().optional(),
   unit: EndUnitSchema.optional(),
   outcome: z.enum(["screenout", "complete", "quit"]),
   at: z.coerce.date(),
@@ -107,12 +107,12 @@ export const EndSessionResponseSchema = z.object({ reopen: ReopenSchema });
 export type EndSessionResponse = z.infer<typeof EndSessionResponseSchema>;
 
 /**
- * A gold check's end (the loop's `goldCheck.health`), as coders get it: its
+ * A check's end (the loop's `checkAnswers.health`), as coders get it: its
  * message (a template, like an end item's) and where it sends them (a
  * deployment setting's URL filled in).
  */
-export const GoldEndSchema = z.object({ message: z.string().optional(), redirectUrl: z.string().optional() });
-export type GoldEnd = z.infer<typeof GoldEndSchema>;
+export const CheckEndSchema = z.object({ message: z.string().optional(), redirectUrl: z.string().optional() });
+export type CheckEnd = z.infer<typeof CheckEndSchema>;
 
 /**
  * A coder's access to the study (docs/coder-identity.md §2, "The study's
@@ -251,8 +251,8 @@ export const SessionResponseSchema = z.object({
   joinedBy: JoinedBySchema.optional(),
   /** With `ended`: what its end screen shows. */
   endValues: EndValuesSchema.nullable().optional(),
-  /** With `ended.gold`: that gold check's end. */
-  goldEnd: GoldEndSchema.nullable().optional(),
+  /** With `ended.check`: that check's end. */
+  checkEnd: CheckEndSchema.nullable().optional(),
   /** Where the coder stands (`CoderAccess`): anything but `open` shows a closed screen. */
   access: CoderAccessSchema,
   /** With access `blocked`: what the coder is told (the researchers' text, or `DEFAULT_BLOCK_MESSAGE`). */

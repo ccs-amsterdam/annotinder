@@ -1,4 +1,4 @@
-import type { EndItem, EndValues, GoldEnd, ReferenceScope, UnitData, VariableValue } from "@annotinder/contracts";
+import type { CheckEnd, EndItem, EndValues, ReferenceScope, UnitData, VariableValue } from "@annotinder/contracts";
 import { fillRedirectUrl } from "@annotinder/contracts";
 import type { ExpressionCache } from "../codebook/expressionCache";
 import { renderTemplate } from "../codebook/renderTemplate";
@@ -19,9 +19,9 @@ export async function renderEnding(
   };
 }
 
-/** A gold check's end (`GoldEnd`), shown as an end item with outcome screen-out is. */
-export function goldEndItem(end: GoldEnd): EndItem {
-  return { type: "end", name: "gold_end", outcome: "screenout", ...end };
+/** A check's end (`CheckEnd`), shown as an end item with outcome screen-out is. */
+export function checkEndItem(end: CheckEnd): EndItem {
+  return { type: "end", name: "check_end", outcome: "screenout", ...end };
 }
 
 /**

@@ -8,7 +8,7 @@ import type { TopLevelItem } from "./item.js";
 import { inBlocks } from "./testBlocks.js";
 import type { AnyVariableType } from "./variableTypes.js";
 import { StudyWriteSchema } from "../study.js";
-import { UnitsSpecSchema, addedFields, fieldsOfUnits, inferFieldType, reservedColumnError } from "../unitFields.js";
+import { UnitsSpecSchema, addedFields, fieldsOfUnits, inferFieldType } from "../unitFields.js";
 
 const confirm = { type: "confirm", question: "?" };
 const nominal = { type: "nominal", question: "?", options: [{ value: "a" }, { value: "b" }] };
@@ -32,34 +32,43 @@ describe("design validation: what a stored design can't hold", () => {
     ]);
   });
 
-  it("2. a confirm question can't be a gold or practice question: its answer has no value", () => {
+  it("2. a confirm question can't be a check or practice question: its answer has no value", () => {
     const checked = (check: object) => [
-      loop([question("seen"), question("topic", nominal)], { units: { practice: "before", gold: "spread", ...check } }),
+      loop([question("seen"), question("topic", nominal)], {
+        units: { practice: "before", check: "spread", ...check },
+      }),
     ];
-    expect(messages(checked({ goldCheck: { questions: ["topic"] } }))).toEqual([]);
-    expect(messages(checked({ goldCheck: { questions: ["seen"] } }))).toEqual([
+    const on = (question: string) => ({ questions: [{ question, answer: "right" }] });
+    expect(messages(checked({ checkAnswers: on("topic") }))).toEqual([]);
+    expect(messages(checked({ checkAnswers: on("seen") }))).toEqual([
       "'seen' can't be checked against a right answer: a confirm question (use nominal, ordinal, swipe or numeric)",
     ]);
-    expect(messages(checked({ practiceCheck: { questions: ["seen"] } }))).toEqual([
+    expect(messages(checked({ practiceAnswers: on("seen") }))).toEqual([
       expect.stringContaining("'seen' can't be checked against a right answer"),
     ]);
   });
 
-  it("3. a practice check's message is checked as a template, and the unit fields it uses are sent", () => {
-    const withMessage = (message: string) => [
+  it("3. practice messages are checked as templates, and the unit fields they use are sent", () => {
+    const withMessage = (message: string, own?: string) => [
       loop([question("topic", nominal)], {
-        units: { practice: "before", practiceCheck: { questions: ["topic"], message } },
+        units: {
+          practice: "before",
+          practiceAnswers: { questions: [{ question: "topic", answer: "right", message: own }], message },
+        },
       }),
     ];
     expect(messages(withMessage("See $unit.hint, you chose $var.topic.label"))).toEqual([]);
     expect(messages(withMessage("See $var.nope.label"))).toEqual([expect.stringContaining("'nope' is not a question")]);
     expect(messages(withMessage("{{ $unit.hint }}::nope"))).not.toEqual([]);
-    expect(shownUnitFields(withMessage("See $unit.hint")).sort()).toEqual(["hint", "text"]);
-    expect(fieldUsage(withMessage("See $unit.hint")).get("hint")).toBe("shown");
-    // Right answers stay on the server: also out of the message, which would send them with every unit
-    expect(messages(withMessage("It was $unit.answer_topic"))).toEqual([
-      expect.stringContaining("The answer column answer_topic is shown to coders"),
+    expect(messages(withMessage("", "Because $var.nope.label"))).toEqual([
+      expect.stringContaining("'nope' is not a question"),
     ]);
+    expect(shownUnitFields(withMessage("See $unit.hint")).sort()).toEqual(["hint", "text"]);
+    expect(shownUnitFields(withMessage("", "$unit.explanation")).sort()).toEqual(["explanation", "text"]);
+    expect(fieldUsage(withMessage("See $unit.hint")).get("hint")).toBe("shown");
+    // The right answer's column is the server's, unless a text uses it
+    expect(fieldUsage(withMessage("See $unit.hint")).get("right")).toBe("server");
+    expect(fieldUsage(withMessage("It was $unit.right")).get("right")).toBe("shown");
   });
 
   it("4. a loop's own condition makes its question one the loop depends on", () => {
@@ -214,16 +223,6 @@ describe("design validation: what a stored design can't hold", () => {
     expect(messages(withValues("3..5"))[0]).toContain("starts like a range of numbers");
     const swipe = { type: "swipe", question: "?", options: [{ value: "a|b" }, { value: "c" }] };
     expect(messages([question("s", swipe)])).toHaveLength(1);
-  });
-
-  it("answer_ and feedback_ columns are the design's questions'", () => {
-    const questions = new Set(["topic"]);
-    expect(reservedColumnError("answer_topic", questions)).toBeNull();
-    expect(reservedColumnError("feedback_topic", questions)).toBeNull();
-    expect(reservedColumnError("answers", questions)).toBeNull();
-    expect(reservedColumnError("text", questions)).toBeNull();
-    expect(reservedColumnError("answer_text", questions)).toContain("reserved");
-    expect(reservedColumnError("feedback_x", questions)).toContain("'x' is not a question of the design");
   });
 
   it("a key the design format doesn't know is an issue that names it, wherever it is", () => {

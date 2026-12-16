@@ -19,7 +19,7 @@ import { DisplaySchema, STUDY_END_NAME, type SessionItem } from "./session.js";
 // branch: coders get no blocks). Unit loops keep
 // their layout items, questions and order (the server works out the units).
 // Left out: the editor's labels of branches and layouts, how units are handed out (the loop's `units`: filters,
-// part, overlap, practice and gold settings), the Study entry (its
+// part, overlap, practice and check settings), the Study entry (its
 // values come with the session), and how experiments' conditions are assigned (draw,
 // URL parameter, weights, groups to balance within).
 

@@ -207,13 +207,13 @@ describe("csvToUnits", () => {
 });
 
 describe("columnTypes", () => {
-  it("types columns by their values, answer columns as text", () => {
+  it("types columns by their values, whatever their names", () => {
     expect(
       columnTypes(
         ["n", "answer_n", "feedback_n"],
         [
-          ["1", "2", "3"],
-          ["4", "5", "6"],
+          ["1", "2..3", "a"],
+          ["4", "5", "b"],
         ],
       ),
     ).toEqual(["number", "text", "text"]);

@@ -15,12 +15,12 @@ describe("deploy issues", () => {
     );
     const answers = deployIssue(
       "answer_keys_missing",
-      { loop: "main", type: "gold", column: "answer_topic", question: "topic", count: 1 },
+      { loop: "main", type: "check", column: "answer_topic", question: "topic", count: 1 },
       { units: [12] },
     );
     expect(answers.severity).toBe("warning");
     expect(deployIssueText(answers)).toBe(
-      "Unit block 'main': 1 gold unit has no right answer for 'topic' in column answer_topic: they aren't checked.",
+      "Unit block 'main': 1 check unit has no right answer for 'topic' in column answer_topic: they aren't checked.",
     );
     expect(splitIssues([missing, answers])).toEqual({ errors: [missing], warnings: [answers] });
   });

@@ -6,9 +6,7 @@ import {
   UnitsCreateBodySchema,
   addedFields,
   checkUnitData,
-  collectQuestions,
   fieldUsage,
-  reservedColumnError,
   isMediaKind,
   isSetType,
   type UnitData,
@@ -58,12 +56,6 @@ async function uploadFields(
     known,
   );
   if ("error" in added) return added;
-  // answer_<q> and feedback_<q> are the design's questions' columns (D7)
-  const questions = new Set(collectQuestions(latest ? designVersionItems(latest) : []).questions.keys());
-  for (const field of added.fields) {
-    const reserved = reservedColumnError(field.name, questions);
-    if (reserved) return { error: reserved };
-  }
   const withDeclaredDescription = (f: UnitField) => {
     const description = declared.find((d) => d.name === f.name)?.description;
     return description ? { ...f, description } : f;

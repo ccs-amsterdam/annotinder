@@ -26,9 +26,12 @@ export function UnitLoopForm({
   groups,
   validationIssues,
   unitsContext = { mode: "all", groupSets: [] },
+  unitFields = [],
   onChange,
 }: {
   loop: UnitLoopItem;
+  /** The units' fields (where right answers can be). */
+  unitFields?: string[];
   /** The study and the rest of the design as the units settings need them. */
   unitsContext?: LoopUnitsContext;
   /** For writing right answers (absent: not offered). */
@@ -43,9 +46,10 @@ export function UnitLoopForm({
   const unitsIssues = issuesAt(validationIssues, "units");
   const checks = {
     checkable: checkableQuestions(loop.children as DesignItem[]),
+    fields: unitFields,
     // Right answers are given with the units as the block's first layout shows them
     answerKey: client ? { client, layout: loopLayouts(loop.children)[0] ?? { template: "" } } : undefined,
-    goldEndIssues: issuesAt(issuesAt(unitsIssues, "goldCheck"), "health"),
+    checkEndIssues: issuesAt(issuesAt(unitsIssues, "checkAnswers"), "health"),
   };
   const order = loop.order ?? "sequential";
   return (

@@ -168,6 +168,7 @@ function ItemFields({
             groups={groups}
             validationIssues={validationIssues}
             unitsContext={unitsContext}
+            unitFields={unitFields}
             onChange={onChange}
           />
           <BlockConditionField item={item} {...condition} />

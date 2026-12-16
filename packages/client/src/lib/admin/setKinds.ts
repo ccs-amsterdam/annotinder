@@ -25,7 +25,7 @@ export const ROLE_LABELS: Record<RoleColumn, string> = {
 export const ROLE_INFO: Record<RoleColumn, string> = {
   coder_set: "Who codes which units: per unit the ids of its coders (coders who sign in, made on the Coders page).",
   part_set: "Parts of the study, e.g. pre and post: a unit block shows one part.",
-  test_set: "Test units: overlap (units everyone codes), practice (with feedback) and gold (checked silently).",
+  test_set: "Test units: overlap (units everyone codes), practice (with feedback) and check (checked silently).",
 };
 
 /** A column's label: its role's, or its name. */
@@ -44,13 +44,13 @@ export const columnInfo = (name: string) =>
 export const TEST_SET_INFO: Record<TestSetType, string> = {
   overlap: "Units everyone codes: every coder gets them, e.g. to compare coders' answers.",
   practice: "Practice units: coded first, with feedback from the right answers.",
-  gold: "Gold units: with known right answers, coders are checked on them without noticing.",
+  check: "Check units: with known right answers, coders are checked on them without noticing.",
 };
 
 export const TEST_LABELS: Record<TestSetType, string> = {
   overlap: "Units everyone codes",
   practice: "Practice units",
-  gold: "Gold units",
+  check: "Check units",
 };
 
 /**

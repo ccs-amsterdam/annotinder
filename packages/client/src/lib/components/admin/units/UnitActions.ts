@@ -18,19 +18,19 @@ export interface UnitHandlers {
   onShow: (unit: UnitRef) => void;
   /** Makes units normal units or test units of a type. */
   onKind: (units: UnitRef[]) => void;
-  /** The right answers of a gold or practice unit (and the others of its kind). */
-  onAnswers: (unit: UnitRef, kind: "gold" | "practice") => void;
+  /** The right answers of a check or practice unit (and the others of its kind). */
+  onAnswers: (unit: UnitRef, kind: "check" | "practice") => void;
   onRemoveFromSet: (set: ShownSet, units: UnitRef[]) => void;
   onReset: (units: UnitRef[]) => void;
   /** Units that aren't coded (`coded`: how many of the chosen ones are, and stay). */
   onDelete: (units: UnitRef[], coded: number) => void;
 }
 
-/** A unit's menu: showing it, a gold or practice unit's right answers, and what also works on several units. */
+/** A unit's menu: showing it, a check or practice unit's right answers, and what also works on several units. */
 export function unitActions(unit: UnitRef, kind: UnitKind, current: ShownSet | null, on: UnitHandlers): ListAction[] {
   return listActions([
     { label: "Show", icon: Eye, onSelect: () => on.onShow(unit) },
-    (kind === "gold" || kind === "practice") && {
+    (kind === "check" || kind === "practice") && {
       label: "Right answers…",
       icon: CircleCheck,
       onSelect: () => on.onAnswers(unit, kind),

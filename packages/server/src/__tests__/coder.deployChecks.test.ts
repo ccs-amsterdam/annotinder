@@ -146,14 +146,15 @@ describe("deploy checks of the columns with a role", () => {
       body: JSON.stringify({ units: [{ externalId: "g1", data: { ...base, answer_sentiment_main: "nope|neutral" } }] }),
     });
     expect(upload.status, await upload.clone().text()).toBe(201);
-    const checked = loop({ gold: "after", goldCheck: { questions: ["sentiment_main"] } });
+    const checkAnswers = { questions: [{ question: "sentiment_main", answer: "answer_sentiment_main" }] };
+    const checked = loop({ check: "after", checkAnswers });
     expect(await deploy([checked])).toEqual([
-      "Unit block 'main': it checks gold units, but there are none (test_set 'gold').",
+      "Unit block 'main': it checks check units, but there are none (test_set 'check').",
     ]);
-    await createSet("gold", ["unit-1", "g1"], "test_set");
+    await createSet("check", ["unit-1", "g1"], "test_set");
     expect(await deploy([checked])).toEqual([
       "Unit block 'main': 1 unit has an answer in answer_sentiment_main that doesn't fit 'sentiment_main': it can never be right.",
-      "Unit block 'main': 1 gold unit has no right answer for 'sentiment_main' in column answer_sentiment_main: they aren't checked.",
+      "Unit block 'main': 1 check unit has no right answer for 'sentiment_main' in column answer_sentiment_main: they aren't checked.",
     ]);
     // The units by their database id, not the researcher's id or the answer
     expect(issues.map((i) => i.units)).toEqual([
@@ -161,5 +162,10 @@ describe("deploy checks of the columns with a role", () => {
       [(await unitByExternalId("unit-1")).id],
     ]);
     expect(JSON.stringify(issues)).not.toMatch(/g1|unit-1|nope/);
+    // A right answer that is also shown goes to coders with every unit
+    const shown = { ...checked, children: [{ type: "layout", template: "$unit.answer_sentiment_main" }, checked.children[1]] };
+    expect(await deploy([shown])).toContain(
+      "The right answers in answer_sentiment_main are also shown or used in the unit blocks: coders get them with every unit. Show another column instead.",
+    );
   });
 });

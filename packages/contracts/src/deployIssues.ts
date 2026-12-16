@@ -13,8 +13,8 @@ import { IdSchema } from "./common.js";
 const Count = z.number().int().nonnegative();
 const Names = z.array(z.string());
 
-/** Which units a loop checks: `test_set`'s practice or gold units. */
-const TestType = z.enum(["practice", "gold"]);
+/** Which units a loop checks: `test_set`'s practice or check units. */
+const TestType = z.enum(["practice", "check"]);
 
 const DesignIssueSchema = z.object({
   path: z.array(z.union([z.string(), z.number()])),
@@ -46,7 +46,7 @@ const PARAMS = {
   part_not_shown: { part: z.string() },
   /** Units no coder gets: not test units, and outside a way units are given out (`by`). */
   units_unassigned: { count: Count, by: z.array(z.enum(["coder", "part"])) },
-  /** A loop checks practice or gold units, and has none. */
+  /** A loop checks practice or check units, and has none. */
   test_units_missing: { loop: z.string(), type: TestType },
   /** Test units whose right answer for a question can never be right. */
   answer_keys_unfit: { loop: z.string(), column: z.string(), question: z.string(), count: Count },
@@ -58,6 +58,8 @@ const PARAMS = {
     question: z.string(),
     count: Count,
   },
+  /** Right-answer columns the design also shows or uses in the browser: coders get them with every unit. */
+  answers_shown: { columns: Names },
   /** A loop coders worked in is no longer in the design. */
   loop_removed: { loop: z.string(), id: z.string(), coders: Count, codings: Count },
   /** A loop gained questions: finished unit codings reopen. */
@@ -179,8 +181,10 @@ export function deployIssueText(issue: DeployIssue): string {
       return `Unit block '${issue.params.loop}': ${plural(issue.params.count, "unit has an answer", "units have answers")} in ${issue.params.column} that ${issue.params.count === 1 ? "doesn't" : "don't"} fit '${issue.params.question}': ${issue.params.count === 1 ? "it" : "those"} can never be right.`;
     case "answer_keys_missing": {
       const { loop, type, column, question, count } = issue.params;
-      return `Unit block '${loop}': ${plural(count, `${type} unit has`, `${type} units have`)} no right answer for '${question}' in column ${column}${type === "gold" ? ": they aren't checked" : ": no feedback on them"}.`;
+      return `Unit block '${loop}': ${plural(count, `${type} unit has`, `${type} units have`)} no right answer for '${question}' in column ${column}${type === "check" ? ": they aren't checked" : ": no feedback on them"}.`;
     }
+    case "answers_shown":
+      return `The right answers in ${issue.params.columns.join(", ")} are also shown or used in the unit blocks: coders get them with every unit. Show another column instead.`;
     case "loop_removed": {
       const { loop, id, coders, codings } = issue.params;
       return `Unit block '${loop}' (${id}) is not in the design: ${plural(coders, "coder")} reached it (${plural(codings, "finished unit coding")}). Their answers are kept, but coders don't get this unit block. To continue it, put it back with its id.`;

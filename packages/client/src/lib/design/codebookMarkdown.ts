@@ -14,7 +14,7 @@ import { optionsOf } from "./variableOptions";
 // The codebook as a document (docs/glossary.md): what coders see,
 // for a paper's appendix or a colleague: questions with their instructions
 // and options, conditions, the unit fields coders are shown, end messages.
-// Not the design's internals: who codes which units, sets, gold and
+// Not the design's internals: who codes which units, sets, check and
 // practice settings, who the coders are.
 
 /** How each answer type is described in the codebook. */

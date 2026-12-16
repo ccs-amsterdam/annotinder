@@ -225,6 +225,12 @@ export async function renderTemplate(
   return { markdown, values, styles };
 }
 
+/** Whether a rendered template shows nothing: no text outside its values, and every value empty. */
+export function isBlank(rendered: RenderedTemplate): boolean {
+  const text = rendered.markdown.replace(PLACEHOLDER, "");
+  return text.trim() === "" && rendered.values.every((v) => v.text.trim() === "");
+}
+
 /** A template without evaluating it: every value shows its own source (e.g. `$var.role.code`), every block's content shows. For previews. */
 export function staticTemplate(source: string): RenderedTemplate {
   const { markdown, expressions } = prepareTemplate(source);

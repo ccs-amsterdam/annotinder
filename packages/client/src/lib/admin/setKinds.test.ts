@@ -8,7 +8,7 @@ describe("set kinds", () => {
     expect(roleLabel("test_set")).toBe("Test set");
     expect(roleLabel("topic")).toBe("topic");
     expect(setColumnLabel("framing")).toBe("Group set framing");
-    for (const name of ["overlap", "practice", "gold"] as const) expect(TEST_SET_INFO[name]).toBeTruthy();
+    for (const name of ["overlap", "practice", "check"] as const) expect(TEST_SET_INFO[name]).toBeTruthy();
   });
 });
 
@@ -17,7 +17,7 @@ describe("assigning units without a value", () => {
   const groups: SetGroupResponse[] = [
     { name: "coder_set", sets: [set("anna", [1, 2]), set("bob", [2, 3])] },
     { name: "part_set", sets: [set("pre", [1])] },
-    { name: "test_set", sets: [set("gold", [4])] },
+    { name: "test_set", sets: [set("check", [4])] },
   ];
   const units = [1, 2, 3, 4, 5, 6, 7, 8];
 

@@ -72,7 +72,7 @@ export function UnitKindDialog({
             </label>
           ))}
         </fieldset>
-        {(kind === "practice" || kind === "gold") && (
+        {(kind === "practice" || kind === "check") && (
           <p className="text-xs text-muted-foreground">
             Their right answers: <span className="font-medium">Right answers…</span> in a unit&apos;s menu.
           </p>

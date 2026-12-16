@@ -2,7 +2,6 @@ import {
   CODER_SET,
   PART_SET,
   TEST_SET,
-  answerColumn,
   answerKeyProblems,
   coderDetailParams,
   coderSetChecks,
@@ -15,6 +14,7 @@ import {
   loopUnits,
   parseAnswerKey,
   own,
+  shownAnswerColumns,
   unitLoops,
   type DeployIssue,
   type DesignItem,
@@ -178,9 +178,10 @@ function unassignedUnits(all: number[], tests: ReadonlySet<number>, selections: 
 }
 
 /**
- * Warnings about the checks on practice and gold units the loops configure:
- * no such test units (in the loop's part), or right answers missing or not
- * fitting their question.
+ * Warnings about the right answers of practice and check units the loops
+ * configure: no such test units (in the loop's part), right answers missing
+ * or not fitting their question, and right-answer columns coders get with
+ * every unit (shown or used in the browser).
  */
 async function answerKeyWarnings(
   db: Db,
@@ -190,7 +191,8 @@ async function answerKeyWarnings(
   withPart: ReadonlySet<number>,
   live: boolean,
 ): Promise<DeployIssue[]> {
-  const issues: DeployIssue[] = [];
+  const shown = shownAnswerColumns(items);
+  const issues: DeployIssue[] = shown.length > 0 ? [deployIssue("answers_shown", { columns: shown })] : [];
   const { questions } = collectQuestions(items);
   for (const { loop } of unitLoops(items)) {
     const title = loopTitle(loop);
@@ -200,9 +202,9 @@ async function answerKeyWarnings(
     const inLoop = (ids: number[]) =>
       units.part === undefined ? ids : ids.filter((id) => part.has(id) || !withPart.has(id));
     for (const [type, check] of [
-      ["practice", units.practice === "ignore" ? undefined : units.practiceCheck],
-      ["gold", units.gold === "ignore" ? undefined : units.goldCheck],
-    ] as ["practice" | "gold", { questions?: string[] } | undefined][]) {
+      ["practice", units.practice === "ignore" ? undefined : units.practiceAnswers],
+      ["check", units.check === "ignore" ? undefined : units.checkAnswers],
+    ] as ["practice" | "check", { questions?: { question: string; answer: string }[] } | undefined][]) {
       if (!check) continue;
       const ids = inLoop(unitsIn(TEST_SET, type));
       if (ids.length === 0) {
@@ -210,8 +212,7 @@ async function answerKeyWarnings(
         continue;
       }
       const rows = (await servedUnits(db, studyId, live, ids)).sort((a, b) => a.id - b.id);
-      for (const question of check.questions ?? []) {
-        const column = answerColumn(question);
+      for (const { question, answer: column } of check.questions ?? []) {
         const empty = rows.filter((r) => parseAnswerKey(r.data[column]) === null);
         // Right answers that can never be right: not an option, not a number, a range without options in it
         const variable = questions.get(question) as Parameters<typeof answerKeyProblems>[1];

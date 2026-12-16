@@ -10,33 +10,35 @@ import { HelpButton } from "../../../help/HelpButton";
 import { includesKind, withKind, UNIT_KINDS, type UnitKind } from "../../../design/unitKinds";
 import { selectClass } from "@/components/ui/select-class";
 import type { AnswerKeyQuestion } from "../units/AnswerKeyDialog";
-import { GoldChecks, PracticeChecks } from "./TestChecks";
+import { CheckChecks, PracticeChecks } from "./TestChecks";
 import type { AnswerKeyContext } from "./helpers";
 
 // The kinds of units a unit block shows (design/unitKinds.ts): those the
 // units have, each with a checkbox (all ticked by default); a ticked kind
-// of test unit with where it goes, and the practice and gold checks under
-// their kind.
+// of test unit with where it goes, and the right answers of practice and
+// check units under their kind.
 
 const LABELS: Record<UnitKind, string> = {
   normal: "Normal units",
   overlap: "Units everyone codes",
   practice: "Practice units",
-  gold: "Gold units",
+  check: "Check units",
 };
 
 const HELP: Partial<Record<UnitKind, string>> = {
   overlap: "overlap",
   practice: "special-units",
-  gold: "special-units",
+  check: "special-units",
 };
 
-/** What the checks under practice and gold units need. */
+/** What the right answers under practice and check units need. */
 export interface ChecksContext {
   checkable: AnswerKeyQuestion[];
+  /** The units' fields: where right answers can be. */
+  fields: readonly string[];
   answerKey?: AnswerKeyContext;
-  /** The issues of the gold check's end (its message and redirect). */
-  goldEndIssues: DesignIssue[];
+  /** The issues of the check's end (its message and redirect). */
+  checkEndIssues: DesignIssue[];
 }
 
 /** The kinds of units there are, with how many: each to tick, with its placement and checks. */
@@ -127,7 +129,7 @@ function PlacementSelect({
   );
 }
 
-/** The checks on practice or gold units, under their kind. */
+/** The right answers of practice or check units, under their kind. */
 function KindChecks({
   kind,
   units,
@@ -139,7 +141,7 @@ function KindChecks({
   checks: ChecksContext;
   onChange: (units: LoopUnits) => void;
 }) {
-  const set = <K extends "practiceCheck" | "goldCheck">(key: K, value: LoopUnits[K] | undefined) => {
+  const set = <K extends "practiceAnswers" | "checkAnswers">(key: K, value: LoopUnits[K] | undefined) => {
     const next = { ...units, [key]: value };
     if (value === undefined) delete next[key];
     onChange(next);
@@ -147,20 +149,22 @@ function KindChecks({
   if (kind === "practice")
     return (
       <PracticeChecks
-        check={units.practiceCheck}
+        check={units.practiceAnswers}
         checkable={checks.checkable}
+        fields={checks.fields}
         answerKey={checks.answerKey}
-        onChange={(check) => set("practiceCheck", check)}
+        onChange={(check) => set("practiceAnswers", check)}
       />
     );
-  if (kind === "gold")
+  if (kind === "check")
     return (
-      <GoldChecks
-        check={units.goldCheck}
+      <CheckChecks
+        check={units.checkAnswers}
         checkable={checks.checkable}
+        fields={checks.fields}
         answerKey={checks.answerKey}
-        endIssues={checks.goldEndIssues}
-        onChange={(check) => set("goldCheck", check)}
+        endIssues={checks.checkEndIssues}
+        onChange={(check) => set("checkAnswers", check)}
       />
     );
   return null;

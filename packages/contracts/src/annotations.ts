@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IdSchema, UnitDataSchema } from "./common.js";
 import { AnswerTimingSchema, VariableValueSchema } from "./variableValue.js";
+import { TEST_SET_TYPES } from "./sets.js";
 
 // Downloading annotations (researcher API `GET /study/:studyId/annotations`):
 // one row per answer: unit (or none, for answers outside unit loops and
@@ -41,6 +42,14 @@ export const AnnotationsQuerySchema = UnitFiltersSchema.extend({
 });
 export type AnnotationsQuery = z.input<typeof AnnotationsQuerySchema>;
 
+/**
+ * What a unit was to a coder when they were first given it: a practice,
+ * check or overlap unit, or `none` (a coding unit). It stays as it was when
+ * the unit's kind changes later.
+ */
+export const ServedKindSchema = z.enum(["none", ...TEST_SET_TYPES]);
+export type ServedKind = z.infer<typeof ServedKindSchema>;
+
 export const AnnotationRowSchema = z.object({
   /** Row id: in the order rows were first written, so new answers come after pages already read (a changed answer keeps its row: see `updated`). */
   id: z.number().int().positive(),
@@ -64,6 +73,8 @@ export const AnnotationRowSchema = z.object({
   timing: AnswerTimingSchema.nullable(),
   /** Unit answers: when the server first handed the unit to this coder (the server's own bound on their time); null otherwise. */
   servedAt: z.coerce.date().nullable(),
+  /** Unit answers: what the unit was to this coder when first handed to them (`ServedKind`); null otherwise. */
+  unitKind: ServedKindSchema.nullable(),
   created: z.coerce.date(),
   updated: z.coerce.date(),
   /** Only with `retired=true`: when the value was reset; null if live. */
@@ -80,7 +91,7 @@ export type AnnotationPage = z.infer<typeof AnnotationPageSchema>;
 
 /**
  * A unit as coders saw it (docs/architecture.md §8.4): its external id and
- * the fields the design showed (`shownUnitFields`), kept once per version.
+ * the fields the design used (`usedUnitFields`), kept once per version.
  * A unit replaced after it was coded has several; every answer points to
  * the one its coder saw (`unitVersionId`).
  */

@@ -135,9 +135,10 @@ describe("format 1 designs", () => {
     const branch = { type: "branch", condition: { script: "false" }, children: [end] };
     const old = { items: [branch, loop({ start: 3, wrong: -1, end: "low_quality" })] };
     const upgraded = { start: 3, wrong: -1, message: "Thanks, $var.name", redirectSetting: "panel_out" };
-    expect(upgradeDesign(old, 4)).toEqual({ items: [...inBlocks([branch]), loop(upgraded, "spread")] });
+    // As format 9 had it (format 10 renames the check)
+    expect(upgradeDesign(old, 4, 9)).toEqual({ items: [...inBlocks([branch]), loop(upgraded, "spread")] });
     // An end item that isn't there: the health ends without a message
-    expect(upgradeDesign({ items: [loop({ start: 3, wrong: -1, end: "gone" })] }, 4)).toEqual({
+    expect(upgradeDesign({ items: [loop({ start: 3, wrong: -1, end: "gone" })] }, 4, 9)).toEqual({
       items: [loop({ start: 3, wrong: -1 }, "spread")],
     });
   });
@@ -327,7 +328,7 @@ describe("format 1 designs", () => {
 
     it("places practice units as before: spread, where the loop didn't say", () => {
       const before = old5("loop_1", { units: { practice: "before", gold: "after" } });
-      expect(upgradeDesign({ items: [before, old5("loop_2")] }, 5).items).toEqual([
+      expect(upgradeDesign({ items: [before, old5("loop_2")] }, 5, 9).items).toEqual([
         { ...before, units: { practice: "before", gold: "after" } },
         loop("loop_2"),
       ]);
@@ -400,6 +401,44 @@ describe("format 1 designs", () => {
       expect(upgraded.items).toEqual([
         confirm("q", "Hi $session.pseudo_id ($session.pseudo_id_param, $session.pseudonym_x, $session.wave)"),
         { type: "experiment", name: "arm", variable: { type: "experiment", stratify: ["session.pseudo_id_param"] } },
+      ]);
+    });
+  });
+
+  describe("format 9 to 10", () => {
+    it("makes gold units check units, with their right answers in answer_<q> and practice messages from feedback_<q>", () => {
+      const design = {
+        items: [
+          {
+            type: "unit_loop",
+            id: "loop_1",
+            units: {
+              gold: "after",
+              goldCheck: { questions: ["topic"], health: { start: 2, wrong: -1 } },
+              practiceCheck: { questions: ["topic"], message: "Look again", retry: false },
+            },
+            children: [{ type: "layout", template: '{{#if $unit.test_set == "gold"}}Careful{{/if}} $unit.text' }],
+          },
+        ],
+      };
+      expect(upgradeDesign(design, 9).items).toEqual([
+        {
+          type: "unit_loop",
+          id: "loop_1",
+          units: {
+            check: "after",
+            checkAnswers: {
+              questions: [{ question: "topic", answer: "answer_topic" }],
+              health: { start: 2, wrong: -1 },
+            },
+            practiceAnswers: {
+              questions: [{ question: "topic", answer: "answer_topic", message: "$unit.feedback_topic" }],
+              message: "Look again",
+              retry: false,
+            },
+          },
+          children: [{ type: "layout", template: '{{#if $unit.test_set == "check"}}Careful{{/if}} $unit.text' }],
+        },
       ]);
     });
   });

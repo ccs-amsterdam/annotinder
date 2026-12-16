@@ -1,5 +1,5 @@
-import { DESIGN_FORMAT_VERSION } from "@annotinder/contracts";
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
+import { DESIGN_FORMAT_VERSION, usedUnitFields } from "@annotinder/contracts";
+import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
 import {
   EMPTY_SESSION,
   type UnitChanges,
@@ -23,14 +23,14 @@ import {
   units,
 } from "../db/schema/index.js";
 import { anyOf, unitDataHash, unitDraftData, unitValueHash, unitVersionData } from "../db/sql.js";
-import { designVersionUnits, type DesignVersionRow } from "./designVersions.js";
+import { designVersionItems, designVersionUnits, type DesignVersionRow } from "./designVersions.js";
 import { newerThan } from "./paging.js";
 
 // Units (docs/architecture.md §8.4): field values stored once per study
 // (unit_values). `unit_draft` is each unit's working copy; deploys make
 // versions (unit_versions + unit_version_fields), the current one with
-// to_deploy NULL. A replaced version no answer points to is deleted at the
-// deploy that replaces it. Sets: the draft's and the deployed (`live`) ones.
+// to_deploy NULL, of the fields the deployed design uses. A replaced
+// version no answer points to is deleted at the deploy that replaces it. Sets: the draft's and the deployed (`live`) ones.
 
 /** A unit of the draft, with its data. */
 export interface UnitRow {
@@ -285,22 +285,78 @@ async function deleteUnusedValues(db: Db, studyId: number): Promise<void> {
   );
 }
 
-/**
- * Per unit, its draft content (`draft`) and its current version's (`live`),
- * as comparable maps of field id -> value id: named subqueries (CTEs) for
- * the comparisons below.
- */
-const content = (studyId: number) => sql`
+/** `AND <field> IN (the ids of the fields named)`; nothing for all fields. */
+const ofFields = (studyId: number, field: SQL, names?: readonly string[]) =>
+  names
+    ? sql` AND ${field} IN (SELECT n.id FROM unit_field_names n WHERE n.study_id = ${studyId} AND ${anyOf(sql`n.name`, names)})`
+    : sql``;
+
+/** Per draft unit, its content as a comparable map of field id -> value id (`draft`): all fields, or only those named. */
+const draftContent = (studyId: number, names?: readonly string[]) => sql`
   draft AS (
     SELECT u.id AS unit_id,
-      COALESCE((SELECT jsonb_object_agg(d.field_id, d.value_id) FROM unit_draft d WHERE d.unit_id = u.id), '{}') AS content
+      COALESCE((SELECT jsonb_object_agg(d.field_id, d.value_id) FROM unit_draft d
+        WHERE d.unit_id = u.id${ofFields(studyId, sql`d.field_id`, names)}), '{}') AS content
     FROM units u WHERE u.study_id = ${studyId} AND u.in_draft
-  ),
+  )`;
+
+/** Per unit with a current version, the version's content (`live`), like `draftContent`. */
+const liveContent = (studyId: number, names?: readonly string[]) => sql`
   live AS (
     SELECT v.unit_id, v.id AS version_id,
-      COALESCE((SELECT jsonb_object_agg(f.field_id, f.value_id) FROM unit_version_fields f WHERE f.version_id = v.id), '{}') AS content
+      COALESCE((SELECT jsonb_object_agg(f.field_id, f.value_id) FROM unit_version_fields f
+        WHERE f.version_id = v.id${ofFields(studyId, sql`f.field_id`, names)}), '{}') AS content
     FROM unit_versions v WHERE v.study_id = ${studyId} AND v.to_deploy IS NULL
   )`;
+
+/**
+ * Which unit fields a deploy's versions hold (docs/architecture.md §8.4):
+ * those its design uses (contracts `usedUnitFields`). Deploying the
+ * draft units compares them with the deployed versions on these fields;
+ * a deploy that keeps the deployed units fills in the fields its design
+ * starts using (`added`) from the draft.
+ */
+export interface VersionScope {
+  fields: string[];
+  added?: string[];
+}
+
+/**
+ * The scope of a deploy of a design (`items`): the draft units (`draft`,
+ * always the first time), or the deployed ones with the fields the
+ * design starts using that the deployed design (`deployedId`) didn't; null
+ * when it changes no units.
+ */
+export async function versionScope(
+  db: Db,
+  studyId: number,
+  items: readonly unknown[],
+  draft: boolean,
+  deployedId?: number,
+): Promise<VersionScope | null> {
+  const fields = usedUnitFields(items);
+  if (draft || deployedId === undefined) return { fields };
+  const [deployed] = await db
+    .select({ items: designVersions.items, session: designVersions.session })
+    .from(designVersions)
+    .where(and(eq(designVersions.studyId, studyId), eq(designVersions.id, deployedId)));
+  const before = new Set(deployed ? usedUnitFields(designVersionItems(deployed)) : []);
+  const added = fields.filter((f) => !before.has(f));
+  return added.length > 0 ? { fields, added } : null;
+}
+
+/**
+ * Per unit, what its version would hold after a deploy (`target`), next to
+ * its current version (`live`, both on the scope's fields). Deploying the
+ * drafts: the draft's units; keeping the deployed units: each with the
+ * added fields from the draft (where the version has none of its own).
+ */
+const targets = (studyId: number, scope: VersionScope) =>
+  scope.added
+    ? sql`WITH ${liveContent(studyId, scope.fields)}, ${draftContent(studyId, scope.added)},
+      target AS (SELECT l.unit_id, COALESCE(d.content, '{}') || l.content AS content FROM live l LEFT JOIN draft d ON d.unit_id = l.unit_id)`
+    : sql`WITH ${liveContent(studyId, scope.fields)}, ${draftContent(studyId, scope.fields)},
+      target AS (SELECT unit_id, content FROM draft)`;
 
 /** The sets' membership, the draft's (`draft_sets`) and the deployed (`live_sets`), as comparable rows. */
 const setRows = (studyId: number) => sql`
@@ -313,17 +369,23 @@ const setRows = (studyId: number) => sql`
     WHERE s.study_id = ${studyId} AND s.live
   )`;
 
-/** The draft's units compared with the deployed ones: added, changed, removed, and whether the sets differ. */
-export async function unitChanges(db: Db, studyId: number): Promise<UnitChanges> {
+/**
+ * What a deploy (`scope`) changes of the units: added, changed and removed
+ * units, and whether the sets differ (only deploying the drafts deploys them).
+ */
+export async function unitChanges(db: Db, studyId: number, scope: VersionScope): Promise<UnitChanges> {
+  const sets = scope.added
+    ? sql`false`
+    : sql`EXISTS (SELECT * FROM draft_sets EXCEPT SELECT * FROM live_sets)
+        OR EXISTS (SELECT * FROM live_sets EXCEPT SELECT * FROM draft_sets)`;
   const changes = await row<UnitChanges>(
     db,
-    sql`WITH ${content(studyId)}, ${setRows(studyId)}
+    sql`${targets(studyId, scope)}, ${setRows(studyId)}
     SELECT
-      (SELECT count(*)::int FROM draft d WHERE NOT EXISTS (SELECT 1 FROM live l WHERE l.unit_id = d.unit_id)) AS added,
-      (SELECT count(*)::int FROM draft d JOIN live l ON l.unit_id = d.unit_id WHERE l.content <> d.content) AS changed,
-      (SELECT count(*)::int FROM live l WHERE NOT EXISTS (SELECT 1 FROM draft d WHERE d.unit_id = l.unit_id)) AS removed,
-      EXISTS (SELECT * FROM draft_sets EXCEPT SELECT * FROM live_sets)
-        OR EXISTS (SELECT * FROM live_sets EXCEPT SELECT * FROM draft_sets) AS sets`,
+      (SELECT count(*)::int FROM target t WHERE NOT EXISTS (SELECT 1 FROM live l WHERE l.unit_id = t.unit_id)) AS added,
+      (SELECT count(*)::int FROM target t JOIN live l ON l.unit_id = t.unit_id WHERE l.content <> t.content) AS changed,
+      (SELECT count(*)::int FROM live l WHERE NOT EXISTS (SELECT 1 FROM target t WHERE t.unit_id = l.unit_id)) AS removed,
+      ${sets} AS sets`,
   );
   return changes!;
 }
@@ -336,7 +398,7 @@ export async function unitChanges(db: Db, studyId: number): Promise<UnitChanges>
 export async function draftFingerprint(db: Db, studyId: number): Promise<string> {
   const found = await row<{ units: string | null; sets: string | null }>(
     db,
-    sql`WITH ${content(studyId)}, ${setRows(studyId)}
+    sql`WITH ${draftContent(studyId)}, ${setRows(studyId)}
     SELECT
       (SELECT md5(string_agg(d.unit_id || '=' || d.content::text, ',' ORDER BY d.unit_id)) FROM draft d) AS units,
       (SELECT md5(string_agg(concat_ws('|', s.grp, s.name, s.unit_id, s.position), ',' ORDER BY s.grp, s.name, s.position, s.unit_id)) FROM draft_sets s) AS sets`,
@@ -348,33 +410,33 @@ export async function draftFingerprint(db: Db, studyId: number): Promise<string>
 export const anyUnitChanges = (c: UnitChanges) => c.added > 0 || c.changed > 0 || c.removed > 0 || c.sets;
 
 /**
- * Deploys the draft units and sets as deployment version `deploy`: a new
+ * Deploys the units as deployment version `deploy` (`scope`): a new
  * version for every added or changed unit (the current one closes),
- * removed units' versions close, the draft's sets become the live ones.
- * Replaced versions no answer points to are deleted, with units nothing
- * keeps and values nothing refers to.
+ * removed units' versions close; deploying the drafts, the draft's sets
+ * become the live ones. Replaced versions no answer points to are deleted,
+ * with units nothing keeps and values nothing refers to.
  */
-export async function deployDraftUnits(db: Db, studyId: number, deploy: number): Promise<void> {
+export async function deployUnits(db: Db, studyId: number, deploy: number, scope: VersionScope): Promise<void> {
   await lockUnits(db, studyId, "write");
-  await deployUnitVersions(db, studyId, deploy);
-  await deployDraftSets(db, studyId);
+  await deployUnitVersions(db, studyId, deploy, scope);
+  if (!scope.added) await deployDraftSets(db, studyId);
   await deleteReplacedUnits(db, studyId);
 }
 
 /**
  * Closes the current versions of changed and removed units (as of the
- * deployment before `deploy`) and opens a new version, with the draft's
+ * deployment before `deploy`) and opens a new version, with the scope's
  * fields, for every added or changed unit.
  */
-async function deployUnitVersions(db: Db, studyId: number, deploy: number): Promise<void> {
+async function deployUnitVersions(db: Db, studyId: number, deploy: number, scope: VersionScope): Promise<void> {
   // Added or changed units (with the version they replace, if any), and removed ones
   const changed = await rows<{ unitId: number; versionId: number | null }>(
     db,
-    sql`WITH ${content(studyId)}
-    SELECT d.unit_id AS "unitId", l.version_id AS "versionId" FROM draft d LEFT JOIN live l ON l.unit_id = d.unit_id
-    WHERE l.unit_id IS NULL OR l.content <> d.content
+    sql`${targets(studyId, scope)}
+    SELECT t.unit_id AS "unitId", l.version_id AS "versionId" FROM target t LEFT JOIN live l ON l.unit_id = t.unit_id
+    WHERE l.unit_id IS NULL OR l.content <> t.content
     UNION ALL
-    SELECT l.unit_id, l.version_id FROM live l WHERE NOT EXISTS (SELECT 1 FROM draft d WHERE d.unit_id = l.unit_id)`,
+    SELECT l.unit_id, l.version_id FROM live l WHERE NOT EXISTS (SELECT 1 FROM target t WHERE t.unit_id = l.unit_id)`,
   );
   const closing = changed.flatMap((c) => (c.versionId === null ? [] : [c.versionId]));
   if (closing.length > 0)
@@ -392,9 +454,10 @@ async function deployUnitVersions(db: Db, studyId: number, deploy: number): Prom
     RETURNING id`,
   );
   if (opening.length > 0) {
-    await db.execute(sql`
+    await db.execute(sql`${targets(studyId, scope)}
       INSERT INTO unit_version_fields (version_id, field_id, value_id)
-      SELECT v.id, d.field_id, d.value_id FROM unit_versions v JOIN unit_draft d ON d.unit_id = v.unit_id
+      SELECT v.id, e.key::int, e.value::bigint FROM unit_versions v JOIN target t ON t.unit_id = v.unit_id
+      CROSS JOIN LATERAL jsonb_each_text(t.content) e
       WHERE ${anyOf(
         sql`v.id`,
         opening.map((o) => o.id),

@@ -1,6 +1,6 @@
 /**
- * Right answers of gold and practice units (docs/architecture.md §6.2):
- * the cell of a unit's answer column (`answer_<question>`, unitFields.ts).
+ * Right answers of check and practice units (docs/architecture.md §6.2):
+ * the cell of the column a checked question names (design/unitLoop.ts).
  *
  * | Cell                | Right when the answer is                      |
  * | ------------------- | --------------------------------------------- |
@@ -10,7 +10,7 @@
  * | `3..5`              | a number from 3 to 5 (numeric)                |
  *
  * Alternatives combine: `a;b|c` is right for "a and b" and for "c".
- * Gold cells are checked on the server and never reach coders; practice
+ * Check units' cells are checked on the server and never reach coders; practice
  * cells come with practice units and are checked in the browser, as each
  * question is answered (docs/architecture.md §6.2).
  */

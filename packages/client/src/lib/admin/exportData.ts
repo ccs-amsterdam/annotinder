@@ -119,6 +119,7 @@ export function annotationsTable(
       return [
         first.externalId ?? "",
         first.unitVersionId === null ? "" : String(first.unitVersionId),
+        first.unitKind ?? "",
         String(first.sessionId),
         first.coder ?? "",
         coderById.get(first.sessionId)?.linkLabel ?? "",
@@ -216,8 +217,8 @@ export function codersTable(
   // The live design's loops in their order (the server lists them so): columns by the loop's id, `finished_loop_1`,
   // since labels can repeat and hold spaces; the variables table has each loop's id and label
   const loops = [...new Set(coders.flatMap((c) => c.finished.map((f) => f.loop)))];
-  // Units of the special sets each coder finished (overlap, gold, practice)
-  const specials = (["overlap", "gold", "practice"] as const).filter((kind) => coders.some((c) => c.testUnits?.[kind]));
+  // Units of the special sets each coder finished (overlap, check, practice)
+  const specials = (["overlap", "check", "practice"] as const).filter((kind) => coders.some((c) => c.testUnits?.[kind]));
   // The session's values (URL parameters, source) by their $session name; its coder has its own column
   const sessionNames = [...new Set(coders.flatMap((c) => Object.keys(c.session ?? {})))]
     .filter((n) => n !== "coder")

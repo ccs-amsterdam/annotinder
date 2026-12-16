@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { loopDependencies, shownUnitFields, fieldUsage, undeclaredFields, designSetColumns } from "./shownFields.js";
+import {
+  loopDependencies,
+  shownUnitFields,
+  fieldUsage,
+  undeclaredFields,
+  designSetColumns,
+  rightAnswerColumns,
+  shownAnswerColumns,
+  usedUnitFields,
+} from "./shownFields.js";
 import { designGroupSets } from "./assignment.js";
 
 const loop = {
@@ -39,7 +48,11 @@ describe("fieldUsage", () => {
       {
         type: "unit_loop",
         id: "loop_1",
-        units: { gold: "after", goldCheck: { questions: ["topic"] }, practiceCheck: { questions: ["topic"] } },
+        units: {
+          check: "after",
+          checkAnswers: { questions: [{ question: "topic", answer: "right" }] },
+          practiceAnswers: { questions: [{ question: "topic", answer: "key", message: "See $unit.why" }] },
+        },
         children: [
           { type: "layout", template: "$unit.title" },
           {
@@ -61,11 +74,34 @@ describe("fieldUsage", () => {
       title: "shown",
       year: "sent",
       body: "shown",
-      answer_topic: "server",
-      feedback_topic: "server",
+      why: "shown",
+      right: "server",
+      key: "server",
       test_set: "server",
     });
-    expect(undeclaredFields(items, [{ name: "title" }])).toEqual(["body", "year", "answer_topic", "feedback_topic"]);
+    expect(undeclaredFields(items, [{ name: "title" }])).toEqual(["body", "why", "year", "key", "right"]);
+  });
+
+  it("make a unit version of the fields the design uses, right answers included", () => {
+    const items = [
+      {
+        type: "unit_loop",
+        id: "loop_1",
+        units: { checkAnswers: { questions: [{ question: "topic", answer: "right" }] } },
+        children: [
+          { type: "layout", template: "$unit.title {{$unit.right}}" },
+          { type: "question", name: "topic", variable: { type: "nominal", question: "?", options: [{ value: "a" }] } },
+        ],
+      },
+    ];
+    expect(shownUnitFields(items)).toEqual(["title", "right"]);
+    expect(usedUnitFields(items)).toEqual(["title", "right"]);
+    expect(rightAnswerColumns(items)).toEqual(["right"]);
+    // Shown too: coders get it with every unit
+    expect(shownAnswerColumns(items)).toEqual(["right"]);
+    const hidden = [{ ...items[0], children: [items[0].children[1]] }];
+    expect(usedUnitFields(hidden)).toEqual(["right"]);
+    expect(shownAnswerColumns(hidden)).toEqual([]);
   });
 });
 
@@ -109,22 +145,25 @@ describe("set columns", () => {
     expect(undeclaredFields([shown], [])).toEqual([]);
   });
 
-  it("count the fields a gold check's end message uses as shown", () => {
-    const gold = {
+  it("count the fields a check's end message uses as shown", () => {
+    const check = {
       type: "unit_loop",
       id: "loop_1",
       units: {
-        gold: "after",
-        goldCheck: { questions: ["topic"], health: { start: 1, wrong: -1, message: "See $unit.hint" } },
+        check: "after",
+        checkAnswers: {
+          questions: [{ question: "topic", answer: "right" }],
+          health: { start: 1, wrong: -1, message: "See $unit.hint" },
+        },
       },
       children: [
         { type: "layout", template: "" },
         { type: "question", name: "topic", variable: { type: "nominal", question: "?", options: [{ value: "a" }] } },
       ],
     };
-    expect(fieldUsage([gold]).get("hint")).toBe("shown");
-    expect(shownUnitFields([gold])).toEqual(["hint"]);
-    expect(undeclaredFields([gold], [])).toContain("hint");
+    expect(fieldUsage([check]).get("hint")).toBe("shown");
+    expect(shownUnitFields([check])).toEqual(["hint"]);
+    expect(undeclaredFields([check], [])).toContain("hint");
   });
 });
 

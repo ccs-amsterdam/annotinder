@@ -165,7 +165,7 @@ describe("the units list", () => {
     fireEvent.click(menuItem("u1", "Kind…"));
     let dialog = within(await screen.findByRole("dialog", { name: 'Kind of unit "u1"' }));
     expect(dialog.getByLabelText<HTMLInputElement>(/^Normal units/).checked).toBe(true);
-    fireEvent.click(dialog.getByLabelText(/^Gold units/));
+    fireEvent.click(dialog.getByLabelText(/^Check units/));
     fireEvent.click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toEqual({
@@ -173,7 +173,7 @@ describe("the units list", () => {
       body: {
         sets: [
           { name: "practice", unitIds: [2], ordered: false },
-          { name: "gold", unitIds: [1], ordered: false },
+          { name: "check", unitIds: [1], ordered: false },
         ],
       },
     });
@@ -186,13 +186,13 @@ describe("the units list", () => {
     await waitFor(() => expect(puts[1]).toEqual({ group: "test_set", body: { sets: [] } }));
   });
 
-  it("offers right answers in the menu of a practice or gold unit only", async () => {
+  it("offers right answers in the menu of a practice or check unit only", async () => {
     list([unit(1), unit(2)]);
     expect(() => menuItem("u1", "Right answers…")).toThrow();
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(menuItem("u2", "Right answers…"));
     // The design has no unit block yet
-    expect(await screen.findByText(/no unit block with questions that can be checked/)).toBeTruthy();
+    expect(await screen.findByText(/No unit block checks the answers on practice units yet/)).toBeTruthy();
   });
 
   it("shows nothing without units", () => {

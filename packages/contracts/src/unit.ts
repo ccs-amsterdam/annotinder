@@ -70,13 +70,13 @@ export const CoderUnitResponseSchema = z.object({
   /** Only the fields the design uses (`shownUnitFields`). */
   data: UnitDataSchema,
   variables: z.record(z.string(), VariableValueSchema),
-  /** A test unit (practice, gold, overlap): “Stop this unit” items don't apply to it. */
+  /** A test unit (practice, check, overlap): “Stop this unit” items don't apply to it. */
   ignoresStops: z.literal(true).optional(),
   /**
    * A practice unit's checks (docs/architecture.md §6.2), for the browser: per
-   * question the unit's answer cell (`answer_<question>`, answerKey.ts) and its
-   * feedback (`feedback_<question>`); the loop's feedback template; whether coders must
-   * answer again until right.
+   * question the unit's right answer (the cell of its answer column,
+   * answerKey.ts) and its message template; the loop's message template;
+   * whether coders must answer again until right.
    */
   practice: z
     .object({

@@ -23,7 +23,7 @@ import { distributionIssues, draftDistribution, sameDistribution } from "./distr
 import { deploymentRow, designChangeWarnings } from "./deployments.js";
 import { designVersionItems, designVersionUnits, itemsValid } from "./designVersions.js";
 import { HttpError } from "./http.js";
-import { anyUnitChanges, draftFingerprint, unitChanges } from "./units.js";
+import { anyUnitChanges, draftFingerprint, unitChanges, versionScope } from "./units.js";
 
 // What a deploy would do, without doing it (issue #22): the checks that
 // can refuse it, the warnings it gives, and what it changes. The dry run
@@ -128,9 +128,10 @@ async function planChecks(
   return issues;
 }
 
-/** What a deploy changes: the design version, the units (when it deploys the drafts), the distribution. */
+/** What a deploy changes: the design version, the units (the drafts, or fields the design starts using), the distribution. */
 async function planChanges(db: Db, { studyId, body, version, previous, distribution }: PlanInputs) {
-  const units = !previous || body.units ? await unitChanges(db, studyId) : null;
+  const scope = await versionScope(db, studyId, designVersionItems(version), body.units, previous?.designVersionId);
+  const units = scope ? await unitChanges(db, studyId, scope) : null;
   const changes: DeploymentChanges = {
     design: previous?.designVersionId !== version.id,
     units: units !== null && (!previous || anyUnitChanges(units)) ? units : null,

@@ -1,4 +1,6 @@
-import { index, integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { check, index, integer, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
+import type { ServedKind } from "@annotinder/contracts";
 import { coderSessions } from "./coders.js";
 import { bigId, timestamptz } from "./columns.js";
 import { studies } from "./studies.js";
@@ -7,7 +9,11 @@ import { units, unitVersions } from "./units.js";
 // Distribution (docs/architecture.md): what the runtime needs to hand out
 // units across server processes.
 
-/** When a unit was first handed to a coder, and the version they got. */
+/**
+ * When a unit was first handed to a coder, the version they got, and what
+ * the unit was to them then (kind: a practice, check or overlap unit, or
+ * `none`), kept when the unit's kind changes later.
+ */
 export const unitServes = pgTable(
   "unit_serves",
   {
@@ -22,9 +28,11 @@ export const unitServes = pgTable(
       .references(() => units.id, { onDelete: "cascade" }),
     unitVersionId: bigId().references(() => unitVersions.id, { onDelete: "set null" }),
     firstServed: timestamptz().notNull().defaultNow(),
+    kind: text().$type<ServedKind>().notNull().default("none"),
   },
   (t) => [
     primaryKey({ name: "unit_serves_pkey", columns: [t.sessionId, t.unitId] }),
+    check("unit_serves_kind_check", sql`${t.kind} IN ('none', 'practice', 'check', 'overlap')`),
     index("unit_serves_unit").on(t.unitId),
     index("unit_serves_unit_version").on(t.unitVersionId),
   ],

@@ -8,7 +8,7 @@ import { coderName } from "./coderName";
 import { continuedAfter } from "./continuedAfter";
 import { CoderName } from "./CoderName";
 
-const SPECIAL_KINDS = ["overlap", "gold", "practice"] as const;
+const SPECIAL_KINDS = ["overlap", "check", "practice"] as const;
 type SpecialKind = (typeof SPECIAL_KINDS)[number];
 
 const ENDED_TEXT = { complete: "Complete", screenout: "Screened out", quit: "Quit" };
@@ -50,7 +50,7 @@ export function SessionsTable({
 }) {
   // Loops of the live design version (the same for every coder)
   const loops = (coders[0]?.finished ?? []).map(({ loop, title }) => ({ loop, title }));
-  // The special sets the study has (overlap, gold, practice): units of them each coder finished
+  // The special sets the study has (overlap, check, practice): units of them each coder finished
   const specials = SPECIAL_KINDS.filter((kind) => coders.some((c) => c.testUnits?.[kind]));
   return (
     <div className="overflow-x-auto rounded-lg border">

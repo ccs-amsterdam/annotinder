@@ -1,10 +1,9 @@
 import {
   type UnitData,
   TEST_SET,
-  answerColumn,
-  feedbackColumn,
   parseAnswerKey,
   type CoderUnitResponse,
+  type TestSetType,
   type VariableValue,
   own,
 } from "@annotinder/contracts";
@@ -44,7 +43,7 @@ export async function loopUnit(
     throw new HttpError(404, "This unit is not part of your session");
   const unit = (await getUnits(d, [unitId])).get(unitId);
   if (!unit) throw new HttpError(404, "Unit not found");
-  const shown = await markServed(d, coder.sessionId, unit);
+  const shown = await markServed(d, coder.sessionId, unit, route);
   return coderUnit(d, route, unit, shown.data, answers);
 }
 
@@ -52,9 +51,10 @@ export async function loopUnit(
  * A unit as the coder gets it. `$unit.test_set` is the test set the loop
  * places it in (null for a coding unit): sent when the design uses it, and
  * always on practice units (instructions can open on them). A practice unit
- * comes with its checks: the answer cells of the loop's practice questions
- * and their feedback, checked in the browser (docs/architecture.md §6.2).
- * Gold cells never leave the server. A test unit says it ignores stop items.
+ * comes with its checks: the right answers of the loop's practice questions
+ * (the cells of their answer columns) and their message templates, checked
+ * in the browser (docs/architecture.md §6.2). Check units' right answers
+ * never leave the server. A test unit says it ignores stop items.
  */
 export function coderUnit(
   d: Deployed,
@@ -63,7 +63,7 @@ export function coderUnit(
   shown: UnitData,
   answers: Record<string, VariableValue>,
 ): CoderUnitResponse {
-  const testSet = (route && testUnits(route).find((s) => s.units.includes(unit.id))?.type) ?? null;
+  const testSet = testSetOf(route, unit.id);
   // A test unit: stop items don't apply (said only where the design has some)
   const stops = testSet !== null && [...d.loops.values()].some((l) => l.stops.length > 0);
   const base = {
@@ -76,11 +76,10 @@ export function coderUnit(
   if (!route || testSet !== "practice") return { ...base, data };
   const practice = route.units.practice;
   const questions: NonNullable<CoderUnitResponse["practice"]>["questions"] = {};
-  for (const name of practice?.questions ?? []) {
-    const key = String(own(unit.data, answerColumn(name)) ?? "").trim();
+  for (const { question, answer, message } of practice?.questions ?? []) {
+    const key = String(own(unit.data, answer) ?? "").trim();
     if (!parseAnswerKey(key)) continue;
-    const message = String(own(unit.data, feedbackColumn(name)) ?? "").trim();
-    questions[name] = { key, ...(message ? { message } : {}) };
+    questions[question] = { key, ...(message ? { message } : {}) };
   }
   const checks =
     Object.keys(questions).length > 0
@@ -109,14 +108,20 @@ export function shownVersion(d: Deployed, unit: Unit): { data: UnitData; version
   return { data, versionId: unit.versionId };
 }
 
-/** Records which version of a unit the coder was shown; returns it. */
+/** The test set the route places a unit in; null for a coding unit. */
+function testSetOf(route: Route | null, unitId: number): TestSetType | null {
+  return (route && testUnits(route).find((s) => s.units.includes(unitId))?.type) ?? null;
+}
+
+/** Records which version of a unit the coder was shown, and (the first time) what the unit is to them; returns it. */
 export async function markServed(
   d: Deployed,
   sessionId: number,
   unit: Unit,
+  route: Route | null,
 ): Promise<{ data: UnitData; versionId: number }> {
   const shown = shownVersion(d, unit);
-  await d.store.recordServe(sessionId, unit.id, shown.versionId);
+  await d.store.recordServe(sessionId, unit.id, shown.versionId, testSetOf(route, unit.id) ?? "none");
   return shown;
 }
 

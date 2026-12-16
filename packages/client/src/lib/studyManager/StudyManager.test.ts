@@ -1095,7 +1095,7 @@ describe("experiments", () => {
   });
 });
 
-describe("practice and gold units (docs/architecture.md §6.2)", () => {
+describe("practice and check units (docs/architecture.md §6.2)", () => {
   const A = { done: true, skip: false, values: [{ value: "A" }] };
   const B = { done: true, skip: false, values: [{ value: "B" }] };
   const practiceUnit = (retry: boolean): CoderUnitResponse => ({
@@ -1164,13 +1164,13 @@ describe("practice and gold units (docs/architecture.md §6.2)", () => {
     });
   });
 
-  it("gold checks ending the session: the ending shows at once, and what follows isn't saved or shown as an error", async () => {
+  it("check units ending the session: the ending shows at once, and what follows isn't saved or shown as an error", async () => {
     let release: () => void = () => {};
     const postUnitVariables = vi.fn(async (id: number) => {
-      // The gold unit's answer comes back after the coder started the next unit
+      // The check unit's answer comes back after the coder started the next unit
       if (id === 1) {
         await new Promise<void>((resolve) => (release = resolve));
-        return { goldEnd: { message: "Thanks", redirectUrl: "https://panel.example/out" } };
+        return { checkEnd: { message: "Thanks", redirectUrl: "https://panel.example/out" } };
       }
       throw new CoderApiError("This session has ended", 409, "session_closed");
     });

@@ -4,7 +4,6 @@ import {
   addedFields,
   checkUnitData,
   groupSetNames,
-  isAnswerColumn,
   fieldsOfUnits,
   inferFieldType,
   parseFieldValue,
@@ -105,16 +104,13 @@ describe("unit fields", () => {
     });
   });
 
-  it("types answer columns as text, and lets them hold any value (cells like 3..5 or a|b)", () => {
-    expect(fieldsOfUnits([{ answer_score: 3 }, { answer_score: "3..5" }])).toEqual({
-      fields: [{ name: "answer_score", type: "text" }],
+  it("types answer_ and feedback_ columns like any other column", () => {
+    expect(fieldsOfUnits([{ answer_score: 3 }, { answer_score: 4 }])).toEqual({
+      fields: [{ name: "answer_score", type: "number" }],
     });
-    // Also a column typed number before: an answer-key cell fits
-    const fields = [{ name: "answer_score", type: "number" as const }];
-    expect(checkUnitData({ answer_score: "3..5" }, fields)).toBeNull();
-    expect(checkUnitData({ feedback_score: 4 }, [{ name: "feedback_score", type: "text" as const }])).toBeNull();
-    expect(isAnswerColumn("answer_")).toBe(false);
-    expect(isAnswerColumn("score_answer")).toBe(false);
+    expect(fieldsOfUnits([{ answer_score: 3 }, { answer_score: "3..5" }])).toEqual({
+      error: "Field 'answer_score' mixes number and text values",
+    });
   });
 
   it("gives the columns with a role their type, and only them", () => {

@@ -14,7 +14,7 @@ import {
   RedeemContinueResponseSchema,
   SessionDevicesSchema,
   DisplayEntrySchema,
-  GoldEndSchema,
+  CheckEndSchema,
 } from "../session.js";
 import { CoderEventSchema } from "../coderEvents.js";
 
@@ -41,8 +41,8 @@ export type NextUnitQuery = z.infer<typeof NextUnitQuerySchema>;
 
 /** The answer to a submitted unit (`postUnitVariables`). */
 export const SubmitUnitResponseSchema = z.object({
-  /** Gold checks ended the session (health ran out): the gold check's end. */
-  goldEnd: GoldEndSchema.optional(),
+  /** Check units ended the session (health ran out): the check's end. */
+  checkEnd: CheckEndSchema.optional(),
   /**
    * The coder's units changed since they last loaded the session (the
    * researcher gave them units or took some away): the client loads the
@@ -84,8 +84,8 @@ export const coderEndpoints = {
   },
   /**
    * A finished unit, or a save point at a stop item (`stop`: the answer says
-   * whether the coder skips the rest). When gold checks ended the session (health ran out),
-   * the gold check's end (practice is checked in the browser).
+   * whether the coder skips the rest). When check units ended the session (health ran out),
+   * the check's end (practice is checked in the browser).
    */
   postUnitVariables: {
     method: "POST",

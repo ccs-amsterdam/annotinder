@@ -5,12 +5,13 @@
 // use these lists, so the two can't drift apart.
 
 /** The version of the download's layout (file names and column names), written in its README. */
-export const EXPORT_FORMAT_VERSION = 2;
+export const EXPORT_FORMAT_VERSION = 3;
 
 /** annotations.csv: the columns before the questions' (a row per unit and coder). */
 export const ANNOTATION_COLUMNS = [
   "unit_id",
   "unit_version_id",
+  "unit_kind",
   "session_id",
   "coder",
   "link",
@@ -43,7 +44,7 @@ export const CODER_COLUMNS = [
 /** sessions.csv: the units a coder finished in a loop, by the loop's id (`finished_loop_1`). */
 export const finishedColumn = (loopId: string) => `finished_${loopId}`;
 
-/** sessions.csv: the test units of a kind (overlap, gold, practice) a coder finished. */
+/** sessions.csv: the test units of a kind (overlap, check, practice) a coder finished. */
 export const testUnitsColumn = (kind: string) => `${kind}_finished`;
 
 /**
@@ -64,7 +65,7 @@ export const derivedColumn = (column: string, derived: DerivedColumn) => `${colu
 const SYSTEM_COLUMNS: ReadonlySet<string> = new Set([
   ...ANNOTATION_COLUMNS,
   ...CODER_COLUMNS,
-  ...["overlap", "gold", "practice"].map(testUnitsColumn),
+  ...["overlap", "check", "practice"].map(testUnitsColumn),
 ]);
 
 /**

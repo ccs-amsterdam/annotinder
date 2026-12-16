@@ -58,6 +58,7 @@ export function annotations(server: Server): Hono<Env> {
         assigned: a.assigned,
         timing: a.timing,
         servedAt: unitServes.firstServed,
+        unitKind: unitServes.kind,
         created: a.created,
         updated: a.updated,
         retiredAt: a.retiredAt,

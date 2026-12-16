@@ -357,7 +357,7 @@ describe("codebook routes", () => {
 });
 
 describe("units: fields and pages", () => {
-  it("refuses an uploaded column answer_<x> or feedback_<x> unless <x> is a question of the design", async () => {
+  it("takes columns named answer_<x> or feedback_<x> like any other", async () => {
     const study = await createStudy();
     const upload = (data: object) =>
       app.request(`/api/study/${study.id}/units`, {
@@ -365,20 +365,7 @@ describe("units: fields and pages", () => {
         headers: adminHeaders,
         body: JSON.stringify({ units: [{ externalId: "u1", data }], overwrite: true }),
       });
-    const refused = await upload({ text: "a", answer_text: "b" });
-    expect(refused.status).toBe(400);
-    expect((await json(refused)).error).toContain("answer_ and feedback_ are reserved");
-    const question = { type: "question", name: "topic", variable: { type: "confirm", question: "?" } };
-    const loop = { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }, question] };
-    await app.request(`/api/study/${study.id}/design`, {
-      method: "POST",
-      headers: adminHeaders,
-      body: JSON.stringify(splitDesignItems([loop])),
-    });
-    expect((await upload({ text: "a", answer_topic: "x", feedback_topic: "No" })).status).toBe(201);
-    expect((await upload({ text: "a", answer_topic: "x", feedback_topic: "No", feedback_other: "?" })).status).toBe(
-      400,
-    );
+    expect((await upload({ text: "a", answer_text: "b", feedback_other: "?" })).status).toBe(201);
   });
 
   async function upload(studyId: number, units: object[], overwrite = false) {
@@ -559,17 +546,17 @@ describe("units: fields and pages", () => {
     // A column of another name is a group set, by a field's name, not of a data field; test_set takes the test unit types, one per unit
     expect((await put("1batch", [{ name: "s", unitIds: [mine.id] }])).status).toBe(400);
     expect((await put("n", [{ name: "s", unitIds: [mine.id] }])).status).toBe(409);
-    expect((await put("test_set", [{ name: "_gold", unitIds: [mine.id] }])).status).toBe(400);
+    expect((await put("test_set", [{ name: "_check", unitIds: [mine.id] }])).status).toBe(400);
     expect(
       (
         await put("test_set", [
-          { name: "gold", unitIds: [mine.id] },
+          { name: "check", unitIds: [mine.id] },
           { name: "practice", unitIds: [mine.id] },
         ])
       ).status,
     ).toBe(400);
     expect((await put("part_set", [{ name: "s", unitIds: [mine.id] }])).status).toBe(200);
-    expect((await put("test_set", [{ name: "gold", unitIds: [mine.id] }])).status).toBe(200);
+    expect((await put("test_set", [{ name: "check", unitIds: [mine.id] }])).status).toBe(200);
     expect((await put("batch", [{ name: "s", unitIds: [mine.id] }])).status).toBe(200);
     const fields = await json(await app.request(`/api/study/${study.id}/units/fields`, { headers: adminHeaders }));
     expect(fields).toEqual(

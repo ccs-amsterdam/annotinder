@@ -1,7 +1,6 @@
 import {
   type AnswerTiming,
   type AnyVariableType,
-  answerColumn,
   parseAnswerKey,
   answerMatchesKey,
   type SubmitUnitResponse,
@@ -18,7 +17,7 @@ import { type Deployed } from "./deployed.js";
 import { loadStops, stopGroup } from "./stops.js";
 import { fixedUnits, routeOf, routeQueues, testUnitsOf, testUnits, unitsChanged } from "./shares.js";
 import { getUnits, shownVersion } from "./coderUnit.js";
-import { assertOpen, endAtGold, goldEnd } from "./sessionEnd.js";
+import { assertOpen, checkEnd, endAtCheck } from "./sessionEnd.js";
 
 // Answers coming in: a finished unit, and coder-level answers.
 
@@ -93,7 +92,7 @@ export async function submitUnit(
   await writeAnswers(d, coder, unitId, earlier, variables, deviceId, timings);
   // The coder-level answers this loop depends on can't change any more.
   await d.store.freezeCoderValues(coder.sessionId, d.dependencies.get(info.key) ?? []);
-  return withUnitsChanged(d, coder, await checkGold(d, coder, info, unitId));
+  return withUnitsChanged(d, coder, await checkAnswers(d, coder, info, unitId));
 }
 
 /** A response, saying whether the coder's units changed (`SubmitUnitResponse.unitsChanged`). */
@@ -193,18 +192,18 @@ async function writeAnswers(
 }
 
 /**
- * After a gold unit (docs/architecture.md §6.2): the coder's answers are
- * checked here, against the unit's answer columns (practice: in the
- * browser). Out of health: the session ends at the gold check's end.
+ * After a check unit (docs/architecture.md §6.2): the coder's answers are
+ * checked here, against the unit's right-answer columns (practice: in the
+ * browser). Out of health: the session ends at the check's end.
  */
-async function checkGold(d: Deployed, coder: Coder, info: LoopInfo, unitId: number): Promise<SubmitUnitResponse> {
+async function checkAnswers(d: Deployed, coder: Coder, info: LoopInfo, unitId: number): Promise<SubmitUnitResponse> {
   const route = routeOf(d, coder, info);
-  const gold = route?.units.gold;
-  if (!route || !gold?.health || !testUnitsOf(route, "gold").includes(unitId)) return {};
-  const health = await goldHealth(d, coder, info.key, gold, testUnitsOf(route, "gold"));
+  const check = route?.units.check;
+  if (!route || !check?.health || !testUnitsOf(route, "check").includes(unitId)) return {};
+  const health = await checkHealth(d, coder, info.key, check, testUnitsOf(route, "check"));
   if (health > 0) return {};
-  await endAtGold(d, coder, info.key, unitId);
-  return { goldEnd: goldEnd(d, info.key) };
+  await endAtCheck(d, coder, info.key, unitId);
+  return { checkEnd: checkEnd(d, info.key) };
 }
 
 /**
@@ -245,21 +244,21 @@ async function unitVariableTypes(
 }
 
 /**
- * A coder's gold health in a loop: it starts at `start`, and each checked
- * question on a gold unit they finished changes it, in the order they
+ * A coder's check health in a loop: it starts at `start`, and each checked
+ * question on a check unit they finished changes it, in the order they
  * finished them: `wrong` when wrong, `right` when right (never above
- * `start`). Rebuilt from their answers and the units' answer columns.
+ * `start`). Rebuilt from their answers and the units' right-answer columns.
  */
-async function goldHealth(
+async function checkHealth(
   d: Deployed,
   coder: Coder,
   loop: string,
-  gold: NonNullable<ResolvedLoopUnits["gold"]>,
-  goldUnits: number[],
+  check: NonNullable<ResolvedLoopUnits["check"]>,
+  checkUnits: number[],
 ): Promise<number> {
-  const health = gold.health!;
+  const health = check.health!;
   const codings = (await d.store.listCodings({ sessionId: coder.sessionId, loops: [loop] }))
-    .filter((c) => goldUnits.includes(c.unitId))
+    .filter((c) => checkUnits.includes(c.unitId))
     .sort((a, b) => new Date(a.created).getTime() - new Date(b.created).getTime());
   const units = await getUnits(
     d,
@@ -270,10 +269,10 @@ async function goldHealth(
     const unit = units.get(coding.unitId);
     if (!unit) continue;
     const answers = await d.store.unitAnswers(coder.sessionId, coding.unitId);
-    for (const name of gold.questions ?? []) {
-      const expected = parseAnswerKey(own(unit.data, answerColumn(name)));
+    for (const { question, answer } of check.questions ?? []) {
+      const expected = parseAnswerKey(own(unit.data, answer));
       if (expected === null) continue;
-      value = answerMatchesKey(own(answers, name), expected)
+      value = answerMatchesKey(own(answers, question), expected)
         ? Math.min(health.start, value + (health.right ?? 0))
         : value + health.wrong;
     }

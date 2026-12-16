@@ -11,7 +11,6 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { renderTemplate, type RenderedTemplate } from "../../../codebook/renderTemplate";
 import { UnitFields } from "../../UnitFields";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AnswerInput, type AnswerKeyQuestion } from "./answerKey/AnswerInput";
 import { UnitPager } from "./answerKey/UnitPager";
@@ -19,10 +18,13 @@ import { useAnswerKeyUnits } from "./answerKey/useAnswerKeyUnits";
 
 export type { AnswerKeyQuestion };
 
-// "Right answers" (docs/architecture.md §6.2): goes through the gold or
+/** A checked question, with the column of its right answers. */
+export type CheckedQuestion = AnswerKeyQuestion & { column: string };
+
+// "Right answers" (docs/architecture.md §6.2): goes through the check or
 // practice units (`test_set`) with the loop's layout, and writes the right
-// answers (`answer_<q>`) and practice feedback (`feedback_<q>`) into their
-// columns (contracts answerKey.ts for the cells).
+// answers into the columns their questions name (contracts answerKey.ts for
+// the cells).
 
 export function AnswerKeyDialog({
   client,
@@ -30,8 +32,6 @@ export function AnswerKeyDialog({
   set,
   what,
   questions,
-  column,
-  messageColumn,
   layout,
   startUnit,
   onClose,
@@ -39,12 +39,9 @@ export function AnswerKeyDialog({
   client: ResearcherApi;
   group: string;
   set: string;
-  /** "gold" or "practice": in texts. */
+  /** "check" or "practice": in texts. */
   what: string;
-  questions: AnswerKeyQuestion[];
-  column: (question: string) => string;
-  /** Practice: the column of a unit's own feedback per question. */
-  messageColumn?: (question: string) => string;
+  questions: CheckedQuestion[];
   layout: UnitLayout;
   /** The unit shown first (its id; default: the set's first). */
   startUnit?: number;
@@ -57,7 +54,7 @@ export function AnswerKeyDialog({
   const unit = units?.[index];
   const rendered = useUnitAsSeen(unit, layout, questions, group, set);
 
-  const done = (u: UnitResponse) => questions.every((q) => parseAnswerKey(cell(u, column(q.name))) !== null);
+  const done = (u: UnitResponse) => questions.every((q) => parseAnswerKey(cell(u, q.column)) !== null);
   const ready = units?.filter(done).length ?? 0;
   const save = async () => {
     if (await key.save()) onClose();
@@ -70,8 +67,7 @@ export function AnswerKeyDialog({
           <DialogTitle>Right answers of the {what} units</DialogTitle>
           <DialogDescription>
             The units marked {set} in test_set:{" "}
-            {units ? `${ready} of ${units.length} have answers for every checked question` : "loading…"}. Coders never
-            see these columns.
+            {units ? `${ready} of ${units.length} have answers for every checked question` : "loading…"}.
           </DialogDescription>
         </DialogHeader>
         {units && units.length === 0 && (
@@ -97,22 +93,13 @@ export function AnswerKeyDialog({
               <div key={q.name} className="flex flex-col gap-1.5 rounded-md border border-border p-3">
                 <span className="text-xs font-semibold">
                   {"question" in q.variable && q.variable.question ? q.variable.question : q.name}{" "}
-                  <span className="font-normal text-muted-foreground">({column(q.name)})</span>
+                  <span className="font-normal text-muted-foreground">({q.column})</span>
                 </span>
                 <AnswerInput
                   question={q}
-                  cell={cell(unit, column(q.name))}
-                  onChange={(v) => setCell(unit, column(q.name), v)}
+                  cell={cell(unit, q.column)}
+                  onChange={(v) => setCell(unit, q.column, v)}
                 />
-                {messageColumn && (
-                  <Textarea
-                    aria-label={`${q.name}: message when wrong`}
-                    className="text-xs"
-                    placeholder="Message when wrong (optional; default: the message in the practice settings, or the expected answer)"
-                    value={cell(unit, messageColumn(q.name))}
-                    onChange={(e) => setCell(unit, messageColumn(q.name), e.target.value)}
-                  />
-                )}
               </div>
             ))}
           </div>

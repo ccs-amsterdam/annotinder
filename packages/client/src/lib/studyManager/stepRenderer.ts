@@ -9,7 +9,7 @@ import type {
 } from "@annotinder/contracts";
 import { loopLayouts, loopSnippets } from "@annotinder/contracts";
 import type { ExpressionCache } from "../codebook/expressionCache";
-import { renderTemplate, staticTemplate, type RenderedTemplate } from "../codebook/renderTemplate";
+import { isBlank, renderTemplate, staticTemplate, type RenderedTemplate } from "../codebook/renderTemplate";
 import { spanColumns } from "../codebook/tree";
 import { loopQuestionNames } from "./items";
 import { expectedAnswerText } from "./practice";
@@ -77,8 +77,9 @@ export function renderLoopQuestionTexts(
 }
 
 /**
- * The feedback on a wrong practice answer: the question's own message, else
- * the unit's (a template), else the expected answer.
+ * The feedback on a wrong practice answer: the question's message, else the
+ * loop's (both templates; one that shows nothing for this unit doesn't
+ * count), else the expected answer.
  */
 export async function renderPracticeFeedback(
   unit: CoderUnitResponse,
@@ -86,8 +87,14 @@ export async function renderPracticeFeedback(
   scope: ReferenceScope,
   cache: ExpressionCache,
 ): Promise<RenderedTemplate> {
-  const own = unit.practice?.questions[question.name]?.message;
-  if (own) return staticTemplate(own);
-  if (unit.practice?.message) return renderTemplate(unit.practice.message, scope, cache, `practice:${question.name}`);
+  const messages = [
+    [unit.practice?.questions[question.name]?.message, `practice:${question.name}`],
+    [unit.practice?.message, `practice:${question.name}:loop`],
+  ] as const;
+  for (const [message, key] of messages) {
+    if (!message) continue;
+    const rendered = await renderTemplate(message, scope, cache, key);
+    if (!isBlank(rendered)) return rendered;
+  }
   return staticTemplate(expectedAnswerText(question.name, question.variable, question.key));
 }

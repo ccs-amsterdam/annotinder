@@ -25,7 +25,9 @@ export function readme(
 export_format: ${EXPORT_FORMAT_VERSION}
 ${format === "xlsx" ? XLSX_NOTE : CSV_NOTE}
 annotations.csv  A row per unit and coder: the unit's id (unit_id), the unit
-                 version the coder saw (unit_version_id), the coder, when they
+                 version the coder saw (unit_version_id), what the unit was
+                 to the coder when they got it (unit_kind: practice, check,
+                 overlap or none), the coder, when they
                  first and last answered, the design version (design_version:
                  n of designs/v<n>.json),
                  the time the coder's browser measured on the unit's
@@ -69,11 +71,12 @@ coders.csv       A row per coder of the study, also the ones who haven't
                  and created. Join sessions on coder.
 units.csv        The units as deployed, a row per version: a unit replaced
                  after it was coded has a row per version (deployed: when).
-                 Coders saw only the fields the design shows; the others
-                 are for your analysis. Join annotations on unit_version_id.
+                 A version holds the fields the deployed design used (what
+                 coders saw, and right answers). Join annotations on
+                 unit_version_id.
                  A column per column with a role (coder_set, part_set:
                  e.g. anna or anna;bob, #n its position in an ordered
-                 set; test_set: overlap, practice or gold) and per
+                 set; test_set: overlap, practice or check) and per
                  group set (the unit's groups). stopped: the reasons of the
                  "Stop this unit" items that hold for the unit (with
                  their group, if they count per group).

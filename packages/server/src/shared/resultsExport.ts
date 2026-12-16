@@ -81,7 +81,7 @@ export async function exportStamp(db: Db, studyId: number): Promise<string> {
 const answersQuery = (studyId: number, withUnitText: boolean): SQL => sql`
   SELECT a.id, a.unit_id AS "unitId", u.external_id AS "externalId", a.session_id AS "sessionId", s.coder,
     a.variable, ${withUnitText ? sql`a.value` : answerWithoutUnitText(sql`a.value`)} AS value, a.design_version_id AS "designVersionId", a.unit_version_id AS "unitVersionId",
-    a.device_id AS "deviceId", a.assigned, a.timing, v.first_served AS "servedAt", a.created, a.updated,
+    a.device_id AS "deviceId", a.assigned, a.timing, v.first_served AS "servedAt", v.kind AS "unitKind", a.created, a.updated,
     a.retired_at AS "retiredAt"
   FROM annotation_values a
   LEFT JOIN units u ON u.id = a.unit_id

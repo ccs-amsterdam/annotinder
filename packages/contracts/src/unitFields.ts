@@ -14,7 +14,7 @@ import { MEDIA_KINDS, isMediaKind, mediaKindOfUrl, mediaUrl } from "./media.js";
  * The columns with a role (sets.ts, docs/architecture.md §6) have a type
  * of their own: `set` for `coder_set` and `part_set` (cells name the sets
  * a unit is in: `anna`, `anna;bob`), `test_set` for `test_set`
- * (`overlap`, `practice` or `gold`, or empty). A group set (groups.ts) is
+ * (`overlap`, `practice` or `check`, or empty). A group set (groups.ts) is
  * a column of any other name of type `group` (cells name the unit's
  * groups: `a`, `a;b`). Their cells are stored as sets (sets.ts), not in
  * the units' data.
@@ -140,37 +140,9 @@ export function toUnitFieldName(header: string, taken: ReadonlySet<string> = new
 /**
  * What `$unit` has besides the units' fields: `id`, the unit's id (unless a
  * field is called id), and `test_set`, its test set (`overlap`, `practice`
- * or `gold`; null for a coding unit).
+ * or `check`; null for a coding unit).
  */
 export const UNIT_BUILTINS: readonly string[] = ["id", TEST_SET];
-
-/** The column with the right answer to question `q` on practice and gold units (answerKey.ts). */
-export const answerColumn = (question: string) => `answer_${question}`;
-/** The column with the feedback on question `q`, shown on practice units when the answer is wrong. */
-export const feedbackColumn = (question: string) => `feedback_${question}`;
-
-/**
- * An answer or feedback column (`answer_<q>`, `feedback_<q>`): text, since
- * a cell may hold alternatives (`a|b`) and ranges (`3..5`) (answerKey.ts).
- * It takes numbers and booleans too, whatever its type. Never shown to
- * coders (validation).
- */
-export const isAnswerColumn = (name: string) => /^(answer|feedback)_./.test(name);
-
-/**
- * Why an uploaded column can't be an answer or feedback column, or null: the
- * prefixes `answer_` and `feedback_` are reserved for the questions of the
- * study's design (`questions`), so a data column that happens to be called
- * `answer_text` isn't hidden from coders without a word.
- */
-export function reservedColumnError(name: string, questions: ReadonlySet<string>): string | null {
-  const question = /^(?:answer|feedback)_(.+)$/.exec(name)?.[1];
-  if (question === undefined || questions.has(question)) return null;
-  return (
-    `Column '${name}': names starting with answer_ and feedback_ are reserved for the right answers and feedback ` +
-    `of practice and gold units, and '${question}' is not a question of the design. Rename the column, or add the question first`
-  );
-}
 
 /** The type of a stored value; null for an empty value (fits every type). */
 export function typeOfValue(value: UnitDataValue): UnitFieldType | null {
@@ -192,7 +164,7 @@ export function fieldsOfUnits(units: UnitData[]): { fields: UnitField[] } | { er
     for (const [name, value] of Object.entries(data)) {
       const problem = types.has(name) ? null : unitFieldNameError(name);
       if (problem) return { error: `Field name '${name}': ${problem}` };
-      const type = isAnswerColumn(name) ? "text" : typeOfValue(value);
+      const type = typeOfValue(value);
       const known = types.get(name);
       if (known === undefined || known === null) types.set(name, type);
       else if (type !== null && type !== known) {
@@ -252,7 +224,7 @@ export function checkUnitData(data: UnitData, fields: UnitField[]): string | nul
       if (value !== null) return `Field '${name}' is stored as sets: its cells are uploaded as sets`;
       continue;
     }
-    const misfit = isAnswerColumn(name) ? null : valueMisfit(value, type);
+    const misfit = valueMisfit(value, type);
     if (misfit) return `Field '${name}' ${misfit}`;
   }
   const missing = fields.find((f) => !isSetType(f.type) && !(f.name in data));

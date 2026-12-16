@@ -1,7 +1,7 @@
 import { unitLoops, type UnitLoopItem } from "./item.js";
 import { forEachItem } from "./walk.js";
 import { PART_SET, TEST_SET, isRoleColumn, type RoleColumn } from "../sets.js";
-import { UNIT_BUILTINS, answerColumn, feedbackColumn } from "../unitFields.js";
+import { UNIT_BUILTINS } from "../unitFields.js";
 import { extractReferences, type Reference } from "./references.js";
 import { expandSnippets } from "./snippets.js";
 import { loopSnippets } from "./layoutItems.js";
@@ -9,8 +9,8 @@ import { allTemplateReferences } from "./templateBlocks.js";
 
 /**
  * Every reference a unit loop makes: in its layout items (each with its
- * snippets), question texts, conditions and end messages (also a gold
- * check's). References are always literal (validation refuses `$unit[...]`),
+ * snippets), question texts, conditions and end messages (also a
+ * check's), and the messages on wrong practice answers. References are always literal (validation refuses `$unit[...]`),
  * so the list is complete. Span questions' fields go to
  * `spanFields`.
  */
@@ -23,9 +23,11 @@ function loopReferences(loop: UnitLoopItem, spanFields?: (field: string) => void
   const addScript = (source: unknown) =>
     typeof source === "string" && refs.push(...extractReferences(source).references);
 
-  // The feedback on a wrong practice answer, and the message when gold health runs out
-  addTemplate(loop.units?.practiceCheck?.message);
-  addTemplate(loop.units?.goldCheck?.health?.message);
+  // The feedback on a wrong practice answer, and the message when check health runs out
+  const practice = loop.units?.practiceAnswers;
+  addTemplate(practice?.message);
+  for (const q of practice?.questions ?? []) addTemplate(q?.message);
+  addTemplate(loop.units?.checkAnswers?.health?.message);
 
   forEachItem(loop.children, (item) => {
     if (item.type === "branch") {
@@ -57,10 +59,10 @@ function loopReferences(loop: UnitLoopItem, spanFields?: (field: string) => void
 }
 
 /**
- * The unit fields a design shows or uses (docs/architecture.md §8.4): every
- * `$unit.<field>` in its unit loops, and the columns of span questions.
- * Coders are sent only these fields, and a unit version is a unit as it
- * looks with them.
+ * The unit fields a design shows or uses in the browser (docs/architecture.md
+ * §8.4): every `$unit.<field>` in its unit loops, and the columns of span
+ * questions. Coders are sent only these fields (practice units also their
+ * right answers).
  */
 export function shownUnitFields(items: readonly unknown[]): string[] {
   const fields = new Set<string>();
@@ -68,6 +70,33 @@ export function shownUnitFields(items: readonly unknown[]): string[] {
     for (const ref of loopReferences(loop, (f) => fields.add(f))) if (ref.ns === "unit") fields.add(ref.path[0]);
   }
   return [...fields];
+}
+
+/** The columns with the right answers of a loop's practice and check questions. */
+function loopAnswerColumns(loop: UnitLoopItem): string[] {
+  const questions = [...(loop.units?.practiceAnswers?.questions ?? []), ...(loop.units?.checkAnswers?.questions ?? [])];
+  // A draft may not be valid yet
+  return questions.map((q) => q?.answer).filter((answer): answer is string => typeof answer === "string");
+}
+
+/** The columns with the right answers of a design's practice and check questions. */
+export function rightAnswerColumns(items: readonly unknown[]): string[] {
+  return [...new Set(unitLoops(items).flatMap(({ loop }) => loopAnswerColumns(loop)))];
+}
+
+/**
+ * The unit fields a unit version holds (docs/architecture.md §8.4): those
+ * the deployed design uses, `shownUnitFields` and the right-answer columns.
+ * A change to any other field makes no new version.
+ */
+export function usedUnitFields(items: readonly unknown[]): string[] {
+  return [...new Set([...shownUnitFields(items), ...rightAnswerColumns(items)])];
+}
+
+/** Right-answer columns the design also shows or uses in the browser: sent to coders with every unit. */
+export function shownAnswerColumns(items: readonly unknown[]): string[] {
+  const shown = new Set(shownUnitFields(items));
+  return rightAnswerColumns(items).filter((column) => shown.has(column));
 }
 
 /**
@@ -100,9 +129,9 @@ export function loopDependencies(items: readonly unknown[]): Map<string, string[
  *   or selected in by a span question: coders see it;
  * - `sent`: only in conditions the browser evaluates: sent to coders, not
  *   shown (anyone looking behind the scenes can see it);
- * - `server`: answer and feedback columns of checked questions, and the
- *   columns with a role: never sent (practice answers and feedback come
- *   with practice units only). The test set is used by every unit loop (it
+ * - `server`: right-answer columns of checked questions, and the columns
+ *   with a role: never sent (practice answers come with practice units
+ *   only). The test set is used by every unit loop (it
  *   places test units); the set columns by what selects units by them.
  * Fields not in the map aren't used.
  */
@@ -122,12 +151,7 @@ export function fieldUsage(items: readonly unknown[]): Map<string, FieldUse> {
     for (const ref of loopReferences(loop, (f) => use(f, "shown")))
       if (ref.ns === "unit") counts.set(ref.path[0], (counts.get(ref.path[0]) ?? 0) + 1);
     for (const [field, n] of counts) use(field, n > scriptCount(loop, field) ? "shown" : "sent");
-    const units = loop.units;
-    for (const q of units?.goldCheck?.questions ?? []) use(answerColumn(q), "server");
-    for (const q of units?.practiceCheck?.questions ?? []) {
-      use(answerColumn(q), "server");
-      use(feedbackColumn(q), "server");
-    }
+    for (const column of loopAnswerColumns(loop)) use(column, "server");
   }
   // The set columns the session's units come from
   for (const column of designSetColumns(items)) use(column, "server");

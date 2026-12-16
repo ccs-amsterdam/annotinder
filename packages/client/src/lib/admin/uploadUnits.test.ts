@@ -166,7 +166,7 @@ describe("what a CSV makes", () => {
     name: "units.csv",
     headers: ["text", "ID", "coder_set", "test_set"],
     rows: [
-      ["a", "u1", "anna", "gold"],
+      ["a", "u1", "anna", "check"],
       ["b", "u2", "anna;bob", ""],
     ],
     hints: [],

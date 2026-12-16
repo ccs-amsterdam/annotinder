@@ -30,7 +30,7 @@ const PLACEMENTS = { first: "before", last: "after", spread: "spread", rate: "ra
 interface Routed {
   /** The coder's own units: those handed out whole, then the queues. */
   mains: MainPool[];
-  /** The test units' pools besides the coder's own units: practice, overlap, gold (in that order of precedence). */
+  /** The test units' pools besides the coder's own units: practice, overlap, check (in that order of precedence). */
   extras: TestUnitPlacement[];
   /** The coder's codings in the loop. */
   codings: Codings;
@@ -173,7 +173,7 @@ export async function nextUnits(d: Deployed, coder: Coder, loopName: string, cou
   return Promise.all(
     units.map(async (unit) => {
       const [shown, answers] = await Promise.all([
-        markServed(d, coder.sessionId, unit),
+        markServed(d, coder.sessionId, unit, route),
         d.store.unitAnswers(coder.sessionId, unit.id),
       ]);
       return coderUnit(d, route, unit, shown.data, answers);

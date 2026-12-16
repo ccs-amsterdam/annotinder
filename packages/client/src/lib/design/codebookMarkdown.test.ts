@@ -22,7 +22,7 @@ describe("codebookMarkdown", () => {
         type: "unit_loop",
         id: "loop_1",
         label: "articles",
-        units: { gold: { placement: "last", questions: ["topic"] } },
+        units: { check: { placement: "last", questions: ["topic"] } },
         children: [
           { type: "layout", template: "$unit.headline" },
           {
@@ -49,7 +49,7 @@ describe("codebookMarkdown", () => {
     expect(md).toContain("> The main topic.");
     expect(md).toContain("- `pol`: Politics");
     expect(md).toContain("## End: done (complete)");
-    expect(md).not.toMatch(/wave|gold|balanced/);
+    expect(md).not.toMatch(/wave|check|balanced/);
   });
 
   it("describes a random condition as drawn, not asked", () => {

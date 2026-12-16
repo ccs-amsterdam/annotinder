@@ -72,7 +72,7 @@ export interface CoderApi {
   /**
    * A finished unit: answers to every question of the loop (`skip` for
    * hidden ones), with how long each took. The response names an `end` when
-   * gold checks ended the session. `stop`: a save point at that stop item of
+   * check units ended the session. `stop`: a save point at that stop item of
    * the loop instead, with answers to the questions above it; the response
    * says whether the coder skips the rest (`stop`).
    */

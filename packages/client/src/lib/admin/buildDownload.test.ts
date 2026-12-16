@@ -23,6 +23,7 @@ const answer = (designVersionId: number, retiredAt: Date | null = null): RawExpo
   assigned: false,
   timing: null,
   servedAt: null,
+  unitKind: "none",
   created: at,
   updated: at,
   ...(retiredAt ? { retiredAt } : {}),

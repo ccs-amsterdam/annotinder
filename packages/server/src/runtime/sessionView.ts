@@ -9,7 +9,7 @@ import type { Coder } from "./types.js";
 import { plainValues, type Deployed } from "./deployed.js";
 import { expectedUnits, reachedUnits, routeOf, routeQueues, routeUnits, testUnits, type Route } from "./shares.js";
 import { loadStops } from "./stops.js";
-import { closed, deadline, endValues, goldEnd, pastDeadline, reopen } from "./sessionEnd.js";
+import { checkEnd, closed, deadline, endValues, pastDeadline, reopen } from "./sessionEnd.js";
 
 // The session as the client loads it.
 
@@ -56,7 +56,7 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
     frozen: closed(d, coder) ? [] : Object.keys(values).filter((name) => values[name].frozen),
     ended: coder.ended,
     endValues: endScreen,
-    goldEnd: coder.ended?.gold ? goldEnd(d, coder.ended.gold) : null,
+    checkEnd: coder.ended?.check ? checkEnd(d, coder.ended.check) : null,
     reopen: reopen(d, coder),
     deadline: deadline(d, coder),
     access,

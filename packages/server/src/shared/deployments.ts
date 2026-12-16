@@ -15,6 +15,7 @@ import {
   type Via,
   type DeploymentWrite,
   type PendingChanges,
+  usedUnitFields,
 } from "@annotinder/contracts";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
@@ -35,7 +36,7 @@ import { sha256Hex } from "./crypto.js";
 import { listFinished } from "./finished.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 import { runtimeSets } from "./sets.js";
-import { anyUnitChanges, deployDraftUnits, unitChanges } from "./units.js";
+import { anyUnitChanges, deployUnits, unitChanges, versionScope } from "./units.js";
 import { draftDistribution, sameDistribution } from "./distribution.js";
 
 /** A study's deployment row, if it is deployed. */
@@ -90,7 +91,11 @@ export async function putDeployment(
   who: Deployer,
 ): Promise<DeploymentResponse> {
   const previous = await deploymentRow(db, studyId);
-  const units = !previous || body.units ? await unitChanges(db, studyId) : null;
+  const design = await designVersion(db, studyId, body.designVersionId);
+  const scope = design
+    ? await versionScope(db, studyId, designVersionItems(design), body.units, previous?.designVersionId)
+    : null;
+  const units = scope ? await unitChanges(db, studyId, scope) : null;
   const newUnits = units !== null && (!previous || anyUnitChanges(units));
   const distribution = await draftDistribution(db, studyId);
   const changes: DeploymentChanges = {
@@ -100,8 +105,8 @@ export async function putDeployment(
   };
   const changed = changes.design || changes.units !== null || changes.distribution;
   const version = !previous ? 1 : previous.version + (changed ? 1 : 0);
-  // The units of this version: new versions of changed units, the draft's sets
-  if (newUnits) await deployDraftUnits(db, studyId, version);
+  // The units of this version: new versions of changed units (and the draft's sets)
+  if (newUnits && scope) await deployUnits(db, studyId, version, scope);
   const deployment = {
     designVersionId: body.designVersionId,
     active: body.active,
@@ -144,8 +149,9 @@ export async function putDeployment(
 export async function pendingChanges(db: Db, studyId: number): Promise<PendingChanges> {
   const deployed = await deploymentRow(db, studyId);
   const latest = await designVersion(db, studyId);
+  const scope = { fields: latest ? usedUnitFields(designVersionItems(latest)) : [] };
   return {
-    units: await unitChanges(db, studyId),
+    units: await unitChanges(db, studyId, scope),
     designVersionId: latest && latest.id !== deployed?.designVersionId ? latest.id : null,
     distribution: !deployed || !sameDistribution(deployed.distribution, await draftDistribution(db, studyId)),
   };

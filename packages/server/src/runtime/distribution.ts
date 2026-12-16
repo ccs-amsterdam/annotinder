@@ -370,7 +370,7 @@ export function randomOrder(unitIds: readonly number[], seed: number): number[] 
  */
 export type Reach = "slots" | "full" | "pastMax";
 
-/** Where a loop's test units (overlap, practice, gold) go among the coder's own units (contracts `ResolvedPlacement`). */
+/** Where a loop's test units (overlap, practice, check) go among the coder's own units (contracts `ResolvedPlacement`). */
 export interface TestUnitPlacement {
   pool: UnitPool;
   placement: "before" | "after" | "spread" | "rate";
@@ -426,7 +426,7 @@ export interface MainPool {
 /**
  * Picks the next unit for a coder in one unit_loop, from their own units
  * (`mains`, in turn: units drawn earlier, then the queues) and the test
- * units mixed in (`extras`: practice, overlap, gold, in that order of
+ * units mixed in (`extras`: practice, overlap, check, in that order of
  * precedence). `codings`: the coder's codings in this loop. Returns null
  * when the coder is done with the loop. A pool's `maxUnits` caps the units
  * a coder gets from it (not the test units). Without open slots in any

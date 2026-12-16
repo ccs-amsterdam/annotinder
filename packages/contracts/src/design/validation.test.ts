@@ -68,7 +68,7 @@ describe("validateDesignItems", () => {
     ]);
   });
 
-  it("checks a loop's units: a part, test units placed, and the checks on practice and gold units", () => {
+  it("checks a loop's units: a part, test units placed, and the checks on practice and check units", () => {
     const loop = (units: object) => [
       {
         type: "unit_loop",
@@ -781,7 +781,7 @@ describe("availableQuestions", () => {
   });
 });
 
-describe("practice and gold units", () => {
+describe("practice and check units", () => {
   const loop = (units: object, template = "$unit.text") => ({
     type: "unit_loop",
     id: "loop_1",
@@ -792,41 +792,40 @@ describe("practice and gold units", () => {
       questionVar("note", { type: "unspecified" }),
     ],
   });
-  it("check loop questions with a value to compare, and the texts of a gold check's end", () => {
+  it("check loop questions with a value to compare, and the texts of a check's end", () => {
     const ok = loop({
       practice: "before",
-      practiceCheck: { questions: ["sentiment"] },
-      goldCheck: {
-        questions: ["sentiment"],
+      practiceAnswers: { questions: [{ question: "sentiment", answer: "right", message: "See $unit.why" }] },
+      checkAnswers: {
+        questions: [{ question: "sentiment", answer: "right" }],
         health: { start: 3, wrong: -1, message: "Thank you.", redirectUrl: "https://panel.example/out" },
       },
     });
-    expect(messages([ok]).filter((m) => /practice|gold|redirect|message/i.test(m))).toEqual([]);
+    expect(messages([ok]).filter((m) => /practice|check|redirect|message/i.test(m))).toEqual([]);
     const bad = loop({
-      goldCheck: {
-        questions: ["nope", "note"],
+      checkAnswers: {
+        questions: [
+          { question: "nope", answer: "right" },
+          { question: "note", answer: "right" },
+        ],
         health: { start: 3, wrong: -1, message: "$var.nope", redirectUrl: "panel.example" },
       },
     });
     expect(messages([bad])).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("Gold question 'nope' is not a question of this unit block"),
+        expect.stringContaining("Check question 'nope' is not a question of this unit block"),
         expect.stringContaining("'note' can't be checked"),
         expect.stringContaining("nope"),
         expect.stringContaining("The redirect URL must start with https://"),
       ]),
     );
+    const unnamed = loop({ checkAnswers: { questions: [{ question: "sentiment", answer: "" }] } });
+    expect(messages([unnamed])).toContain("Choose the column with the right answers");
   });
 
-  it("keep the answer and feedback columns hidden from coders, checked or not", () => {
-    const shown = loop({ goldCheck: { questions: ["sentiment"] } }, "$unit.text $unit.answer_sentiment");
-    expect(messages([shown])).toEqual(
-      expect.arrayContaining([expect.stringContaining("answer_sentiment is shown to coders")]),
-    );
-    expect(messages([loop({}, "$unit.text {{$unit.feedback_other}}")])).toEqual(
-      expect.arrayContaining([expect.stringContaining("feedback_other is shown to coders")]),
-    );
-    expect(messages([loop({}, "$unit.text $unit.answers")]).filter((m) => m.includes("shown to coders"))).toEqual([]);
+  it("let any text show any column: a right answer shown is a deploy warning", () => {
+    const shown = loop({ checkAnswers: { questions: [{ question: "sentiment", answer: "right" }] } }, "$unit.right");
+    expect(messages([shown]).filter((m) => m.includes("right"))).toEqual([]);
   });
 });
 

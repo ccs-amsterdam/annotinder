@@ -1,5 +1,4 @@
 import {
-  isAnswerColumn,
   parseList,
   type UnitCreate,
   type UnitDataValue,
@@ -8,8 +7,9 @@ import {
 } from "@annotinder/contracts";
 
 // The cells the "Right answers" dialog writes (units/AnswerKeyDialog.tsx):
-// right answers (`answer_<q>`) and practice feedback (`feedback_<q>`) of the
-// gold and practice units. Contracts answerKey.ts reads the cells.
+// right answers of the check and practice units, in the columns their
+// questions name, and the columns their practice messages show. Contracts
+// answerKey.ts reads the cells.
 
 /** The cells typed per unit (by id): column -> text. */
 export type CellEdits = Record<number, Record<string, string>>;
@@ -26,11 +26,10 @@ export function changedUnits(units: UnitResponse[], edits: CellEdits): UnitRespo
   return units.filter((u) => Object.entries(edits[u.id] ?? {}).some(([col, v]) => v !== cellText(u.data[col])));
 }
 
-/** A cell as the column's type: numbers and booleans where the field has that type; answer columns as text. */
+/** A cell as the column's type: numbers and booleans where the field has that type. */
 function cellValue(text: string, field: UnitField | undefined): UnitDataValue | { error: string } {
   const t = text.trim();
   if (t === "") return null;
-  if (field && isAnswerColumn(field.name)) return t;
   if (field?.type === "number") {
     const n = Number(t);
     return Number.isFinite(n) ? n : { error: `Column ${field.name} holds numbers: "${t}" can't go in it.` };

@@ -34,6 +34,7 @@ const row = (
   assigned: false,
   timing: null,
   servedAt: null,
+  unitKind: "none",
   created: new Date(at.getTime() + minutes * 60_000),
   updated: new Date(at.getTime() + minutes * 60_000),
 });
@@ -112,6 +113,7 @@ describe("data download", () => {
     expect(table.headers).toEqual([
       "unit_id",
       "unit_version_id",
+      "unit_kind",
       "session_id",
       "coder",
       "link",
@@ -129,6 +131,7 @@ describe("data download", () => {
       [
         "u1",
         "",
+        "none",
         "1",
         "p1",
         "Open link",
@@ -145,6 +148,7 @@ describe("data download", () => {
       [
         "u1",
         "",
+        "none",
         "2",
         "",
         "Open link",
@@ -161,6 +165,7 @@ describe("data download", () => {
       [
         "u2",
         "",
+        "none",
         "1",
         "p1",
         "Open link",
@@ -320,7 +325,7 @@ describe("data download", () => {
       ["u1", "1", "p1", "sentiment", "5000", "90000", "0", "1", "", "60000", "true"],
     ]);
     const units = annotationsTable([survey, unit], coders, ["sentiment"]);
-    expect(units.rows[0].slice(9, 11)).toEqual(["90000", "60000"]);
+    expect(units.rows[0].slice(10, 12)).toEqual(["90000", "60000"]);
   });
 
   it("quotes CSV cells that need it, and writes the rest as it is", () => {

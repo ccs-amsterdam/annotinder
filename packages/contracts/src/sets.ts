@@ -5,7 +5,7 @@ import { IdSchema } from "./common.js";
 // what the column does. The set columns (`coder_set`, `part_set`) name per
 // unit the sets it is in, e.g. `anna`, `anna;bob`, or `pre#3;post#1`
 // (positions); `test_set` says whether a unit is a test unit (`overlap`,
-// `practice` or `gold`; empty: a coding unit). A crowd's units can also
+// `practice` or `check`; empty: a coding unit). A crowd's units can also
 // have group sets (groups.ts): columns of any name, of type `group`, whose
 // values are groups. All of these are stored as sets (per value its
 // units), not in the units' data. Any other column is data.
@@ -14,7 +14,7 @@ import { IdSchema } from "./common.js";
 export const CODER_SET = "coder_set";
 /** Parts of the study, e.g. `pre` and `post`: a unit loop shows one part. */
 export const PART_SET = "part_set";
-/** A unit's test type: overlap, practice or gold. */
+/** A unit's test type: overlap, practice or check. */
 export const TEST_SET = "test_set";
 
 /** The set columns: a unit can be in several of their sets. */
@@ -30,9 +30,9 @@ export const isRoleColumn = (name: string): name is RoleColumn => (ROLE_COLUMNS 
 /**
  * The test sets (`test_set` values): overlap units are coded by every coder
  * (besides their own units); practice units tell coders when they are wrong;
- * gold units check them silently (docs/architecture.md §6.2).
+ * check units check them silently (docs/architecture.md §6.2).
  */
-export const TEST_SET_TYPES = ["overlap", "practice", "gold"] as const;
+export const TEST_SET_TYPES = ["overlap", "practice", "check"] as const;
 export const TestSetTypeSchema = z.enum(TEST_SET_TYPES);
 export type TestSetType = z.infer<typeof TestSetTypeSchema>;
 
@@ -200,7 +200,7 @@ export function splitIntoSets<T>(
  * Divides units over named coders (`coder_set`, docs/architecture.md §6):
  * test units aside (`testUnits`, e.g. those of `test_set`), every other
  * unit to `perUnit` coders, each unit to the coders with the fewest so far.
- * Test units are no coder's own: overlap, practice and gold units go to
+ * Test units are no coder's own: overlap, practice and check units go to
  * everyone. With `keep`, units a coder already has (e.g. saw while coding)
  * stay theirs first, so redistributing loses nobody's work; such a unit
  * may end up with more coders than `perUnit`. Seeded: reproducible.

@@ -6,6 +6,7 @@ import {
   type SessionDevice,
   type SessionEnd,
   type VariableValue,
+  type ServedKind,
 } from "@annotinder/contracts";
 import type {
   AnnotationWrite,
@@ -151,9 +152,10 @@ export interface Store {
   /**
    * Records that a unit was handed to the coder, in this version: when it
    * first was (the server's bound on their time: docs/coder-identity.md
-   * §10), and the version last shown (stored with their answers).
+   * §10) and what it was to them then (`kind`), and the version last shown
+   * (stored with their answers).
    */
-  recordServe(sessionId: number, unitId: number, unitVersionId: number): Promise<void>;
+  recordServe(sessionId: number, unitId: number, unitVersionId: number, kind: ServedKind): Promise<void>;
   /** The unit version last shown to the coder (`recordServe`), if any. */
   servedVersion(sessionId: number, unitId: number): Promise<number | null>;
   /** Refuses answers that are too large, or that would take the study past its limit on answers (shared/limits.ts). */

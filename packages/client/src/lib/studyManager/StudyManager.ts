@@ -9,14 +9,14 @@ import type {
   ReferenceScope,
   UnitData,
   CoderEventType,
-  GoldEnd,
+  CheckEnd,
 } from "@annotinder/contracts";
 import { DEFAULT_BLOCK_MESSAGE, unitScopeData, itemName, validateAnswer } from "@annotinder/contracts";
 import type { CoderApi } from "../api/httpCoderApi";
 import { ExpressionCache } from "../codebook/expressionCache";
 import { computeLoopSteps, computeTopLevelSteps, type StepContext } from "../codebook/tree";
 import { QuestionTimer } from "./timing";
-import { endScope, goldEndItem, renderEnding } from "./endings";
+import { checkEndItem, endScope, renderEnding } from "./endings";
 import { errorCodeOf, errorFields, isRefusal, isTransient } from "./errors";
 import { InstructionOpening } from "./instructionOpening";
 import { currentAnswers, loopVariables } from "./items";
@@ -289,9 +289,9 @@ export class StudyManager {
     if (ended.outcome === "screenout") this.showClosed({ access: "screened_out", message: null });
   }
 
-  /** The end item a session ended at: a gold check's end, an end item, or none. */
+  /** The end item a session ended at: a check's end, an end item, or none. */
   private endedAt(session: SessionResponse, ended: NonNullable<SessionResponse["ended"]>): EndItem | null {
-    if (ended.gold) return goldEndItem(session.goldEnd ?? {});
+    if (ended.check) return checkEndItem(session.checkEnd ?? {});
     return ended.item ? this.design.findEnd(ended.item) : null;
   }
 
@@ -1208,20 +1208,20 @@ export class StudyManager {
   }
 
   /**
-   * The server ended the session (gold checks, after a unit posted in the
+   * The server ended the session (check units, after a unit posted in the
    * background): the coder sees the ending at once, even if they started on
    * the next unit (once the step they were taking is done); what they do
    * after is not saved (the server accepts nothing more), and no error shows
    * for it.
    */
-  private endedByServer(end: GoldEnd): void {
+  private endedByServer(end: CheckEnd): void {
     if (this.serverEnded) return;
     this.serverEnded = true;
     this.drafts.clearAll();
     this.outbox.clear();
     this.publish({ practiceWrong: null });
     void this.operations.guarded(() =>
-      this.publishEnding(goldEndItem(end), this.design.scope(this.where.coderVisible)),
+      this.publishEnding(checkEndItem(end), this.design.scope(this.where.coderVisible)),
     );
   }
 
@@ -1402,8 +1402,8 @@ export class StudyManager {
         const submitted: SubmitUnitResponse | null =
           (await this.coderApi.postUnitVariables(unitId, answers, loop, timings)) || null;
         this.drafts.clear(loop, unitId);
-        // Gold checks ended the session (health ran out): it ends now, wherever the coder is.
-        if (submitted?.goldEnd) this.endedByServer(submitted.goldEnd);
+        // Check units ended the session (health ran out): it ends now, wherever the coder is.
+        if (submitted?.checkEnd) this.endedByServer(submitted.checkEnd);
         else if (submitted?.unitsChanged) void this.refreshUnits();
       },
       unit: post,

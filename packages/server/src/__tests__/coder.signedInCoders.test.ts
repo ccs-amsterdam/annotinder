@@ -670,7 +670,7 @@ describe("columns with a role", () => {
 
   it("are unit fields of their type in the draft design: made with their sets, gone with them; never in uploads", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
-    await createSet("gold", ["unit-2"], "test_set");
+    await createSet("check", ["unit-2"], "test_set");
     expect(await draftFields()).toContainEqual({ name: "coder_set", type: "set" });
     expect(await draftFields()).toContainEqual({ name: "test_set", type: "test_set" });
     // An upload doesn't give set columns as data

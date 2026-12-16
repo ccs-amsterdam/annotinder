@@ -110,7 +110,7 @@ type RawExperiment = {
   options?: unknown;
 };
 
-/** A practice or gold check's settings as validation reads them (unparsed). */
+/** A practice or check unit's right answers as validation reads them (unparsed). */
 type RawUnitCheck = { questions?: unknown; health?: EndTexts };
 
 /** What the item schemas can't check: names, structure, references (see validateDesignItems). */
@@ -385,9 +385,9 @@ class SemanticChecker {
   // ---- unit loops and layouts ------------------------------------------------
 
   /**
-   * A loop's practice and gold checks: questions of this loop with answers
-   * compared by value, whose answer columns coders never see; the end of a
-   * gold check's health, like an end item's.
+   * A loop's practice and check questions: questions of this loop with
+   * answers compared by value; the end of a check's health, like an end
+   * item's.
    */
   private checkUnitChecks(
     loop: { units?: Partial<LoopUnits> | null },
@@ -397,31 +397,32 @@ class SemanticChecker {
   ) {
     const units = loop.units && typeof loop.units === "object" ? loop.units : null;
     const path = [...itemPath, "units"];
-    const checks = { practice: units?.practiceCheck, gold: units?.goldCheck };
-    for (const [kind, settings] of Object.entries(checks) as ["practice" | "gold", RawUnitCheck | undefined][]) {
+    const checks = { practice: units?.practiceAnswers, check: units?.checkAnswers };
+    for (const [kind, settings] of Object.entries(checks) as ["practice" | "check", RawUnitCheck | undefined][]) {
       if (!settings) continue;
-      this.checkCheckedQuestions(kind, settings, [...path, `${kind}Check`], loopQuestions);
+      this.checkCheckedQuestions(kind, settings, [...path, `${kind}Answers`], loopQuestions);
       const health = settings.health;
       if (health && typeof health === "object") {
         const available = new Set([...this.coderAvailable, ...loopQuestions]);
-        this.checkEndTexts(health, [...path, `${kind}Check`, "health"], loopName, available);
+        this.checkEndTexts(health, [...path, `${kind}Answers`, "health"], loopName, available);
       }
     }
   }
 
   /** A check's questions: of this loop, with answers that can be compared to a right one. */
   private checkCheckedQuestions(
-    kind: "practice" | "gold",
+    kind: "practice" | "check",
     settings: RawUnitCheck,
     path: Path,
     loopQuestions: ReadonlySet<string>,
   ): void {
-    (Array.isArray(settings.questions) ? settings.questions : []).forEach((name: unknown, q) => {
-      const at = [...path, "questions", q];
+    (Array.isArray(settings.questions) ? settings.questions : []).forEach((entry: unknown, q) => {
+      const at = [...path, "questions", q, "question"];
+      const name = (entry as { question?: unknown } | null)?.question;
       if (typeof name !== "string" || !loopQuestions.has(name))
         return this.issue(
           at,
-          `${kind === "gold" ? "Gold" : "Practice"} question '${String(name)}' is not a question of this unit block`,
+          `${kind === "check" ? "Check" : "Practice"} question '${String(name)}' is not a question of this unit block`,
         );
       const type = this.questions.get(name)?.type;
       if (!(CHECKABLE_TYPES as readonly string[]).includes(type ?? "")) {
@@ -433,31 +434,37 @@ class SemanticChecker {
     });
   }
 
+  /** The messages on wrong practice answers: the loop's, and each question's. */
+  private checkPracticeMessages(
+    loop: { units?: Partial<LoopUnits> | null; children?: unknown },
+    itemPath: Path,
+    loopName: string,
+    loopQuestions: ReadonlySet<string>,
+  ) {
+    const practice = loop.units?.practiceAnswers;
+    const path = [...itemPath, "units", "practiceAnswers"];
+    const context = (at: Path) => ({
+      path: at,
+      loop: loopName,
+      available: new Set([...this.coderAvailable, ...loopQuestions]),
+      snippets: loopSnippets(loop.children),
+    });
+    this.checkTemplate(practice?.message, context([...path, "message"]), "text");
+    (Array.isArray(practice?.questions) ? practice.questions : []).forEach((q: unknown, i) =>
+      this.checkTemplate(
+        (q as { message?: unknown } | null)?.message,
+        context([...path, "questions", i, "message"]),
+        "text",
+      ),
+    );
+  }
+
   /** A loop's units settings; what its walk needs to check layouts and the questions after them. */
   private checkLoop(item: RawItem, itemPath: Path, loopName: string): LoopContext {
     const loop = item as { units?: Partial<LoopUnits> | null; children?: unknown };
     const loopQuestions = questionNames(loop.children);
-    // The right answers and feedback must never reach coders (they'd be sent with every unit): no text may use them
-    const practiceMessage = loop.units?.practiceCheck?.message;
-    const goldMessage = loop.units?.goldCheck?.health?.message;
-    const texts = JSON.stringify([loop.children ?? null, practiceMessage ?? null, goldMessage ?? null]);
-    const answers = new Set(texts.match(/\$unit\.(answer|feedback)_\w+/g) ?? []);
-    for (const ref of answers)
-      this.issue(
-        itemPath,
-        `The answer column ${ref.slice("$unit.".length)} is shown to coders (in How the unit looks, a question or a condition): it must stay hidden`,
-      );
-    // Shown after a wrong answer to any of the loop's questions
-    this.checkTemplate(
-      practiceMessage,
-      {
-        path: [...itemPath, "units", "practiceCheck", "message"],
-        loop: loopName,
-        available: new Set([...this.coderAvailable, ...loopQuestions]),
-        snippets: loopSnippets(loop.children),
-      },
-      "text",
-    );
+    // Shown after a wrong answer to the loop's questions
+    this.checkPracticeMessages(loop, itemPath, loopName, loopQuestions);
     this.checkUnitChecks(loop, itemPath, loopName, loopQuestions);
     return {
       name: loopName,

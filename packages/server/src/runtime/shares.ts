@@ -43,7 +43,7 @@ export interface Queue {
  * loop the coder reaches that goes through a part; later loops show the
  * units they finished there (`fixed`). Shared by every coder who gets
  * units the same way with the same values: `key` names it. The test units (`test_set`) come apart,
- * for everyone: overlap, practice and gold (those with a part only in that
+ * for everyone: overlap, practice and check (those with a part only in that
  * part's loops).
  */
 export interface Share {
@@ -54,7 +54,7 @@ export interface Share {
   queues: Queue[];
   overlap: number[];
   practice: number[];
-  gold: number[];
+  check: number[];
   /** Units drawn in an earlier loop, before the coder reached this loop: not known yet. */
   pending?: boolean;
 }
@@ -73,7 +73,7 @@ const TEST_UNITS = [
     units: (s: Share) => s.overlap,
     settings: (u: ResolvedLoopUnits) => (u.overlap?.placement === "disabled" ? undefined : u.overlap),
   },
-  { set: "gold", units: (s: Share) => s.gold, settings: (u: ResolvedLoopUnits) => u.gold },
+  { set: "check", units: (s: Share) => s.check, settings: (u: ResolvedLoopUnits) => u.check },
 ] as const;
 
 /** How the study's coders get units (its one way, as deployed). */
@@ -242,14 +242,14 @@ function inGroups(d: Deployed, units: number[], groups: string[]): number[] {
 }
 
 /** The test units of a loop with this part: those of the part, and those without a part. */
-function testUnitsIn(d: Deployed, part: string | undefined): Pick<Share, "overlap" | "practice" | "gold"> {
+function testUnitsIn(d: Deployed, part: string | undefined): Pick<Share, "overlap" | "practice" | "check"> {
   const inPart = new Set(part !== undefined ? unitsOf(d, setKey(PART_SET, part)) : []);
   const withPart = new Set(
     part !== undefined ? (d.groups.get(PART_SET) ?? []).flatMap((p) => unitsOf(d, setKey(PART_SET, p))) : [],
   );
   const tests = (type: string) =>
     unitsOf(d, setKey(TEST_SET, type)).filter((id) => part === undefined || inPart.has(id) || !withPart.has(id));
-  return { overlap: tests("overlap"), practice: tests("practice"), gold: tests("gold") };
+  return { overlap: tests("overlap"), practice: tests("practice"), check: tests("check") };
 }
 
 /** Whether the coder drew a part group's units in another loop. */
@@ -348,7 +348,7 @@ export function queueCodings(rows: Coding[], queue: Queue): Codings {
   return codings;
 }
 
-/** A route's test units (docs/architecture.md §6.2): its practice, overlap and gold units, for those the loop places. */
+/** A route's test units (docs/architecture.md §6.2): its practice, overlap and check units, for those the loop places. */
 export function testUnits(route: Route): {
   set: string;
   type: TestSetType;

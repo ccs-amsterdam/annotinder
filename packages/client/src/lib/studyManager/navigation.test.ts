@@ -887,7 +887,7 @@ describe("a coding screen that is gone (dispose)", () => {
   });
 });
 
-describe("the server ends the session (gold checks) while the coder goes on", () => {
+describe("the server ends the session (check units) while the coder goes on", () => {
   it("the ending comes after the step the coder was taking, which is taken whole", async () => {
     server = fakeCoderServer({ items: [loop("Coding", [pickQ("q1")])], units: { loop_1: units(1, 2, 3) } });
     const m = new StudyManager(
@@ -895,7 +895,7 @@ describe("the server ends the session (gold checks) while the coder goes on", ()
         ...server,
         postUnitVariables: async (...post: Parameters<FakeCoderServer["postUnitVariables"]>) => {
           await server.postUnitVariables(...post);
-          return { goldEnd: { message: "Out of health" } };
+          return { checkEnd: { message: "Out of health" } };
         },
       },
       { retryMs: () => 0 },

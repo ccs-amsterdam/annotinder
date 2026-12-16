@@ -6,7 +6,7 @@ import {
   resolveRedirects,
   type EndUnit,
   type EndValues,
-  type GoldEnd,
+  type CheckEnd,
   type Reopen,
   type SessionEnd,
 } from "@annotinder/contracts";
@@ -56,25 +56,25 @@ export async function endSession(
 }
 
 /**
- * The gold check of a loop (`loop`: its key) ended the session on a gold
- * unit: screened out, at the gold check's own end (`goldEnd`).
+ * The check units of a loop (`loop`: its key) ended the session on a check
+ * unit: screened out, at the check's own end (`checkEnd`).
  */
-export async function endAtGold(d: Deployed, coder: Coder, loop: string, unitId: number): Promise<void> {
+export async function endAtCheck(d: Deployed, coder: Coder, loop: string, unitId: number): Promise<void> {
   if (coder.ended) return;
-  coder.ended = { gold: loop, unit: { loop, id: unitId }, outcome: "screenout", at: new Date(d.options.now()) };
+  coder.ended = { check: loop, unit: { loop, id: unitId }, outcome: "screenout", at: new Date(d.options.now()) };
   await d.store.setEnded(coder.sessionId, coder.ended);
 }
 
-/** A loop's gold check's end (its health's message and redirect), with a deployment setting's URL filled in. */
-export function goldEnd(d: Deployed, loop: string): GoldEnd {
-  const health = d.loops.get(loop)?.loop.units?.goldCheck?.health;
+/** A loop's check's end (its health's message and redirect), with a deployment setting's URL filled in. */
+export function checkEnd(d: Deployed, loop: string): CheckEnd {
+  const health = d.loops.get(loop)?.loop.units?.checkAnswers?.health;
   const redirectUrl = health?.redirectSetting ? own(d.spec.redirectUrls, health.redirectSetting) : health?.redirectUrl;
   return { ...(health?.message ? { message: health.message } : {}), ...(redirectUrl ? { redirectUrl } : {}) };
 }
 
-/** The texts of the end a session ended at (an end item's, or a gold check's), as coders get them; null: none. */
-function endTexts(d: Deployed, ended: SessionEnd): GoldEnd | null {
-  if (ended.gold) return goldEnd(d, ended.gold);
+/** The texts of the end a session ended at (an end item's, or a check's), as coders get them; null: none. */
+function endTexts(d: Deployed, ended: SessionEnd): CheckEnd | null {
+  if (ended.check) return checkEnd(d, ended.check);
   const found = ended.item ? findEndItem(d.spec.design.items, ended.item) : null;
   // A panel return link from the deployment settings counts too
   return found ? resolveRedirects([found], d.spec.redirectUrls)[0]! : null;

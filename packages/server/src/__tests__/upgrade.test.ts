@@ -26,7 +26,7 @@ describe("upgrading a database after its migrations", () => {
     ]);
   });
 
-  it("gives a gold check of a format 4 design the message and redirect of the end item it named", async () => {
+  it("gives a check of a format 4 design the message and redirect of the end item it named", async () => {
     await query(db, "INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'crowd')");
     const loop = {
       type: "unit_loop",
@@ -39,8 +39,11 @@ describe("upgrading a database after its migrations", () => {
       JSON.stringify([loop, end]),
     ]);
     await upgradeDatabase(db);
-    const [row] = await query<{ items: [typeof loop, object] }>(db, "SELECT items FROM design_versions");
-    expect(row!.items[0].units.goldCheck.health).toEqual({
+    const [row] = await query<{ items: [{ units: { checkAnswers: { health: object } } }, object] }>(
+      db,
+      "SELECT items FROM design_versions",
+    );
+    expect(row!.items[0].units.checkAnswers.health).toEqual({
       start: 2,
       wrong: -1,
       message: "Thank you.",

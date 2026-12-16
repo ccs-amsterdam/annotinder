@@ -19,7 +19,7 @@ export function questionsOf(items: DesignItem[]): { name: string; variable: AnyV
   );
 }
 
-/** The loop's questions that gold and practice units can check (compared by value). */
+/** The loop's questions that check and practice units can check (compared by value). */
 export function checkableQuestions(items: DesignItem[]): AnswerKeyQuestion[] {
   return items.flatMap((i): AnswerKeyQuestion[] => {
     if (branchInner(i)) return checkableQuestions(branchInner(i)!);

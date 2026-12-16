@@ -8,6 +8,7 @@ import {
   type SessionDevice,
   type SessionEnd,
   type VariableValue,
+  type ServedKind,
 } from "@annotinder/contracts";
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql, type AnyColumn } from "drizzle-orm";
 import { withoutTimeLimits, type Db } from "../db/index.js";
@@ -577,7 +578,7 @@ export class DbStore implements Store {
     return putAnnotation(this.db, this.studyId, write);
   }
 
-  async recordServe(sessionId: number, unitId: number, unitVersionId: number): Promise<void> {
+  async recordServe(sessionId: number, unitId: number, unitVersionId: number, kind: ServedKind): Promise<void> {
     await this.db.transaction(async (tx) => {
       // No deploy deletes the version meanwhile; one deleted just before: none recorded
       await lockUnits(tx, this.studyId, "read");
@@ -587,7 +588,7 @@ export class DbStore implements Store {
         .where(eq(unitVersions.id, unitVersionId));
       await tx
         .insert(unitServes)
-        .values({ studyId: this.studyId, sessionId, unitId, unitVersionId: version?.id ?? null })
+        .values({ studyId: this.studyId, sessionId, unitId, unitVersionId: version?.id ?? null, kind })
         .onConflictDoUpdate({
           target: [unitServes.sessionId, unitServes.unitId],
           set: { unitVersionId: sql`excluded.unit_version_id` },
