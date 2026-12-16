@@ -194,6 +194,7 @@ also has `requestId`):
 | [deleteUnit](#deleteunit) | `DELETE /study/:studyId/units/:id` | WRITE | – | – |
 | [listSetGroups](#listsetgroups) | `GET /study/:studyId/sets` | READ | – | `SetGroupResponseSchema[]` |
 | [putSetGroup](#putsetgroup) | `PUT /study/:studyId/sets/:group` | WRITE | `SetGroupWriteSchema` | `SetGroupResponseSchema` |
+| [divideUnits](#divideunits) | `POST /study/:studyId/sets/:group/divide` | WRITE | `DivideUnitsSchema` | `DivideUnitsResultSchema` |
 | [deleteSetGroup](#deletesetgroup) | `DELETE /study/:studyId/sets/:group` | WRITE | – | – |
 | **Links and coders** | | | | |
 | [listLinks](#listlinks) | `GET /study/:studyId/links` | WRITE | – | `{ links: LinkResponseSchema[], next? }` |
@@ -208,6 +209,7 @@ also has `requestId`):
 | [createCoders](#createcoders) | `POST /study/:studyId/coders` | WRITE | `CodersCreateSchema` | `CodersCreatedSchema` |
 | [updateCoders](#updatecoders) | `POST /study/:studyId/coders/update` | WRITE | `CodersUpdateSchema` | `CodersCreatedSchema` |
 | [assignCoderUnits](#assigncoderunits) | `POST /study/:studyId/coders/assign` | WRITE | `CoderUnitsAssignSchema` | – |
+| [importAssignments](#importassignments) | `POST /study/:studyId/coders/assignments` | WRITE | `AssignmentsImportSchema` | – |
 | [updateCoder](#updatecoder) | `PATCH /study/:studyId/coders/:coder` | WRITE | `CoderPatchSchema` | `CoderResponseSchema` |
 | [listCoderUnits](#listcoderunits) | `GET /study/:studyId/coders/units` | READ | – | `CoderUnitsSchema` |
 | [deleteCoders](#deletecoders) | `POST /study/:studyId/coders/delete` | ADMIN | `DeleteCodersSchema` | `DeleteCodersResponseSchema` |
@@ -982,11 +984,15 @@ design doesn't use (409 if it does): its values leave the draft units
 
 ### listUnitPage
 
-`GET /study/:studyId/units/page?offset=0&limit=50&column=&set=&units=` → `UnitPageSchema`:
+`GET /study/:studyId/units/page?offset=0&limit=50&column=&set=&units=&filter=` → `UnitPageSchema`:
 a page of units with their data (`limit` at most 200) and the `total`. All
 units by id, the units with the [unit ids given](#filtering-by-unit)
 (`units`), or with `column` and `set` that set's units in the set's order
-(404 for an unknown set).
+(404 for an unknown set). `filter` (JSON, `UnitFilterSchema`, up to 10
+conditions a unit must all meet) keeps the units whose columns match:
+`{ field, op: "equals", value }` (the value as text; `""`: no value),
+`{ field, op: "contains", value }` (ignoring case), `{ field, op: "range",
+min?, max? }` (number values, both ends included).
 
 ### getUnit
 
@@ -1069,11 +1075,29 @@ The field stays as it is.
 design uses the column (`coder_set` with a set per coder, a group set
 the design reads as `$coder.groups.<set>`, `part_set` with a loop's part).
 
-Filling a column is done by the client (`distributeUnits` for test units,
-`splitIntoSets` for `part_set`, in contracts `sets.ts`; `divideIntoGroups`
-for a group set, in contracts `groups.ts`), which then writes it with [putSetGroup](#putsetgroup); a
+A column is also filled by [divideUnits](#divideunits), or by the client
+(the test units), which then writes it with [putSetGroup](#putsetgroup); a
 team's `coder_set` also changes per coder with
-[assignCoderUnits](#assigncoderunits).
+[assignCoderUnits](#assigncoderunits), and from a file with
+[importAssignments](#importassignments).
+
+### divideUnits
+
+`POST /study/:studyId/sets/:group/divide` (`DivideUnitsSchema`) →
+`{ units }`, how many units were divided (for `coder_set`: units given
+to a coder). WRITE. `units`: `{ from: "all" }`, `{ from: "ids", ids }`
+or `{ from: "filter", filter }` (as [listUnitPage](#listunitpage));
+`sets`: the sets' names (for `coder_set` the coders' ids, 404 for one
+that is no coder who signs in); `orderBy` and `stratifyBy`: up to 5 unit
+fields each (400 for others); `perUnit` (default 1): sets per unit;
+`way` (`coder_set` only): `evenly` or `fewest`. With `orderBy` the units
+are taken in that order and the sets are ordered; without, shuffled.
+`stratifyBy` spreads each combination of values evenly over the sets.
+The units divided leave the column's other sets (a set left empty goes);
+the rest of the column stays. A group set leaves out the test units;
+`test_set` is refused (400). `coder_set` needs a team whose draft
+distribution is `own` (409 `not_assigning`), never goes past
+`own.codersPerUnit`, and keeps the units each coder has.
 
 ## Links and coders
 
@@ -1246,6 +1270,16 @@ a change doesn't fit, 404 for an id that is no coder of the study who
 signs in. Contracts
 [`assignUnits.ts`](../../packages/contracts/src/assignUnits.ts) has the
 same `Assignment` the client previews with.
+
+### importAssignments
+
+`POST /study/:studyId/coders/assignments` (`AssignmentsImportSchema`:
+`{ rows: { id, email, order? }[] }`) → 204. WRITE, scope `studies:write`.
+Replaces the draft's `coder_set`: each row gives the unit with that unit
+id to the coder who signs in with that address (ignoring case). A
+coder's set is ordered by `order` when all of their rows have one (400
+when only some do). 400 for unit ids the draft doesn't have, and 400
+`unknown_coders` (`details.coders`) for addresses without a coder.
 
 ### updateCoder
 

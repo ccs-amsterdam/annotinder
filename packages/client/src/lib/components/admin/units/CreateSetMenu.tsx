@@ -1,24 +1,24 @@
 import { useState, type ReactNode } from "react";
-import { ROLE_COLUMNS, TEST_SET, type RoleColumn } from "@annotinder/contracts";
+import { CODER_SET, PART_SET, TEST_SET } from "@annotinder/contracts";
 import { ChevronDown, Columns3, FlaskConical, Plus, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ROLE_LABELS } from "../../../admin/setKinds";
+import { DIVIDE_TITLES, type DivideTarget } from "../../../admin/divideUnits";
 
-const CREATE_INFO: Record<RoleColumn, string> = {
-  coder_set: "Give each coder a set of units (on the Coders page).",
-  part_set: "Split the units into parts of the study, e.g. pre and post.",
-  test_set: "Make units everyone codes, practice and check units: those with the most coders.",
-};
-
-/** "Create special set…": which role column to make (each opens its tooling), or sets from a column of the units. */
+/** "Create special set…": the dialog that divides units (over coders, groups or parts), test units, or sets from a column of the units. */
 export function CreateSetMenu({
   disabled,
-  onCreate,
+  crowd,
+  onDivide,
+  onTestSet,
   onFromColumn,
 }: {
   disabled: boolean;
-  onCreate: (column: RoleColumn) => void;
+  /** A crowd's study: groups instead of coders. */
+  crowd: boolean;
+  onDivide: (target: DivideTarget) => void;
+  onTestSet: () => void;
   onFromColumn: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -40,16 +40,12 @@ export function CreateSetMenu({
       </span>
     </button>
   );
-  const roleItem = (column: RoleColumn) =>
-    item(
-      column,
-      <>
-        {ROLE_LABELS[column]} <span className="font-mono text-xs font-normal text-muted-foreground">{column}</span>
-      </>,
-      CREATE_INFO[column],
-      column === TEST_SET ? <FlaskConical className="h-4 w-4" /> : <Tags className="h-4 w-4" />,
-      () => onCreate(column),
-    );
+  const named = (title: string, column: string) => (
+    <>
+      {title} <span className="font-mono text-xs font-normal text-muted-foreground">{column}</span>
+    </>
+  );
+  const tags = <Tags className="h-4 w-4" />;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -60,7 +56,27 @@ export function CreateSetMenu({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-1.5" role="menu">
-        {ROLE_COLUMNS.map(roleItem)}
+        {crowd
+          ? item("groups", DIVIDE_TITLES.groups, "Divide the units over the groups of a group set.", tags, () =>
+              onDivide("groups"),
+            )
+          : item("coders", named(DIVIDE_TITLES.coders, CODER_SET), "Give each coder their units.", tags, () =>
+              onDivide("coders"),
+            )}
+        {item(
+          "parts",
+          named(DIVIDE_TITLES.parts, PART_SET),
+          "Divide the units into parts of the study, e.g. pre and post.",
+          tags,
+          () => onDivide("parts"),
+        )}
+        {item(
+          "test",
+          named(ROLE_LABELS.test_set, TEST_SET),
+          "Make units everyone codes, practice and check units: those with the most coders.",
+          <FlaskConical className="h-4 w-4" />,
+          onTestSet,
+        )}
         {item(
           "from-column",
           "From a column",

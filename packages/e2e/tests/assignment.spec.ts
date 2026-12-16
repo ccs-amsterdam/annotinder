@@ -97,13 +97,12 @@ test("the coders show; assigning units adds them to coders, keeping the test uni
   await panel.getByRole("spinbutton", { name: "Coders per unit" }).fill("2");
   await panel.getByRole("button", { name: "Save" }).click();
   await expect(panel.getByRole("button", { name: "Save" })).toHaveCount(0);
-  // Distributed over all coders: a draft until saved
+  // Distributed over all coders, in the Units page's dialog
   await page.getByRole("button", { name: "Distribute units over the selected coders (all)" }).click();
-  await page.getByRole("button", { name: /Divide evenly/ }).click();
-  const unsaved = page.getByRole("status").filter({ hasText: "Changes for 2 coders, not saved" });
-  await expect(unsaved).toBeVisible();
-  await unsaved.getByRole("button", { name: "Save" }).click();
-  await expect(unsaved).toHaveCount(0);
+  const distribute = page.getByRole("dialog", { name: "Distribute units over coders" });
+  await distribute.getByRole("radio", { name: /Divide evenly/ }).check();
+  await distribute.getByRole("button", { name: "Distribute units over coders" }).click();
+  await expect(distribute).toBeHidden();
   // Each coder has both units; the overlap unit is still the test unit, in no coder's set
   const groups = await api<Groups>(request, "GET", `/study/${study.id}/sets`);
   const units = await list<{ id: number; externalId: string }>(request, `/study/${study.id}/units`);
@@ -340,7 +339,7 @@ test("a team gets units by set at first; a crowd can't: its two ways are all uni
   await expect(ways.getByRole("radio", { name: "I assign them" })).toHaveCount(0);
 });
 
-test("the Units page creates special sets: a part set anew (asking first), units without a value assigned, a test set", async ({
+test("the Units page creates special sets: parts split anew, units without a value, the coders' dialog, a test set", async ({
   page,
   request,
 }) => {
@@ -358,16 +357,14 @@ test("the Units page creates special sets: a part set anew (asking first), units
     await page.getByRole("menuitem", { name: new RegExp(`^${label}`) }).click();
   };
 
-  // A part set exists: making it anew asks before overwriting
-  await create("Part set");
-  await expect(page.getByText("The units have a part set")).toBeVisible();
-  await expect(page.getByText("4 units have no value and aren't test units.")).toBeVisible();
-  await page.getByLabel("Names").fill("pre\npost");
-  await page.getByRole("button", { name: "Make the part set with 2 values" }).click();
-  await expect(page.getByText("The part set exists (pre): overwrite it?")).toBeVisible();
-  await page.getByRole("button", { name: "Overwrite" }).click();
-  // The panel closes once the saved sets are read again: wait for it, or its closing closes the next one
-  await expect(page.getByRole("button", { name: /^(Make the part set|Creating)/ })).toHaveCount(0);
+  // Split all units into named parts: the part set is made anew
+  await create("Split into parts");
+  const parts = page.getByRole("dialog", { name: "Split into parts" });
+  await expect(parts.getByRole("radio", { name: "The units without a value (4)" })).toBeVisible();
+  await parts.getByRole("radio", { name: "All units (6)" }).check();
+  await parts.getByLabel("Names").fill("pre\npost");
+  await parts.getByRole("button", { name: "Split into parts" }).click();
+  await expect(parts).toBeHidden();
   await expect
     .poll(async () => (await sets("part_set")).map((s) => [s.name, s.unitIds.length]).sort())
     .toEqual([
@@ -375,19 +372,19 @@ test("the Units page creates special sets: a part set anew (asking first), units
       ["pre", 3],
     ]);
 
-  // Now every unit has a part: nothing to assign
-  // (right after a save the page may still redraw once and close a panel just opened: open it again)
-  await expect(async () => {
-    if ((await page.getByLabel(/Assign units without a value/).count()) === 0) await create("Part set");
-    await expect(page.getByText(/Every unit has a value or is a test unit/)).toBeVisible({ timeout: 2000 });
-    await expect(page.getByLabel(/Assign units without a value/)).toBeDisabled({ timeout: 1000 });
-    await page.getByRole("button", { name: "Cancel" }).click({ timeout: 1000 });
-  }).toPass();
+  // Now every unit has a part: nothing to give a value
+  await create("Split into parts");
+  await parts.getByRole("radio", { name: "The units without a value (0)" }).check();
+  await expect(parts.getByRole("button", { name: "Split into parts" })).toBeDisabled();
+  await parts.getByRole("button", { name: "Cancel" }).click();
+  await expect(parts).toBeHidden();
 
-  // The coder set is made on the Coders page (by assigning units)
-  await create("Coder set");
-  await expect(page).toHaveURL(/\/coders$/);
-  await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Units", exact: true }).click();
+  // The coders' dialog: over the coders who sign in
+  await create("Distribute units over coders");
+  const coders = page.getByRole("dialog", { name: "Distribute units over coders" });
+  await expect(coders.getByText(/Over all 2 coders/)).toBeVisible();
+  await coders.getByRole("button", { name: "Cancel" }).click();
+  await expect(coders).toBeHidden();
 
   // A test set exists: made anew after asking (the units with the most coders); practice units in order
   await create("Test set");

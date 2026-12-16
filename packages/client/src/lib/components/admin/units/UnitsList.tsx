@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { SetGroupResponse, UnitField, UnitResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDeleteUnitsMutation } from "../../../admin/queries";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { SelectionBar } from "../../lists/SelectionBar";
-import { useSelection } from "../../lists/useSelection";
+import type { UnitSelection } from "./useUnitSelection";
 import { ResetAnswersDialog, type ResetScope } from "../ResetAnswersDialog";
 import { PutInSet } from "./PutInSet";
 import type { ShownSet } from "./SetsBar";
@@ -34,6 +34,7 @@ export function UnitsList({
   cells,
   current,
   loading,
+  selection,
 }: {
   client: ResearcherApi;
   /** The page shown. */
@@ -46,10 +47,9 @@ export function UnitsList({
   /** The set shown, if any. */
   current: ShownSet | null;
   loading: boolean;
+  /** The selected units (`useUnitSelection`): the page keeps them, for its dialogs. */
+  selection: UnitSelection;
 }) {
-  const shownIds = useMemo(() => units.map((u) => String(u.id)), [units]);
-  const allIds = useMemo(() => allUnits.map((u) => String(u.id)), [allUnits]);
-  const selection = useSelection(shownIds, { kept: allIds });
   const selected = allUnits.filter((u) => selection.isSelected(String(u.id)));
   const ids = selected.map((u) => u.id);
   const [shown, setShown] = useState<number | null>(null);

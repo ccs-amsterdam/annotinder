@@ -7,6 +7,7 @@ import {
   CodersQuerySchema,
   CodersUpdateSchema,
   CoderUnitsAssignSchema,
+  AssignmentsImportSchema,
   DEFAULT_LIST_LIMIT,
   SessionsQuerySchema,
   DeleteCodersSchema,
@@ -35,6 +36,7 @@ import {
 import { idParam, parseJson, parseQuery } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
 import { assignCoderUnits } from "../shared/coderAssignment.js";
+import { importAssignments } from "../shared/importAssignments.js";
 
 /**
  * Whether the request may see coders' personal data (their names, email
@@ -154,6 +156,14 @@ export function coders(server: Server): Hono<Env> {
     const body = await parseJson(c, CoderUnitsAssignSchema);
     const studyId = c.get("studyId");
     await db.transaction((tx) => assignCoderUnits(tx, studyId, body));
+    return c.body(null, 204);
+  });
+
+  // "Import assignments": the draft's coder set from rows of unit id, email address and order
+  app.post("/study/:studyId/coders/assignments", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {
+    const { rows } = await parseJson(c, AssignmentsImportSchema);
+    const studyId = c.get("studyId");
+    await db.transaction((tx) => importAssignments(tx, studyId, rows));
     return c.body(null, 204);
   });
 

@@ -6,8 +6,8 @@ import { unknownCodersText } from "../../../admin/setsFromColumn";
 import { Button } from "@/components/ui/button";
 
 /**
- * The email addresses a column made into the coder set names that the
- * study has no coder for: adds them as coders (without a name: they get
+ * The email addresses a column made into the coder set (or an imported
+ * assignment) names that the study has no coder for: adds them as coders (without a name: they get
  * their login's). A value that isn't an address says so and adds nothing.
  * Once added, the column's values find them.
  */
@@ -15,9 +15,12 @@ export function AddUnknownCoders({
   client,
   unknown,
   existing,
+  message = unknownCodersText(unknown),
 }: {
   client: ResearcherApi;
   unknown: readonly string[];
+  /** What is wrong (default: the coder set column's addresses). */
+  message?: string;
   /** The study's coders (all kinds): their addresses are taken. */
   existing: readonly { email?: string | null }[];
 }) {
@@ -28,7 +31,7 @@ export function AddUnknownCoders({
 
   return (
     <div className="flex flex-col gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-      <p className="text-destructive">{unknownCodersText(unknown)}</p>
+      <p className="text-destructive">{message}</p>
       {problems.map((p) => (
         <p key={p.line} className="text-xs text-destructive">
           {p.email}: {p.error}

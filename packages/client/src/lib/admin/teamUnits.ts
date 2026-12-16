@@ -1,11 +1,4 @@
-import {
-  Assignment,
-  CODER_SET,
-  TEST_SET,
-  type CoderUnitsChange,
-  type DistributeWay,
-  type SetGroupResponse,
-} from "@annotinder/contracts";
+import { Assignment, CODER_SET, TEST_SET, type CoderUnitsChange, type SetGroupResponse } from "@annotinder/contracts";
 
 // A team's units as the researchers assign them, on the Coders page
 // (docs/client.md §7, "Coders"; contracts assignUnits.ts): the draft's
@@ -59,19 +52,6 @@ export function withChange(changes: AssignChanges, coder: string, by: number): M
   const units = (next.get(coder) ?? 0) + by;
   if (units === 0) next.delete(coder);
   else next.set(coder, units);
-  return next;
-}
-
-/** "Distribute units over these coders": the changes with every unit that can still take a coder added, the way chosen. */
-export function distributed(
-  data: AssignData,
-  changes: AssignChanges,
-  coders: readonly string[],
-  way: DistributeWay,
-): Map<string, number> {
-  let next = new Map(changes);
-  for (const [coder, units] of assignmentWith(data, changes).distribute(coders, way))
-    if (units > 0) next = withChange(next, coder, units);
   return next;
 }
 

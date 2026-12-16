@@ -78,6 +78,20 @@ under one version.
   names a unit's sets (`x`, `["x","y"]`, `{"x": 1}` with a position).
   After an upload with a column named like a set, the page offers this.
 - Uploading picks the id column from a list, with **Make random ids**.
+- **The Units page filters the units** by their columns (a value, a text
+  in it, a range of numbers), next to the sets.
+- **One dialog divides units**: **Distribute units over coders** (a
+  team), **Make groups** (a crowd) and **Split into parts**, in
+  **Create special set…** on **Units**. It takes all units, the selected
+  ones, the filter's or those without a value, optionally ordered by
+  columns (the sets keep that order) and stratified by columns (each
+  coder, group or part gets the same mix). It replaces the part set
+  panel, the random division in **Assign groups…** and the popover of
+  **Distribute units over the selected coders** on **Coders**, which
+  opens it too (the changes save at once; **+** and **−** stay a draft).
+- **Import assignments…** on **Coders** (a team that assigns its units):
+  a CSV file with `id`, `email` and optionally `order` replaces the coder
+  set; addresses without a coder can be added there.
 - The data download has `sets.csv` (a row per unit per set); set columns
   leave `units.csv`. `annotations.csv` has `unit_assigned`: whether the
   coder would get the unit now.
@@ -344,6 +358,14 @@ under one version.
   `group` are gone (designs drop such fields on upgrade), and a field may
   have any name. `POST /study/:id/sets/:group/from-column` makes a set
   column from a field. The results export has `unassigned.jsonl`.
+- **Dividing units**: `POST /study/:id/sets/:group/divide`
+  (`DivideUnitsSchema`) divides units over a column's sets or the coder
+  set's coders; `GET /study/:id/units/page` takes `filter` (JSON,
+  `UnitFilterSchema`); `POST /study/:id/coders/assignments` imports a
+  team's assignments. Contracts `splitIntoSets`, `distributeUnits`,
+  `divideIntoGroups` and `parseGroupNames` are gone (`divideUnits`,
+  `divideOrder` and `stratumOf` divide); `Assignment.distribute` takes
+  the units first.
 - **Studies**: `coderKind` (`expert`, `crowd`), `crowd` and
   `coderSignup` are gone from `GET` and `PUT /study/:id` and from recipes.
   `kind` (`team`, `crowd`) replaces `coderKind`: required in `POST /study`

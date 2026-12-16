@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetGroupResponse } from "@annotinder/contracts";
-import { assignWithoutValue, roleLabel, setColumnLabel, TEST_SET_INFO, unitsWithoutValue } from "./setKinds";
+import { roleLabel, setColumnLabel, TEST_SET_INFO, unitsWithoutValue } from "./setKinds";
 
 describe("set kinds", () => {
   it("label the role columns and explain each test set", () => {
@@ -12,7 +12,7 @@ describe("set kinds", () => {
   });
 });
 
-describe("assigning units without a value", () => {
+describe("units without a value", () => {
   const set = (name: string, unitIds: number[], ordered = false) => ({ name, unitIds, ordered });
   const groups: SetGroupResponse[] = [
     { name: "coder_set", sets: [set("anna", [1, 2]), set("bob", [2, 3])] },
@@ -25,30 +25,5 @@ describe("assigning units without a value", () => {
     expect(unitsWithoutValue(units, groups, "coder_set")).toEqual([5, 6, 7, 8]);
     expect(unitsWithoutValue(units, groups, "part_set")).toEqual([2, 3, 5, 6, 7, 8]);
     expect(unitsWithoutValue(units, groups, "framing")).toEqual([1, 2, 3, 5, 6, 7, 8]);
-  });
-
-  it("gives them to the coders, keeping what each has", () => {
-    const sets = groups[0].sets;
-    const one = assignWithoutValue("coder_set", sets, [5, 6, 7, 8], { seed: 1 });
-    expect(one.map((s) => s.unitIds.slice(0, 2))).toEqual([
-      [1, 2],
-      [2, 3],
-    ]);
-    // One coder each, evenly; unit 1 (one coder) gets no second one
-    expect(one.flatMap((s) => s.unitIds.slice(2)).sort()).toEqual([5, 6, 7, 8]);
-    expect(one.map((s) => s.unitIds.length)).toEqual([4, 4]);
-    const two = assignWithoutValue("coder_set", sets, [5, 6], { perUnit: 2, seed: 1 });
-    expect(two.map((s) => s.unitIds)).toEqual([
-      [1, 2, 5, 6],
-      [2, 3, 5, 6],
-    ]);
-  });
-
-  it("spreads them over a column's values, at the end of ordered sets", () => {
-    const next = assignWithoutValue("part_set", [set("pre", [1], true), set("post", [9, 10])], [2, 3, 5], { seed: 2 });
-    expect(next[0].unitIds[0]).toBe(1);
-    expect(next[1].unitIds.slice(0, 2)).toEqual([9, 10]);
-    expect(next.map((s) => s.unitIds.length)).toEqual([3, 3]);
-    expect(next.flatMap((s) => s.unitIds).sort((a, b) => a - b)).toEqual([1, 2, 3, 5, 9, 10]);
   });
 });

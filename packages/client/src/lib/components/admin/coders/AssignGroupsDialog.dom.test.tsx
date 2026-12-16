@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import type { SetGroupResponse, SetGroupWrite } from "@annotinder/contracts";
+import type { DivideUnits, SetGroupResponse } from "@annotinder/contracts";
 import { AssignGroupsDialog } from "./AssignGroupsDialog";
 import { clientWith, STUDY_KEY, withCache } from "./codersPageFixtures";
 
-// Dividing the units into a group set's groups at random
-// (`PUT /study/:id/sets/:column`); test units are for every group.
+// Dividing the units into a group set's groups with the Units page's
+// "Make groups" (`POST /study/:id/sets/:column/divide`); the server leaves
+// the test units out.
 
 afterEach(cleanup);
 
@@ -14,12 +15,13 @@ const UNITS = [1, 2, 3, 4, 5].map((id) => ({ id }));
 const TESTS: SetGroupResponse = { name: "test_set", sets: [{ name: "test", unitIds: [5], ordered: false }] };
 
 function dialog(groupSets: SetGroupResponse[] = []) {
-  const putSetGroup = vi.fn<(group: string, body: SetGroupWrite) => Promise<void>>(async () => {});
-  const deleteSetGroup = vi.fn(async () => {});
+  const divideUnits = vi.fn<(group: string, body: DivideUnits) => Promise<{ units: number }>>(async () => ({
+    units: 4,
+  }));
   const onClose = vi.fn();
   withCache(
     <AssignGroupsDialog
-      client={clientWith({ putSetGroup, deleteSetGroup })}
+      client={clientWith({ divideUnits })}
       groupSets={groupSets}
       onOpenUnits={() => {}}
       onClose={onClose}
@@ -32,43 +34,45 @@ function dialog(groupSets: SetGroupResponse[] = []) {
       ],
     ],
   );
-  return { putSetGroup, deleteSetGroup, onClose };
+  return { divideUnits, onClose };
 }
 
 describe("assigning groups", () => {
-  it("divides the units but the test units over named groups of a new group set", async () => {
-    const { putSetGroup, onClose } = dialog();
-    fireEvent.change(screen.getByRole("textbox", { name: "The groups' names" }), { target: { value: "pos\nneg" } });
-    expect(screen.getByText(/Makes pos \(2\), neg \(2\), at random/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Make the groups" }));
-    await waitFor(() => expect(putSetGroup).toHaveBeenCalled());
-    const [group, body] = putSetGroup.mock.calls[0]!;
+  it("divides all units over named groups of a new group set", async () => {
+    const { divideUnits, onClose } = dialog();
+    fireEvent.change(screen.getByRole("textbox", { name: "Names" }), { target: { value: "pos\nneg" } });
+    fireEvent.click(screen.getByRole("button", { name: "Make groups" }));
+    await waitFor(() => expect(divideUnits).toHaveBeenCalled());
+    const [group, body] = divideUnits.mock.calls[0]!;
     expect(group).toBe("group");
-    expect(body.sets.map((s) => s.name)).toEqual(["pos", "neg"]);
-    expect(body.sets.flatMap((s) => s.unitIds).sort()).toEqual([1, 2, 3, 4]);
+    expect(body).toMatchObject({ units: { from: "all" }, sets: ["pos", "neg"], perUnit: 1 });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it("a number of groups, each unit in two; a group set's name must be a field name", () => {
-    dialog();
-    fireEvent.change(screen.getByRole("textbox", { name: "Its name (as in $coder.groups.name)" }), {
-      target: { value: "1x" },
-    });
+  it("a number of groups, each unit in two; a group set's name must be a field name", async () => {
+    const { divideUnits } = dialog();
+    const name = screen.getByRole("textbox", { name: "Its name (as in $coder.groups.name)" });
+    fireEvent.change(name, { target: { value: "1x" } });
     expect(screen.getByText(/The group set's name:/)).toBeTruthy();
-    fireEvent.change(screen.getByRole("textbox", { name: "Its name (as in $coder.groups.name)" }), {
-      target: { value: "arm" },
-    });
-    fireEvent.click(screen.getByRole("radio", { name: /A number of groups/ }));
+    fireEvent.change(name, { target: { value: "arm" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: "Number of groups" }), { target: { value: "3" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: "Groups per unit" }), { target: { value: "2" } });
-    expect(screen.getByText(/Makes g1 \(\d\), g2 \(\d\), g3 \(\d\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Make groups" }));
+    await waitFor(() =>
+      expect(divideUnits).toHaveBeenCalledWith(
+        "arm",
+        expect.objectContaining({ sets: ["g1", "g2", "g3"], perUnit: 2 }),
+      ),
+    );
   });
 
-  it("replaces an existing group set's groups, or removes it", async () => {
+  it("divides over an existing group set, stratified by a column", async () => {
     const tone: SetGroupResponse = { name: "tone", sets: [{ name: "a", unitIds: [1], ordered: false }] };
-    const { deleteSetGroup } = dialog([tone]);
-    expect(screen.getByRole("button", { name: "Replace the groups" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Remove group set tone" }));
-    await waitFor(() => expect(deleteSetGroup).toHaveBeenCalledWith("tone"));
+    const { divideUnits } = dialog([tone]);
+    expect(screen.getByRole("combobox", { name: "Group set" })).toHaveProperty("value", "tone");
+    fireEvent.click(screen.getByRole("button", { name: "Make groups" }));
+    await waitFor(() =>
+      expect(divideUnits).toHaveBeenCalledWith("tone", expect.objectContaining({ sets: ["g1", "g2"] })),
+    );
   });
 });

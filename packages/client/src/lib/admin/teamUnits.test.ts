@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignmentWith, changeList, changeText, distributed, withChange, type AssignData } from "./teamUnits";
+import { assignmentWith, changeList, changeText, withChange, type AssignData } from "./teamUnits";
 
 /** Six units, the sixth a test unit; anna has units 1 and 2 and coded 1. */
 const data = (extra: Partial<AssignData> = {}): AssignData => ({
@@ -32,13 +32,6 @@ describe("a team's units on the Coders page", () => {
       { coder: "anna", units: -1 },
     ]);
     expect(withChange(changes, "bob", -2).has("bob")).toBe(false);
-  });
-
-  it("distributes the units left over the chosen coders, on top of the changes, keeping to the coders per unit", () => {
-    expect(Object.fromEntries(distributed(data(), new Map(), ["anna", "bob"], "fewest"))).toEqual({ anna: 1, bob: 2 });
-    expect(Object.fromEntries(distributed(data(), new Map([["bob", 1]]), ["bob"], "evenly"))).toEqual({ bob: 3 });
-    const two = data({ perUnit: 2 });
-    expect(Object.fromEntries(distributed(two, new Map(), ["anna", "bob"], "evenly"))).toEqual({ anna: 3, bob: 5 });
   });
 
   it("writes a change as +n or −n", () => {

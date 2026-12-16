@@ -321,8 +321,7 @@ divide the units into groups, to analyse or control for the units a coder
 gets. A group set is a set column of the units without a role (any field
 name): each value is a group, a unit can be in several groups, and a unit
 without a value is for every group. The researcher makes them from a
-column of the units (§6.4) or divides the units at random on the Coders page (contracts
-`divideIntoGroups`). Only a crowd has group sets (`PUT` of a team's 400; a
+column of the units (§6.4) or divides the units (§6.4, "Dividing units"). Only a crowd has group sets (`PUT` of a team's 400; a
 deploy error `groups_in_team`).
 
 - A coder gets a group in each group set at their first unit block, so
@@ -610,8 +609,21 @@ that becomes a normal unit keeps its coders: each coder who coded it gets
 it in their `coder_set`, also past the coders per unit
 (`changeTestUnits`, on every change to `test_set`). Saving writes the draft; deploying applies it. Switching a team
 between `own` and `divided` rewrites the draft `coder_set` to the units
-each coder coded. The Units page's split tooling makes `part_set`
-(`splitIntoSets`); a crowd's group sets are made on the Coders page (§6.1).
+each coder coded. **Import assignments**
+(`POST /study/:id/coders/assignments`, server `shared/importAssignments.ts`)
+replaces the draft `coder_set` from rows of unit id, coder email address
+and optional order.
+
+**Dividing units** (`POST /study/:studyId/sets/:group/divide`, server
+`shared/divideUnits.ts`, contracts `divideUnits.ts`): units (all, by id,
+or those a filter finds: contracts `unitFilter.ts`, done in SQL by
+`shared/unitFilter.ts`) are divided over a column's sets: the parts, a
+crowd's groups (test units aside), or the coders of `coder_set` (through
+`Assignment.distribute`, mode `own` only, never past the coders per
+unit). Order-by columns give the units their order, and the sets become
+ordered; without, the units are shuffled. Stratify-by columns spread the
+units of each combination of values evenly over the sets. The units
+divided leave the column's other sets; the rest of the column stays.
 
 **Deploy checks** (server `shared/deployChecks.ts`, `assignmentChecks`):
 
@@ -1005,8 +1017,9 @@ transaction.
 | `contracts/src/studyKind.ts` | who the coders are (`StudyKindSchema`: team or crowd), how a coder came in (`JoinedBySchema`, `signsIn`) |
 | `contracts/src/design/session.ts` | the Study entry: URL parameters, normal end, display; the participant id's URL parameter (`ParticipantParamSchema`) |
 | `contracts/src/design/references.ts`, `condition.ts` | `$unit`/`$var`/`$session` references, templates, conditions, helpers |
-| `contracts/src/sets.ts` | role columns (`coder_set`, `part_set`, `test_set`), `setsFromColumn`, `unitAssigned`, `distributeUnits`, `splitIntoSets` |
-| `contracts/src/groups.ts` | a crowd's group sets: a coder's groups in the session's values, `divideIntoGroups` |
+| `contracts/src/sets.ts` | role columns (`coder_set`, `part_set`, `test_set`), `setsFromColumn`, `unitAssigned`, `addToSets` |
+| `contracts/src/divideUnits.ts`, `unitFilter.ts` | dividing units over sets (order, strata), the Units page's filter |
+| `contracts/src/groups.ts` | a crowd's group sets: a coder's groups in the session's values |
 | `contracts/src/deployment.ts` | deployment, reset, status and preview schemas |
 | `contracts/src/endpoints/` | the API registries ([docs/api](api/README.md)) |
 | `server/src/app.ts` | the Hono app: all APIs under `/api`, the error response, `/api/health` and `/api/ready`, plus the built client (`ANNOTINDER_CLIENT_DIR`) |

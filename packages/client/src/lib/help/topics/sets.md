@@ -61,27 +61,41 @@ coders**; then make the sets again. AnnoTinder keeps the coders by id.
 On **Units**, each set column has a row with its label, sets and counts;
 click a set to see its units. The table shows each unit's sets.
 
+**Filter** next to the sets finds units by a column: **is** a value
+(empty: units without one), **contains** a text (capitals don't matter),
+or **from … to** for numbers. With several conditions a unit meets them
+all; with a set shown, its units that meet them.
+
 ## Making them in AnnoTinder
 
 **Create special set…** on **Units** makes any of them (or **From a
-column**, above):
+column**, above). One dialog is behind **Distribute units over coders**
+(a team's coder set), **Make groups** (a crowd's group set) and **Split
+into parts** (the part set):
 
-- **Coder set**: opens the **Coders** page, where **+**, **−** and
-  **Distribute units** assign the units to the coders who sign in (see
-  [Assigning units](coders-and-progress.md#assigning-units)).
-- **Part set**: a number of values (`part1`, `part2`, ...) or names, one
-  per line (`pre`, `post`). Units are shuffled and divided evenly (also
-  **Make a part set…** in the form of unit questions).
-- A crowd's **group sets** are made on **Coders** (**Assign groups…**).
-- **Test set**: a number of units everyone codes, practice and check
-  units: the units with the most coders (practice units in the order
-  taken). Or change a unit's **Kind…** in its menu on **Units** (see
-  [Test units](special-units.md)).
+- **Which units**: all, the selected units, the units of the filter, or
+  (when the column exists) the units without a value in it.
+- **Over**: the coders who sign in (on **Coders**, the selected coders),
+  never more than the coders per unit, **Divide evenly** or **Fewest
+  uncoded first**; a group set (one there is, or a new one) and its
+  groups, by name or number (`g1`, `g2`, …), and groups per unit; or the
+  parts, by name (`pre`, `post`) or number (`part1`, `part2`, …).
+- **Order by**: columns that give the units their order, the first
+  deciding first; each set keeps it. Without, the units are shuffled.
+- **Stratify by**: columns whose values spread as evenly as possible over
+  the coders or groups; each part gets the same mix. Several columns
+  stratify by their combinations.
 
-If the column exists, making it again overwrites it, after asking. For a
-part set you can instead **Assign units without a value,
-keep the rest**: units with no value that aren't test units get one,
-spread evenly over its values, at random. Every current value stays.
+The units divided leave the column's other sets; every other unit keeps
+its sets. A set they leave empty goes. Test units are for every group,
+and no coder's own. **Split into parts…** is also in the form of a unit
+block.
+
+**Test set**: a number of units everyone codes, practice and check
+units: the units with the most coders (practice units in the order
+taken). Or change a unit's **Kind…** in its menu on **Units** (see
+[Test units](special-units.md)). If it exists, making it again
+overwrites it, after asking.
 
 ## Adding units later
 
@@ -107,8 +121,8 @@ differs), and how many units no coder has. Units a coder coded always stay their
   them first: a unit they were sent may be on their screen). A coder who
   coded nothing leaves the coder set (they can't start a session).
 - **+** and **−** in a coder's **Uncoded** cell add units or take uncoded
-  units away, and **Distribute units over the selected coders** gives out
-  every unit that can still take a coder; **Save** writes them (see
+  units away; **Save** writes them. **Distribute units over the selected
+  coders** opens the dialog above for them (see
   [Assigning units](coders-and-progress.md#assigning-units)). Units a
   coder coded stay theirs.
 

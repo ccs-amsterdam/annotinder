@@ -1,19 +1,21 @@
 import { useMemo, useState } from "react";
 import { Gauge, Loader2 } from "lucide-react";
-import { coderLabel, type Assignment, type CoderResponse, type DistributeWay } from "@annotinder/contracts";
+import { coderLabel, type Assignment, type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDistributionQuery } from "../../../admin/queries";
-import { distributed, withChange, type AssignData } from "../../../admin/teamUnits";
+import { withChange, type AssignData } from "../../../admin/teamUnits";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DivideUnitsDialog } from "../units/divide/DivideUnitsDialog";
+import { ImportAssignmentsDialog } from "./ImportAssignmentsDialog";
 import { CodersSection, type CoderExtras } from "./CodersSection";
 import { UncodedCell } from "./UncodedCell";
 import { useAssignData, useDefaultMax, usePreview, type AssignDraft } from "./useAssignDraft";
 
 /**
  * A team's coders list (docs/client.md §7, "Coders"): with "I assign
- * them", each coder's uncoded units with − and + (a draft until Save) and
- * "Distribute units"; with units divided automatically, each coder's most
+ * them", each coder's uncoded units with − and + (a draft until Save),
+ * "Distribute units" (the Units page's dialog, over the selected coders)
+ * and "Import assignments…"; with units divided automatically, each coder's most
  * units and "Set a custom max".
  */
 export function TeamCodersSection({ client, draft }: { client: ResearcherApi; draft: AssignDraft }) {
@@ -44,33 +46,48 @@ function AssigningCoders({ client, draft }: { client: ResearcherApi; draft: Assi
         ),
       },
       sortValues: { uncoded: (c) => preview.uncoded(c.coder) },
-      above: (selected) => <AssignBar data={data} preview={preview} draft={draft} selected={selected} />,
+      above: (selected) => (
+        <AssignBar client={client} data={data} preview={preview} draft={draft} selected={selected} />
+      ),
     };
-  }, [data, preview, draft]);
+  }, [client, data, preview, draft]);
   return <CodersSection client={client} extras={extras} />;
 }
 
-/** Above the coders: "Distribute units over the selected coders", and while there are changes, Save and Revert. */
+/**
+ * Above the coders: "Distribute units over the selected coders" (the
+ * Units page's dialog; not while the page has unsaved changes), "Import
+ * assignments…", and while there are changes, Save and Revert.
+ */
 function AssignBar({
+  client,
   data,
   preview,
   draft,
   selected,
 }: {
+  client: ResearcherApi;
   data: AssignData;
   preview: Assignment;
   draft: AssignDraft;
   selected: CoderResponse[];
 }) {
+  const [open, setOpen] = useState<"distribute" | "import" | null>(null);
   const coders = selected.length > 0 ? selected.map((c) => c.coder) : data.coders;
-  const distribute = (way: DistributeWay) => draft.setChanges(distributed(data, draft.changes, coders, way));
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <DistributeButton
-        count={selected.length > 0 ? `${selected.length}` : "all"}
-        disabled={!coders.some((c) => preview.canAdd(c))}
-        onDistribute={distribute}
-      />
+      <Button
+        size="xs"
+        variant="outline"
+        disabled={draft.dirty || !coders.some((c) => preview.canAdd(c))}
+        title={draft.dirty ? "Save or revert your changes first" : undefined}
+        onClick={() => setOpen("distribute")}
+      >
+        Distribute units over the selected coders ({selected.length > 0 ? selected.length : "all"})
+      </Button>
+      <Button size="xs" variant="outline" disabled={draft.dirty} onClick={() => setOpen("import")}>
+        Import assignments…
+      </Button>
       {draft.dirty && (
         <span role="status" className="flex flex-wrap items-center gap-2">
           <span className="text-muted-foreground">
@@ -86,57 +103,16 @@ function AssignBar({
         </span>
       )}
       {draft.error && <span className="text-xs text-destructive">{draft.error.message}</span>}
+      {open === "distribute" && (
+        <DivideUnitsDialog
+          client={client}
+          target="coders"
+          from={{ coders: selected.map((c) => c.coder) }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open === "import" && <ImportAssignmentsDialog client={client} onClose={() => setOpen(null)} />}
     </div>
-  );
-}
-
-const WAYS: { way: DistributeWay; label: string; text: string }[] = [
-  { way: "evenly", label: "Divide evenly", text: "Each coder gets as many new units as the others." },
-  {
-    way: "fewest",
-    label: "Fewest uncoded first",
-    text: "Units go first to the coders with the fewest uncoded units left.",
-  },
-];
-
-/** "Distribute units over the selected coders (n)": every unit that can still take a coder, the way chosen in its popover. */
-function DistributeButton({
-  count,
-  disabled,
-  onDistribute,
-}: {
-  count: string;
-  disabled: boolean;
-  onDistribute: (way: DistributeWay) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button size="xs" variant="outline" disabled={disabled}>
-          Distribute units over the selected coders ({count})
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" aria-label="How to distribute units" className="flex w-72 flex-col gap-1 text-sm">
-        {WAYS.map(({ way, label, text }) => (
-          <button
-            key={way}
-            type="button"
-            className="flex flex-col items-start rounded-md p-2 text-left hover:bg-muted"
-            onClick={() => {
-              onDistribute(way);
-              setOpen(false);
-            }}
-          >
-            <span className="font-medium">{label}</span>
-            <span className="text-xs text-muted-foreground">{text}</span>
-          </button>
-        ))}
-        <p className="px-2 pt-1 text-xs text-muted-foreground">
-          Each unit keeps to the coders per unit. The changes are a draft until you save them.
-        </p>
-      </PopoverContent>
-    </Popover>
   );
 }
 

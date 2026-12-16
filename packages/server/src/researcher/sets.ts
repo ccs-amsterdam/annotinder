@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { SetGroupWriteSchema, SetsFromColumnSchema, TEST_SET } from "@annotinder/contracts";
+import { DivideUnitsSchema, SetGroupWriteSchema, SetsFromColumnSchema, TEST_SET } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser } from "./auth.js";
@@ -7,6 +7,7 @@ import { deleteSetGroup, groupInUse, listSetGroups, putSetGroup, putSetGroupFrom
 import { signInCoders } from "../shared/studyCoders.js";
 import { parseJson } from "../shared/request.js";
 import { changeTestUnits } from "../shared/coderAssignment.js";
+import { divideUnitsInto } from "../shared/divideUnits.js";
 
 // The set columns (docs/architecture.md §6): the draft's.
 // Coders and links get them when they are deployed (docs/architecture.md §8.4).
@@ -39,6 +40,15 @@ export function sets(server: Server): Hono<Env> {
     );
     const stored = (await listSetGroups(db, studyId)).find((g) => g.name === group) ?? { name: group, sets: [] };
     return c.json(stored);
+  });
+
+  // Units divided over a column's sets (or the coders of the coder set), ordered and stratified by columns
+  app.post("/study/:studyId/sets/:group/divide", requireStudyUser(server, "WRITE"), async (c) => {
+    const body = await parseJson(c, DivideUnitsSchema);
+    const studyId = c.get("studyId");
+    const group = c.req.param("group")!;
+    const units = await db.transaction((tx) => divideUnitsInto(tx, studyId, group, body));
+    return c.json({ units });
   });
 
   app.delete("/study/:studyId/sets/:group", requireStudyUser(server, "WRITE"), async (c) => {

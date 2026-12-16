@@ -1,16 +1,27 @@
 import { Hono } from "hono";
 import type { Server, Env } from "../context.js";
-import { UnitFiltersSchema } from "@annotinder/contracts";
+import { UnitFilterParamSchema, UnitFiltersSchema, type UnitPage } from "@annotinder/contracts";
+import type { Db } from "../db/index.js";
 import { requireStudyUser } from "./auth.js";
 import { parseQuery } from "../shared/request.js";
 import { listSetGroups } from "../shared/sets.js";
+import { filteredUnitIds } from "../shared/unitFilter.js";
 import { draftUnits, toUnitResponse, unitCount } from "../shared/units.js";
 
 const MAX_PAGE = 200;
 
+/** A page of these units, in this order, and how many they are. */
+async function pageOfUnits(db: Db, studyId: number, all: number[], offset: number, limit: number): Promise<UnitPage> {
+  const ids = all.slice(offset, offset + limit);
+  const rows = ids.length ? await draftUnits(db, studyId, { ids }) : [];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return { total: all.length, units: ids.flatMap((id) => (byId.has(id) ? [toUnitResponse(byId.get(id)!)] : [])) };
+}
+
 // Static path: mounted before units.$id.ts so `/study/:studyId/units/page` is not read as a unit id.
 // A page of the draft's units with data: all by id, the ones with the researcher's unit ids
-// given (`units`, repeated), or one set's (`column`, `set`) in its order.
+// given (`units`, repeated), or one set's (`column`, `set`) in its order; with `filter`
+// (JSON, contracts unitFilter.ts) only those whose columns meet it.
 export function unitsPage(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -22,24 +33,26 @@ export function unitsPage(server: Server): Hono<Env> {
     const column = c.req.query("column");
     const setName = c.req.query("set");
 
-    const { units: externalIds } = parseQuery(c, UnitFiltersSchema.pick({ units: true }).passthrough());
+    const { units: externalIds, filter = [] } = parseQuery(
+      c,
+      UnitFiltersSchema.pick({ units: true }).extend({ filter: UnitFilterParamSchema.optional() }).passthrough(),
+    );
     if (externalIds) {
       const rows = await draftUnits(db, studyId, { externalIds });
       return c.json({ total: rows.length, units: rows.slice(offset, offset + limit).map(toUnitResponse) });
     }
-    if (!column || !setName) {
+    const set =
+      column && setName
+        ? (await listSetGroups(db, studyId)).find((g) => g.name === column)?.sets.find((s) => s.name === setName)
+        : undefined;
+    if (column && setName && !set) return c.json({ error: `Set '${setName}' of column '${column}' not found` }, 404);
+    if (filter.length === 0 && !set) {
       const rows = await draftUnits(db, studyId, { limit, offset });
       return c.json({ total: await unitCount(db, studyId), units: rows.map(toUnitResponse) });
     }
-    const set = (await listSetGroups(db, studyId)).find((g) => g.name === column)?.sets.find((s) => s.name === setName);
-    if (!set) return c.json({ error: `Set '${setName}' of column '${column}' not found` }, 404);
-    const ids = set.unitIds.slice(offset, offset + limit);
-    const rows = ids.length ? await draftUnits(db, studyId, { ids }) : [];
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    return c.json({
-      total: set.unitIds.length,
-      units: ids.flatMap((id) => (byId.has(id) ? [toUnitResponse(byId.get(id)!)] : [])),
-    });
+    const matching = filter.length > 0 ? new Set(await filteredUnitIds(db, studyId, filter)) : null;
+    const ids = set ? set.unitIds.filter((id) => !matching || matching.has(id)) : [...matching!];
+    return c.json(await pageOfUnits(db, studyId, ids, offset, limit));
   });
 
   return app;

@@ -16,7 +16,8 @@ import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSche
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
 import { SetGroupResponseSchema, SetGroupWriteSchema, SetsFromColumnSchema } from "../sets.js";
 import { DistributionResponseSchema, DistributionWriteSchema } from "../distribution.js";
-import { CoderUnitsAssignSchema } from "../assignUnits.js";
+import { AssignmentsImportSchema, CoderUnitsAssignSchema } from "../assignUnits.js";
+import { DivideUnitsResultSchema, DivideUnitsSchema } from "../divideUnits.js";
 import {
   CoderProgressSchema,
   CoderDeletionsQuerySchema,
@@ -318,7 +319,10 @@ export const researcherEndpoints = {
     request: UnitsSpecSchema,
     response: z.array(UnitFieldSchema),
   },
-  /** Query: `offset`, `limit` (max 200), and `column` (a column with a role) with `set` (that set's units, in its order). */
+  /**
+   * Query: `offset`, `limit` (max 200), `column` (a set column) with `set` (that set's units, in its order),
+   * and `filter` (JSON, `UnitFilterSchema`: the units whose columns meet every condition).
+   */
   listUnitPage: { method: "GET", path: "/study/:studyId/units/page", request: z.void(), response: UnitPageSchema },
   getUnit: { method: "GET", path: "/study/:studyId/units/:id", request: z.void(), response: UnitResponseSchema },
   createUnits: {
@@ -356,6 +360,18 @@ export const researcherEndpoints = {
     path: "/study/:studyId/sets/:group/from-column",
     request: SetsFromColumnSchema,
     response: SetGroupResponseSchema,
+  },
+  /**
+   * Divides units (all, by id, or a filter's) over sets of a column (contracts divideUnits.ts): a part set,
+   * a crowd's group set, or the coders of `coder_set` (a team whose draft says the researchers assign the
+   * units: 409 `not_assigning` otherwise; never past the coders per unit). Optionally ordered and stratified
+   * by columns. The units divided leave the column's other sets; the rest stays.
+   */
+  divideUnits: {
+    method: "POST",
+    path: "/study/:studyId/sets/:group/divide",
+    request: DivideUnitsSchema,
+    response: DivideUnitsResultSchema,
   },
   deleteSetGroup: { method: "DELETE", path: "/study/:studyId/sets/:group", request: z.void(), response: z.void() },
 
@@ -429,6 +445,17 @@ export const researcherEndpoints = {
     method: "POST",
     path: "/study/:studyId/coders/assign",
     request: CoderUnitsAssignSchema,
+    response: z.void(),
+  },
+  /**
+   * "Import assignments" (WRITE): rows of unit id, coder email address and optionally order; replaces the
+   * draft's coder set. 400 `unknown_coders` (with `coders`) for addresses without a coder who signs in,
+   * 400 for unknown unit ids; 204 when done.
+   */
+  importAssignments: {
+    method: "POST",
+    path: "/study/:studyId/coders/assignments",
+    request: AssignmentsImportSchema,
     response: z.void(),
   },
   /** Per coder id: the units they answered, and the ones they were sent but didn't answer (coders.ts). */

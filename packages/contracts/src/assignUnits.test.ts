@@ -64,13 +64,26 @@ describe("assigning units to a team's coders", () => {
 
   it("distributes every unit that can take a coder: evenly, or to the fewest uncoded first", () => {
     const evenly = assignment({ sets: { anna: [1, 2], bob: [] } });
-    expect(Object.fromEntries(evenly.distribute(["anna", "bob"], "evenly"))).toEqual({ anna: 2, bob: 2 });
+    expect(Object.fromEntries(evenly.distribute(units, ["anna", "bob"], "evenly"))).toEqual({ anna: 2, bob: 2 });
     const fewest = assignment({ sets: { anna: [1, 2], bob: [] } });
-    expect(Object.fromEntries(fewest.distribute(["anna", "bob"], "fewest"))).toEqual({ anna: 1, bob: 3 });
+    expect(Object.fromEntries(fewest.distribute(units, ["anna", "bob"], "fewest"))).toEqual({ anna: 1, bob: 3 });
     expect(fewest.rows()).toEqual([
       { coders: 0, unassigned: 0, assigned: 0, done: 0 },
       { coders: 1, unassigned: 0, assigned: 6, done: 0 },
     ]);
+  });
+
+  it("distributes only the units given, in their order, spreading each stratum over the coders", () => {
+    const a = assignment({ sets: { anna: [], bob: [] } });
+    // Units 1 to 4 are "a", 5 and 6 "b"
+    const stratum = (unit: number) => (unit <= 4 ? "a" : "b");
+    expect(Object.fromEntries(a.distribute([1, 2, 3, 5, 6], ["anna", "bob"], "evenly", stratum))).toEqual({
+      anna: 3,
+      bob: 2,
+    });
+    expect(setOf(a, "anna")).toEqual([1, 3, 6]);
+    expect(setOf(a, "bob")).toEqual([2, 5]);
+    expect(a.uncoded("anna") + a.uncoded("bob")).toBe(5);
   });
 
   it("counts the units per number of coders: unassigned, assigned, and done by all their coders", () => {

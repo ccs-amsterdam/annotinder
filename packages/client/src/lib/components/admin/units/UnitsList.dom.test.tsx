@@ -7,6 +7,7 @@ import type { SetGroupResponse, UnitField, UnitResponse } from "@annotinder/cont
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { Pager } from "../Pager";
 import { UnitsList } from "./UnitsList";
+import { useUnitSelection } from "./useUnitSelection";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 
 afterEach(() => {
@@ -26,6 +27,12 @@ const unit = (id: number, data: UnitResponse["data"] = {}, coded = false): UnitR
   data,
   coded,
 });
+
+/** The list with its selection, as the Units page keeps it. */
+function ListWithSelection(props: Omit<Parameters<typeof UnitsList>[0], "selection">) {
+  const selection = useUnitSelection(props.units, props.allUnits);
+  return <UnitsList {...props} selection={selection} />;
+}
 
 /** A menu item of a unit's row ("⋯": "Actions for <id>"). */
 function menuItem(externalId: string, item: string) {
@@ -50,7 +57,7 @@ function list(page: UnitResponse[], all: UnitResponse[] = page) {
   const ui = (units: UnitResponse[]) => (
     <QueryClientProvider client={new QueryClient()}>
       <ConfirmProvider>
-        <UnitsList
+        <ListWithSelection
           client={client}
           units={units}
           allUnits={all}

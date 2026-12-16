@@ -21,7 +21,8 @@ function page(distribution: Distribution = { mode: "own" }, coders: CoderRespons
   const updateCoders = vi.fn<(body: CodersUpdate) => Promise<{ coders: CoderResponse[] }>>(async () => ({ coders }));
   const putSetGroup = vi.fn(async (group: string) => ({ name: group, sets: [] }));
   const onDirtyChange = vi.fn();
-  const client = clientWith({ assignCoderUnits, updateCoders, putSetGroup });
+  const divideUnits = vi.fn(async () => ({ units: 2 }));
+  const client = clientWith({ assignCoderUnits, updateCoders, putSetGroup, divideUnits });
   withCache(
     <CodersPage
       client={client}
@@ -41,7 +42,7 @@ function page(distribution: Distribution = { mode: "own" }, coders: CoderRespons
       ],
     ],
   );
-  return { assignCoderUnits, updateCoders, putSetGroup, onDirtyChange };
+  return { assignCoderUnits, updateCoders, putSetGroup, divideUnits, onDirtyChange };
 }
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 const row = (name: string) => screen.getAllByRole("row").find((r) => within(r).queryByText(name))!;
@@ -85,20 +86,16 @@ describe("I assign them", () => {
   });
 
   it("distributes the units left over the selected coders (all without a selection), the way chosen", async () => {
-    const { assignCoderUnits } = page();
+    const { divideUnits } = page();
     fireEvent.click(button("Distribute units over the selected coders (all)"));
-    fireEvent.click(await screen.findByRole("button", { name: /Fewest uncoded first/ }));
-    // Bob first (no uncoded units), then one each
-    await waitFor(() => expect(within(row("Bob")).getByText("+1")).toBeTruthy());
-    expect(within(row("Anna")).getByText("+1")).toBeTruthy();
-    fireEvent.click(button("Save"));
+    const dialog = within(await screen.findByRole("dialog", { name: "Distribute units over coders" }));
+    fireEvent.click(dialog.getByRole("radio", { name: /Fewest uncoded first/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Distribute units over coders" }));
     await waitFor(() =>
-      expect(assignCoderUnits).toHaveBeenCalledWith({
-        changes: [
-          { coder: "a1", units: 1 },
-          { coder: "b2", units: 1 },
-        ],
-      }),
+      expect(divideUnits).toHaveBeenCalledWith(
+        "coder_set",
+        expect.objectContaining({ units: { from: "all" }, sets: ["a1", "b2"], way: "fewest" }),
+      ),
     );
   });
 });

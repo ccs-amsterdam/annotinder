@@ -21,6 +21,9 @@ import type {
   StudyHistory,
   CoderUnits,
   CoderUnitsAssign,
+  AssignmentsImport,
+  DivideUnits,
+  DivideUnitsResult,
   ResultsAgreement,
   ResultsAnswers,
   ResultsCoders,
@@ -67,7 +70,7 @@ import type {
   LoginSession,
   StudyTopic,
 } from "@annotinder/contracts";
-import { ResearcherApiError, type ResearcherApi } from "../api/httpResearcherApi";
+import { ResearcherApiError, type ResearcherApi, type UnitPageQuery } from "../api/httpResearcherApi";
 import { coderNames, type CoderNames } from "./coderNames";
 import { usePagedList } from "./usePagedList";
 
@@ -330,10 +333,7 @@ export function useUnitFieldsMutation(client: ResearcherApi): UseMutationResult<
   });
 }
 
-export function useUnitPageQuery(
-  client: ResearcherApi,
-  query: { offset: number; limit: number; column?: string; set?: string },
-): UseQueryResult<UnitPage> {
+export function useUnitPageQuery(client: ResearcherApi, query: UnitPageQuery): UseQueryResult<UnitPage> {
   return useQuery({
     queryKey: [...keys.unitPages(client.studyId), query],
     queryFn: () => client.listUnitPage(query),
@@ -416,6 +416,15 @@ export function usePutSetGroupFromColumnMutation(
   );
 }
 
+/** Divides units over a column's sets or the coder set's coders (the Units page's one dialog). */
+export function useDivideUnitsMutation(
+  client: ResearcherApi,
+): UseMutationResult<DivideUnitsResult, Error, { group: string; body: DivideUnits }> {
+  return useSetGroupMutation(client, ({ group, body }: { group: string; body: DivideUnits }) =>
+    client.divideUnits(group, body),
+  );
+}
+
 export function useDeleteSetGroupMutation(client: ResearcherApi): UseMutationResult<void, Error, string> {
   return useSetGroupMutation(client, (group: string) => client.deleteSetGroup(group));
 }
@@ -437,6 +446,11 @@ export function useCoderSetsUsed(client: ResearcherApi): boolean {
  */
 export function useAssignCoderUnitsMutation(client: ResearcherApi): UseMutationResult<void, Error, CoderUnitsAssign> {
   return useSetGroupMutation(client, (body: CoderUnitsAssign) => client.assignCoderUnits(body));
+}
+
+/** "Import assignments": the draft's coder set from a file. */
+export function useImportAssignmentsMutation(client: ResearcherApi): UseMutationResult<void, Error, AssignmentsImport> {
+  return useSetGroupMutation(client, (body: AssignmentsImport) => client.importAssignments(body));
 }
 
 /** Changes the draft distribution. */

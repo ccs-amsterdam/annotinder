@@ -1,5 +1,10 @@
 import {
   researcherEndpoints,
+  unitFilterParam,
+  type AssignmentsImport,
+  type DivideUnits,
+  type DivideUnitsResult,
+  type UnitFilter,
   type AccountActivityPage,
   type ApiKeyListed,
   type LogPageQuery,
@@ -125,6 +130,15 @@ export class ResearcherApiError extends Error {
 }
 
 /** Why a sensitive action needs signing in again (`ResearcherApiError.stepUp`). */
+/** Which page of units `listUnitPage` reads. */
+export interface UnitPageQuery {
+  offset: number;
+  limit: number;
+  column?: string;
+  set?: string;
+  filter?: UnitFilter;
+}
+
 export type StepUpNeed = "recent" | "secondFactor";
 
 /** A page of a list (contracts paging.ts): the items under `K`; `next` is the `after` of the next page. */
@@ -248,7 +262,8 @@ export interface ResearcherApi {
   getUnitFields(): Promise<UnitField[]>;
   putUnitFields(fields: UnitField[]): Promise<UnitField[]>;
   /** A page of units with data: all units, or one set's (a value of a column with a role) in its order. */
-  listUnitPage(query: { offset: number; limit: number; column?: string; set?: string }): Promise<UnitPage>;
+  /** A page of the units: all, or one set's (`column`, `set`); with `filter`, those whose columns meet it. */
+  listUnitPage(query: UnitPageQuery): Promise<UnitPage>;
   getUnit(id: number): Promise<UnitResponse>;
   createUnits(body: UnitsCreateBody): Promise<UnitResponse[]>;
   deleteUnit(id: number): Promise<void>;
@@ -265,6 +280,8 @@ export interface ResearcherApi {
   putDistribution(body: DistributionWrite): Promise<void>;
   /** Refused (409) while the design uses the column. */
   deleteSetGroup(group: string): Promise<void>;
+  /** Divides units over a column's sets, or the coders of `coder_set` (contracts divideUnits.ts). */
+  divideUnits(group: string, body: DivideUnits): Promise<DivideUnitsResult>;
 
   /**
    * The study's coders by id, with their pseudo-IDs and units, and the units in no
@@ -277,6 +294,8 @@ export interface ResearcherApi {
   updateCoders(body: CodersUpdate): Promise<CodersCreated>;
   /** Adds units to coders or takes uncoded units away, in the draft's coder set, all or nothing (409 when a change doesn't fit). */
   assignCoderUnits(body: CoderUnitsAssign): Promise<void>;
+  /** "Import assignments": replaces the draft's coder set (400 `unknown_coders` for addresses without a coder). */
+  importAssignments(body: AssignmentsImport): Promise<void>;
   /** Changes a coder's name, email address or pseudoId, by id. */
   updateCoder(coder: string, body: CoderPatch): Promise<CoderResponse>;
   /** A page of the coder sessions with their progress, newest first; `q` finds them by their coder (contracts `SessionsQuery`). */
@@ -808,12 +827,13 @@ export class HttpResearcherApi implements ResearcherApi {
     });
   }
 
-  async listUnitPage(query: { offset: number; limit: number; column?: string; set?: string }): Promise<UnitPage> {
+  async listUnitPage(query: UnitPageQuery): Promise<UnitPage> {
     const params = new URLSearchParams({ offset: String(query.offset), limit: String(query.limit) });
     if (query.column && query.set) {
       params.set("column", query.column);
       params.set("set", query.set);
     }
+    if (query.filter && query.filter.length > 0) params.set("filter", unitFilterParam(query.filter));
     return this.request(`${this.studyPath(researcherEndpoints.listUnitPage.path)}?${params}`);
   }
 
@@ -860,6 +880,13 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(
       this.studyPath(researcherEndpoints.putSetGroupFromColumn.path).replace(":group", encodeURIComponent(group)),
       { method: "POST", body: JSON.stringify({ column }) },
+    );
+  }
+
+  async divideUnits(group: string, body: DivideUnits): Promise<DivideUnitsResult> {
+    return this.request(
+      this.studyPath(researcherEndpoints.divideUnits.path).replace(":group", encodeURIComponent(group)),
+      { method: "POST", body: JSON.stringify(body) },
     );
   }
 
@@ -912,6 +939,13 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async assignCoderUnits(body: CoderUnitsAssign): Promise<void> {
     await this.request(this.studyPath(researcherEndpoints.assignCoderUnits.path), {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  async importAssignments(body: AssignmentsImport): Promise<void> {
+    await this.request(this.studyPath(researcherEndpoints.importAssignments.path), {
       method: "POST",
       body: JSON.stringify(body),
     });

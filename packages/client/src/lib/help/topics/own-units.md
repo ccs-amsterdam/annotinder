@@ -26,9 +26,9 @@ for reliability.
    - **Coders per unit**: 1 means no overlap between coders.
    - **Distribute units over the selected coders (all)**, **Divide
      evenly**: every unit gets its coders. Or **+** in a coder's row for
-     a number of units.
-
-   **Save** writes the coder set.
+     a number of units, then **Save**.
+   - Or **Import assignments…**: a CSV file with `id`, `email` and
+     optionally `order`.
 4. **Deploy**. Deploying is refused while a coder in the coder set has no
    email address.
 5. **Links** has the study's one link: send it to all coders. They sign

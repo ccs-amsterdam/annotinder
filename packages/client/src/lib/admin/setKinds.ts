@@ -1,13 +1,9 @@
 import {
-  addToSets,
-  CODER_SET,
-  distributeUnits,
   isRoleColumn,
   TEST_SET,
   type RoleColumn,
   type SetGroupResponse,
   type TestSetType,
-  type UnitSet,
 } from "@annotinder/contracts";
 
 // The units' set columns: those with a role and a crowd's group sets
@@ -54,7 +50,8 @@ export const TEST_LABELS: Record<TestSetType, string> = {
 };
 
 /**
- * The units "Assign units without a value" gives a set column a value:
+ * The units without a value in a set column (the dividing dialog's
+ * "The units without a value"):
  * those with no value in it that aren't test units (in no test set).
  */
 export function unitsWithoutValue(unitIds: number[], groups: SetGroupResponse[], column: string): number[] {
@@ -62,29 +59,4 @@ export function unitsWithoutValue(unitIds: number[], groups: SetGroupResponse[],
     [column, TEST_SET].flatMap((name) => groups.find((g) => g.name === name)?.sets.flatMap((s) => s.unitIds) ?? []),
   );
   return unitIds.filter((id) => !has.has(id));
-}
-
-/**
- * A set column with `units` (units without a value) added and every current
- * assignment kept, shuffled (seeded). A coder set gives each to `perUnit`
- * coders, those with the fewest units first (`distributeUnits` keeping
- * the coders' units); other columns spread them evenly over their values
- * (`addToSets`). New units go at the end of ordered sets.
- */
-export function assignWithoutValue(
-  column: string,
-  sets: UnitSet[],
-  units: number[],
-  options: { perUnit?: number; seed?: number } = {},
-): UnitSet[] {
-  if (column !== CODER_SET) return addToSets(sets, units, "distribute", options.seed);
-  const coders = sets.map((s) => s.name);
-  const given = distributeUnits([...sets.flatMap((s) => s.unitIds), ...units], coders, {
-    perUnit: options.perUnit,
-    seed: options.seed,
-    keep: new Map(sets.map((s) => [s.name, s.unitIds])),
-  }).sets;
-  // Only the new units: units with fewer coders than `perUnit` keep theirs
-  const added = new Set(units);
-  return sets.map((s, i) => ({ ...s, unitIds: [...s.unitIds, ...given[i].units.filter((id) => added.has(id))] }));
 }

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { CODER_SET, PART_SET, TEST_SET, type RoleColumn } from "@annotinder/contracts";
+import { CODER_SET, type UnitFilter } from "@annotinder/contracts";
 import { Upload } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import {
@@ -13,7 +13,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { FieldsPanel } from "./FieldsPanel";
 import { UploadUnits } from "./upload/UploadUnits";
-import { SplitIntoSets, type SplitColumn } from "./SplitIntoSets";
 import { SetsFromColumn } from "./SetsFromColumn";
 import { SetColumnsOffer } from "./SetColumnsOffer";
 import { TestSetDialog } from "./TestSetDialog";
@@ -24,6 +23,10 @@ import { clampOffset, roleCells } from "../../../admin/unitsTable";
 import { Pager } from "../Pager";
 import { SetsBar, type ShownSet } from "./SetsBar";
 import { UnitsList } from "./UnitsList";
+import { UnitsFilter } from "./UnitsFilter";
+import { useUnitSelection } from "./useUnitSelection";
+import { DivideUnitsDialog } from "./divide/DivideUnitsDialog";
+import type { DivideTarget } from "../../../admin/divideUnits";
 
 const PAGE_SIZE = 50;
 
@@ -31,11 +34,13 @@ const PAGE_SIZE = 50;
  * Units and their sets in one place (docs/client.md §7, docs/architecture.md
  * §6): a table of units with a column per field and per set column (coder
  * set, part set, test set, a crowd's group sets). Pick a set to see its
- * units in its order; select units to put them in a set (UnitsList), or
- * create a set column ("Create special set": the coder set dialog, a split
- * into a part set, a test set, or sets from a column of the units). The
- * coders themselves are on the Coders page (`onOpenCoders`): here a line
- * about them, and the units without a coder.
+ * units in its order, and filter the units by their columns; select units
+ * to put them in a set (UnitsList), or create a set column ("Create special
+ * set": the one dialog that distributes units over coders, makes groups or
+ * splits into parts, from all units, the selection or the filter; a test
+ * set; or sets from a column of the units). The coders themselves are on
+ * the Coders page (`onOpenCoders`): here a line about them, and the units
+ * without a coder.
  */
 export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onOpenCoders: () => void }) {
   const fieldsQuery = useUnitFieldsQuery(client);
@@ -43,18 +48,27 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
   const unitsQuery = useUnitsQuery(client);
   const [shownSet, setShownSet] = useState<ShownSet | null>(null);
   const [offset, setOffset] = useState(0);
-  const [panel, setPanel] = useState<"upload" | "fromColumn" | RoleColumn | null>(null);
+  const [panel, setPanel] = useState<"upload" | "fromColumn" | "testSet" | null>(null);
+  const [dividing, setDividing] = useState<DivideTarget | null>(null);
+  const [filter, setFilter] = useState<UnitFilter>([]);
   // The column "Make sets from a column" starts with; after an upload, its columns named like sets
   const [fromField, setFromField] = useState<string | undefined>(undefined);
   const [offered, setOffered] = useState<string[]>([]);
   const crowd = useStudyKind(client) === "crowd";
 
-  const pageQuery = useUnitPageQuery(client, { offset, limit: PAGE_SIZE, column: shownSet?.group, set: shownSet?.set });
+  const pageQuery = useUnitPageQuery(client, {
+    offset,
+    limit: PAGE_SIZE,
+    column: shownSet?.group,
+    set: shownSet?.set,
+    filter,
+  });
   const fields = fieldsQuery.data ?? [];
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
-  const currentSet = shownSet
-    ? (groups.find((g) => g.name === shownSet.group)?.sets.find((s) => s.name === shownSet.set) ?? null)
-    : null;
+  const allUnits = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data]);
+  const pageUnits = useMemo(() => pageQuery.data?.units ?? [], [pageQuery.data]);
+  const selection = useUnitSelection(pageUnits, allUnits);
+  const selectedIds = allUnits.filter((u) => selection.isSelected(String(u.id))).map((u) => u.id);
   const total = pageQuery.data?.total ?? 0;
   // The last page's units were deleted: show the page that is the last one now
   if (pageQuery.data && !pageQuery.isPlaceholderData && offset !== clampOffset(offset, total, PAGE_SIZE))
@@ -73,6 +87,11 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
     setShownSet(next);
     setOffset(0);
     setPanel(null);
+  }
+
+  function changeFilter(next: UnitFilter) {
+    setFilter(next);
+    setOffset(0);
   }
 
   return (
@@ -132,28 +151,28 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
       <SetsBar
         client={client}
         groups={groups}
-        allCount={unitsQuery.data?.length ?? 0}
+        allCount={allUnits.length}
         current={shownSet}
         setLabel={setLabel}
+        crowd={crowd}
         onSelect={selectSet}
-        // The coder set is made on the Coders page
-        onCreate={(column) => (column === CODER_SET ? onOpenCoders() : setPanel(column))}
+        onDivide={setDividing}
+        onTestSet={() => setPanel("testSet")}
         onFromColumn={() => makeSetsFrom()}
         onOpenCoders={onOpenCoders}
-      />
+      >
+        <UnitsFilter fields={fields} filter={filter} onChange={changeFilter} />
+      </SetsBar>
 
-      {panel === PART_SET && (
-        <SplitIntoSets
-          key={panel}
+      {dividing && (
+        <DivideUnitsDialog
           client={client}
-          source={shownSet ? `${setLabel(shownSet.group, shownSet.set)} (${shownSet.group})` : null}
-          unitIds={currentSet ? currentSet.unitIds : (unitsQuery.data ?? []).map((u) => u.id)}
-          groups={groups}
-          column={panel satisfies SplitColumn}
-          onDone={() => setPanel(null)}
+          target={dividing}
+          from={{ selected: selectedIds, filter }}
+          onClose={() => setDividing(null)}
         />
       )}
-      {panel === TEST_SET && <TestSetDialog client={client} groups={groups} onDone={() => setPanel(null)} />}
+      {panel === "testSet" && <TestSetDialog client={client} groups={groups} onDone={() => setPanel(null)} />}
       {panel === "fromColumn" && (
         <SetsFromColumn
           key={fromField}
@@ -168,8 +187,9 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
 
       <UnitsList
         client={client}
-        units={pageQuery.data?.units ?? []}
-        allUnits={unitsQuery.data ?? []}
+        units={pageUnits}
+        allUnits={allUnits}
+        selection={selection}
         fields={fields}
         groups={groups}
         cells={cells}

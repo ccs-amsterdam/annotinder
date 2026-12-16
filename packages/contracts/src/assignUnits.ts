@@ -28,6 +28,23 @@ export const CoderUnitsAssignSchema = z.object({
 });
 export type CoderUnitsAssign = z.infer<typeof CoderUnitsAssignSchema>;
 
+/** One row of an imported assignment: the unit (its id in the units), its coder's email address, and optionally its place in the coder's units. */
+export const AssignmentRowSchema = z.object({
+  id: z.string().min(1).max(1000),
+  email: z.string().min(1).max(320),
+  order: z.number().int().positive().optional(),
+});
+export type AssignmentRow = z.infer<typeof AssignmentRowSchema>;
+
+/**
+ * Body of `POST /study/:studyId/coders/assignments`: "Import assignments",
+ * a file with `id`, `email` and optionally `order`. It replaces the
+ * draft's coder set; a coder's set is ordered when their rows have an
+ * order (all or none).
+ */
+export const AssignmentsImportSchema = z.object({ rows: z.array(AssignmentRowSchema).min(1).max(1_000_000) });
+export type AssignmentsImport = z.infer<typeof AssignmentsImportSchema>;
+
 /** What an assignment starts from. */
 export interface AssignInput {
   /** The units coders can be assigned: the draft's units that aren't test units. */
@@ -146,23 +163,41 @@ export class Assignment {
   }
 
   /**
-   * "Distribute units over these coders": every unit that can still take a
-   * coder goes to them, the way chosen (`DistributeWay`). Returns how many
-   * units each coder got.
+   * "Distribute units over coders": each of these units, in the order
+   * given, to the coders (of `coders`) it still needs, up to `perUnit`.
+   * With `stratum` (per unit, e.g. its values in some columns) a unit goes
+   * to the coder with the fewest units of its stratum from this
+   * distribution, then (and without it, only) the way chosen
+   * (`DistributeWay`). Test units and units a coder has already are
+   * skipped. Returns how many units each coder got.
    */
-  distribute(coders: readonly string[], way: DistributeWay): Map<string, number> {
+  distribute(
+    units: readonly number[],
+    coders: readonly string[],
+    way: DistributeWay,
+    stratum?: (unit: number) => string,
+  ): Map<string, number> {
     const got = new Map(coders.filter((c) => this.sets.has(c)).map((c) => [c, 0]));
     const uncoded = new Map([...got.keys()].map((c) => [c, this.uncoded(c)]));
-    const open = new Set(got.keys());
-    while (open.size > 0) {
-      const turn = way === "evenly" ? [...open] : [fewest(open, uncoded)];
-      for (const coder of turn) {
-        if (!this.addOne(coder)) {
-          open.delete(coder);
-          continue;
-        }
+    const inStratum = new Map<string, number>();
+    const key = (coder: string, unit: number) => `${coder}\n${stratum?.(unit) ?? ""}`;
+    const score = (coder: string, unit: number) => [
+      stratum ? (inStratum.get(key(coder, unit)) ?? 0) : 0,
+      way === "evenly" ? got.get(coder)! : uncoded.get(coder)!,
+    ];
+    for (const unit of units) {
+      if (!this.count.has(unit)) continue;
+      while (this.count.get(unit)! < this.perUnit) {
+        const coder = best(
+          [...got.keys()].filter((c) => !this.sets.get(c)!.has(unit)),
+          (c) => score(c, unit),
+        );
+        if (coder === undefined) break;
+        this.sets.get(coder)!.add(unit);
+        this.move(unit, 1);
         got.set(coder, got.get(coder)! + 1);
         uncoded.set(coder, uncoded.get(coder)! + 1);
+        inStratum.set(key(coder, unit), (inStratum.get(key(coder, unit)) ?? 0) + 1);
       }
     }
     return got;
@@ -224,9 +259,18 @@ export class Assignment {
   }
 }
 
-/** Of these coders, the one with the fewest uncoded units (the first of equals). */
-function fewest(coders: Iterable<string>, uncoded: ReadonlyMap<string, number>): string {
-  let best: string | undefined;
-  for (const coder of coders) if (best === undefined || uncoded.get(coder)! < uncoded.get(best)!) best = coder;
-  return best!;
+/** Of these coders, the one with the lowest score (compared number by number; the first of equals). */
+function best(coders: readonly string[], score: (coder: string) => number[]): string | undefined {
+  let found: string | undefined;
+  let lowest: number[] = [];
+  for (const coder of coders) {
+    const s = score(coder);
+    if (found === undefined || lower(s, lowest)) [found, lowest] = [coder, s];
+  }
+  return found;
 }
+
+const lower = (a: number[], b: number[]) => {
+  const i = a.findIndex((x, j) => x !== b[j]);
+  return i >= 0 && a[i]! < b[i]!;
+};

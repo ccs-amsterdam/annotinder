@@ -13,6 +13,8 @@ const BODY_LIMITS: [path: RegExp, bytes: number][] = [
   // All of a study's units at once: an upload, an imported study, a study from an R or Python recipe
   [/^\/api\/study\/[0-9]+\/units$/, 256 * MB],
   [/^\/api\/study\/(import|from-recipe)$/, 256 * MB],
+  // A coder per unit: as many rows as the units
+  [/^\/api\/study\/[0-9]+\/coders\/assignments$/, 64 * MB],
   // Designs, sets and the rest of the researcher API
   [/^\/api\/study(\/|$)/, 4 * MB],
   // AI assistants (mcp/): a design, or a batch of units

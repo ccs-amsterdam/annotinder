@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fieldNameProblem, isRoleColumn, type SetGroupResponse, type UnitField } from "@annotinder/contracts";
+import { isRoleColumn, type SetGroupResponse, type UnitField } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useCodersQuery, usePutSetGroupFromColumnMutation } from "../../../admin/queries";
 import { setColumnLabel } from "../../../admin/setKinds";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { selectClass } from "@/components/ui/select-class";
 import { HelpButton } from "../../../help/HelpButton";
 import { AddUnknownCoders } from "./AddUnknownCoders";
+import { groupSetNameProblem } from "../../../admin/divideUnits";
 
 /** The choice of a new group set (a crowd's), with its name typed. */
 const NEW_GROUP_SET = "";
@@ -49,7 +50,7 @@ export function SetsFromColumn({
     setNewName(name);
   };
   const target = group === NEW_GROUP_SET ? newName.trim() : group;
-  const nameProblem = group === NEW_GROUP_SET ? newGroupSetProblem(target, choices) : null;
+  const nameProblem = group === NEW_GROUP_SET ? groupSetNameProblem(target, choices) : null;
   const existing = groups.find((g) => g.name === target);
   const unknown = unknownCodersOf(make.error);
 
@@ -124,12 +125,4 @@ export function SetsFromColumn({
       </div>
     </section>
   );
-}
-
-/** Why a new group set can't have this name, or null. */
-function newGroupSetProblem(name: string, taken: readonly string[]): string | null {
-  if (name === "") return "Name the group set";
-  if (taken.includes(name)) return `There is a ${name} already: choose it above`;
-  const problem = fieldNameProblem(name);
-  return problem && `The group set's name: ${problem}`;
 }

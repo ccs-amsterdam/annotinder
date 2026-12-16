@@ -1188,7 +1188,8 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   check with their checks, `unitLoop/TestChecks.tsx`: per question the
   column with its right answers, for practice a message template, "Write
   check answers…") and the **Part** (a value of
-  `part_set`; off without a part set, with "Make a part set…"). How coders
+  `part_set`; off without a part set, with "Split into parts…",
+  `units/divide/SplitIntoPartsButton.tsx`). How coders
   get units is the study's (Settings), not the block's. Folded below
   (`FoldedSection` in `unitLoop/Section.tsx`): "Order" (`architecture.md`
   §6.2).
@@ -1288,16 +1289,23 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   crowd's group sets by name; above 12 sets a column's sets are a
   dropdown); a paged table of units, the role columns tinted and headed by
   their label; pick a value to see its units in order; "Create special
-  set…", a menu of the role columns: the coder set (it opens the Coders
-  page), a split into a part set (`SplitIntoSets.tsx`), a
+  set…", a menu: **Distribute units over coders** (a team), **Make
+  groups** (a crowd) and **Split into parts**, one dialog
+  (`units/divide/DivideUnitsDialog.tsx`, `admin/divideUnits.ts`: which
+  units — all, the selection, the filter, or those without a value in
+  the column — the coders, groups or parts, **Order by** and **Stratify
+  by** columns; `POST /study/:id/sets/:group/divide`, the server divides
+  with contracts `divideUnits.ts`); a
   test set (`TestSetDialog.tsx`, **Assign test units**: counts per
   type, the units with the most coders first, `admin/testUnits.ts`
   `pickTestUnits`; practice units ordered; also from the test units line
   of a team's Coders page). The notice of units without a coder has
-  **Open Coders**. An existing column is overwritten after asking, or
-  (part set) its units without a value that aren't test units
-  get one and the rest stays (`AssignMode.tsx`, `admin/setKinds.ts`
-  `assignWithoutValue`). The table is a list as **Lists** (§7) describes
+  **Open Coders**. Next to the set chips, **Filter**
+  (`units/UnitsFilter.tsx`): conditions on columns (is, contains, from …
+  to), all of which a unit meets, sent as `filter` with the page
+  (contracts `unitFilter.ts`, server `shared/unitFilter.ts`). The page
+  keeps the table's selection (`units/useUnitSelection.ts`) for the
+  dialog. The table is a list as **Lists** (§7) describes
   (`units/UnitsList.tsx`, `units/UnitActions.ts`): a unit's menu has
   **Show**, **Right answers…** (a practice or check unit:
   `UnitAnswersDialog.tsx`, the answer-key dialog of the first unit block
@@ -1383,11 +1391,11 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
      one shows only its coders in the coders table ("The coders in group
      a of tone (3) · Show all coders"). **Assign groups…** / **Reassign
      groups…** (`coders/AssignGroupsDialog.tsx`): make them from a
-     column of the units (on the Units page), or divide
-     the units at random, test units aside (for every group): a group set
-     (new, by a field name, or one to replace), the groups by names or a
-     number (`g1`, `g2`, …), and the groups per unit (contracts
-     `divideIntoGroups`); a group set can also be removed. With several
+     column of the units (on the Units page), or divide the units with
+     the Units page's **Make groups** form (`DivideUnitsForm`), test units
+     aside (for every group): a group set (new, by a field name, or one
+     there is), the groups by names or a number (`g1`, `g2`, …), the
+     groups per unit, order and stratify columns. With several
      group sets, whether each group set or the combinations are balanced
      (`groupBalance`).
   2. **How are units divided?** **Everyone codes all units** or
@@ -1465,9 +1473,14 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `own.codersPerUnit`; and the test units per kind (they are not
   assigned here). The coders table adds **Uncoded** per coder, with a −
   and + popover (`coders/UncodedCell.tsx`: a number, −10/+10, all), and
-  the bar **Distribute units over the selected coders (all)**: divide
-  evenly or fewest uncoded first, never beyond the coders per unit. The
-  changes are a draft in the page (`coders/useAssignDraft.ts`; plain
+  the bar **Distribute units over the selected coders (all)**: the Units
+  page's dialog for those coders (divide evenly or fewest uncoded first,
+  never beyond the coders per unit), saved at once and off while the page
+  has unsaved changes; and **Import assignments…**
+  (`coders/ImportAssignmentsDialog.tsx`, `admin/importAssignments.ts`: a
+  CSV with `id`, `email`, optionally `order`; `POST
+  /study/:id/coders/assignments`; unknown addresses offered as new coders
+  with `AddUnknownCoders`). The + and − changes are a draft in the page (`coders/useAssignDraft.ts`; plain
   functions in `admin/teamUnits.ts` over contracts `Assignment`), shown
   coloured with +n/−n under the number and in the table; **Save** sends
   them in one request (`POST /study/:id/coders/assign`), **Revert**

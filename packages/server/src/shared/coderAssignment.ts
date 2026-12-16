@@ -4,6 +4,7 @@ import {
   TEST_SET,
   ownCodersPerUnit,
   type CoderUnitsAssign,
+  type DistributeWay,
   type DistributionWrite,
   type SetGroupResponse,
 } from "@annotinder/contracts";
@@ -55,10 +56,32 @@ async function draftAssignment(db: Db, studyId: number, perUnit: number): Promis
   });
 }
 
+/** A coder's set to write; without `ordered`, as ordered as their set was. */
+type CoderSet = { name: string; unitIds: number[]; ordered?: boolean };
+
 /** Writes the coder set: the coders with units (a coder without any has no set: not assigned yet). */
-function putCoderSets(db: Db, studyId: number, sets: readonly { name: string; unitIds: number[] }[]): Promise<void> {
-  const kept = sets.filter((s) => s.unitIds.length > 0).map((s) => ({ ...s, ordered: false }));
+async function putCoderSets(db: Db, studyId: number, sets: readonly CoderSet[]): Promise<void> {
+  const before = new Map(columnSets(await listSetGroups(db, studyId), CODER_SET).map((s) => [s.name, s.ordered]));
+  const kept = sets
+    .filter((s) => s.unitIds.length > 0)
+    .map((s) => ({ ...s, ordered: s.ordered ?? before.get(s.name) ?? false }));
   return putSetGroup(db, studyId, CODER_SET, kept);
+}
+
+/** The draft distribution's coders per unit; 409 unless the draft says the researchers assign the units. */
+async function assigningPerUnit(db: Db, studyId: number): Promise<number> {
+  const distribution = await draftDistribution(db, studyId);
+  if (distribution.mode !== "own")
+    throw new HttpError(409, "Units are divided automatically: choose “I assign them” first", "not_assigning");
+  return ownCodersPerUnit(distribution);
+}
+
+/** 404 for coders that aren't the study's coders who sign in. */
+function checkCoders(assignment: Assignment, coders: readonly string[]): void {
+  const known = new Set(assignment.coders);
+  const unknown = [...new Set(coders.filter((c) => !known.has(c)))];
+  if (unknown.length > 0)
+    throw new HttpError(404, `Not coders of this study who sign in: ${unknown.slice(0, 10).join(", ")}`);
 }
 
 /**
@@ -70,14 +93,11 @@ function putCoderSets(db: Db, studyId: number, sets: readonly { name: string; un
  */
 export async function assignCoderUnits(db: Db, studyId: number, { changes }: CoderUnitsAssign): Promise<void> {
   await lockUnits(db, studyId, "write");
-  const distribution = await draftDistribution(db, studyId);
-  if (distribution.mode !== "own")
-    throw new HttpError(409, "Units are divided automatically: choose “I assign them” first", "not_assigning");
-  const assignment = await draftAssignment(db, studyId, ownCodersPerUnit(distribution));
-  const known = new Set(assignment.coders);
-  const unknown = [...new Set(changes.map((c) => c.coder).filter((c) => !known.has(c)))];
-  if (unknown.length > 0)
-    throw new HttpError(404, `Not coders of this study who sign in: ${unknown.slice(0, 10).join(", ")}`);
+  const assignment = await draftAssignment(db, studyId, await assigningPerUnit(db, studyId));
+  checkCoders(
+    assignment,
+    changes.map((c) => c.coder),
+  );
   const short = assignment.apply(changes);
   if (short.length > 0)
     throw new HttpError(
@@ -86,6 +106,32 @@ export async function assignCoderUnits(db: Db, studyId: number, { changes }: Cod
       "assignment_short",
     );
   await putCoderSets(db, studyId, assignment.coderSets());
+}
+
+/**
+ * "Distribute units over coders" (contracts `Assignment.distribute`): the
+ * units, in this order, to these coders, never past the coders per unit;
+ * the draft's coder set keeps the rest. `sorted`: the units of each coder
+ * who got some, in the order their set takes then (an ordered set).
+ * Returns how many units the coders got in all. Run it in a transaction.
+ */
+export async function distributeOverCoders(
+  db: Db,
+  studyId: number,
+  units: readonly number[],
+  coders: readonly string[],
+  options: { way: DistributeWay; stratum?: (unit: number) => string; sorted?: (unitIds: number[]) => number[] },
+): Promise<number> {
+  await lockUnits(db, studyId, "write");
+  const assignment = await draftAssignment(db, studyId, await assigningPerUnit(db, studyId));
+  checkCoders(assignment, coders);
+  const got = assignment.distribute(units, coders, options.way, options.stratum);
+  const { sorted } = options;
+  const sets = assignment
+    .coderSets()
+    .map((s) => (sorted && (got.get(s.name) ?? 0) > 0 ? { ...s, unitIds: sorted(s.unitIds), ordered: true } : s));
+  await putCoderSets(db, studyId, sets);
+  return [...got.values()].reduce((a, b) => a + b, 0);
 }
 
 /**

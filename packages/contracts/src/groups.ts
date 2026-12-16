@@ -1,10 +1,9 @@
 import { z } from "zod";
-import { SetNameSchema, splitIntoSets, type UnitSet } from "./sets.js";
 
 // Group sets (docs/architecture.md §6.1): a crowd's units can have several,
 // each with a name of its own (`framing`, `topic`); its sets are the
 // groups, made from a column of the units (sets.ts `setsFromColumn`) or
-// divided at random. A unit in no group of a group set is for every group
+// divided (divideUnits.ts). A unit in no group of a group set is for every group
 // of it. A coder gets a group in each group set at
 // their first unit block, and their units are those that match their group
 // in every group set where the unit has a value. The design reads a coder's
@@ -35,34 +34,3 @@ export function coderGroups(session: Readonly<Record<string, string>>): Record<s
 /** The names `count` groups get when only their number is given: `g1` .. `gN`. */
 export const numberedGroups = (count: number): string[] =>
   Array.from({ length: Math.max(1, Math.floor(count)) }, (_, i) => `g${i + 1}`);
-
-/** Group names as written in a list (commas or new lines between them): each once, valid as a set's name. */
-export function parseGroupNames(text: string): { names: string[] } | { error: string } {
-  const names = [
-    ...new Set(
-      text
-        .split(/[,\n]/)
-        .map((n) => n.trim())
-        .filter((n) => n !== ""),
-    ),
-  ];
-  const bad = names.find((n) => !SetNameSchema.safeParse(n).success);
-  if (bad !== undefined) return { error: `"${bad}": a group's name has no ; or #` };
-  return names.length > 0 ? { names } : { error: "Name at least one group" };
-}
-
-/**
- * The units divided into groups at random (seeded): every unit in
- * `perUnit` groups (default 1), the groups about equal in size.
- */
-export function divideIntoGroups(
-  unitIds: number[],
-  options: { names: readonly string[]; perUnit?: number; seed?: number },
-): UnitSet[] {
-  return splitIntoSets(unitIds, {
-    sets: options.names.length,
-    names: options.names,
-    perUnit: options.perUnit,
-    seed: options.seed,
-  }).map((s) => ({ name: s.name, unitIds: s.units, ordered: false }));
-}

@@ -1,4 +1,6 @@
-import { CODER_SET, TEST_SET, type RoleColumn, type SetGroupResponse, type TestSetType } from "@annotinder/contracts";
+import { CODER_SET, TEST_SET, type SetGroupResponse, type TestSetType } from "@annotinder/contracts";
+import type { DivideTarget } from "../../../admin/divideUnits";
+import type { ReactNode } from "react";
 import { selectClass } from "@/components/ui/select-class";
 import { chipClass } from "@/components/ui/chip-class";
 import { Sparkles, Trash2, Users } from "lucide-react";
@@ -33,10 +35,13 @@ export function SetsBar({
   allCount,
   current,
   setLabel,
+  crowd,
   onSelect,
-  onCreate,
+  onDivide,
+  onTestSet,
   onFromColumn,
   onOpenCoders,
+  children,
 }: {
   client: ResearcherApi;
   groups: SetGroupResponse[];
@@ -44,12 +49,18 @@ export function SetsBar({
   current: ShownSet | null;
   /** How a set is shown (a coder set's coders by name). */
   setLabel: (group: string, set: string) => string;
+  /** A crowd's study (groups, no coder set). */
+  crowd: boolean;
   onSelect: (set: ShownSet | null) => void;
-  onCreate: (column: RoleColumn) => void;
+  /** Opens the dialog that divides units over coders, groups or parts. */
+  onDivide: (target: DivideTarget) => void;
+  onTestSet: () => void;
   /** Makes sets from a column of the units. */
   onFromColumn: () => void;
   /** Opens the Coders page (the coders, their units and progress). */
   onOpenCoders: () => void;
+  /** Next to "All units": the filter. */
+  children?: ReactNode;
 }) {
   const deleteGroup = useDeleteSetGroupMutation(client);
   const confirm = useConfirm();
@@ -59,8 +70,15 @@ export function SetsBar({
         <button type="button" className={chipClass(current === null)} onClick={() => onSelect(null)}>
           All units <span className="text-muted-foreground">{allCount}</span>
         </button>
+        {children}
         <div className="ml-auto flex gap-1.5">
-          <CreateSetMenu disabled={allCount === 0} onCreate={onCreate} onFromColumn={onFromColumn} />
+          <CreateSetMenu
+            disabled={allCount === 0}
+            crowd={crowd}
+            onDivide={onDivide}
+            onTestSet={onTestSet}
+            onFromColumn={onFromColumn}
+          />
           <HelpButton topic="sets" label="Help: sets" />
         </div>
       </div>

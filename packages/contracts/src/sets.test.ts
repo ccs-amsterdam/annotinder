@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  addToSets,
-  roleColumnProblem,
-  setEntriesOf,
-  setsFromColumn,
-  unitAssigned,
-  splitIntoSets,
-  distributeUnits,
-} from "./sets.js";
+import { addToSets, roleColumnProblem, setEntriesOf, setsFromColumn, unitAssigned } from "./sets.js";
 
 describe("setsFromColumn", () => {
   const unit = (unitId: number, value: unknown) => ({ unitId, externalId: `u${unitId}`, value: value as never });
@@ -58,35 +50,6 @@ describe("setsFromColumn", () => {
   });
 });
 
-describe("splitIntoSets", () => {
-  it("divides the units evenly, reproducibly", () => {
-    const ids = Array.from({ length: 11 }, (_, i) => i + 1);
-    const sets = splitIntoSets(ids, { sets: 4 });
-    expect(sets.map((s) => [s.name, s.units.length])).toEqual([
-      ["s1", 3],
-      ["s2", 3],
-      ["s3", 3],
-      ["s4", 2],
-    ]);
-    expect(new Set(sets.flatMap((s) => s.units)).size).toBe(11);
-    expect(splitIntoSets(ids, { sets: 3, seed: 7 })).toEqual(splitIntoSets(ids, { sets: 3, seed: 7 }));
-    expect(splitIntoSets(ids, { sets: 2, shuffle: false, prefix: "part" })).toMatchObject([
-      { name: "part1", units: [1, 2, 3, 4, 5, 6] },
-      { name: "part2" },
-    ]);
-  });
-
-  it("gives each unit to several sets: coders per unit", () => {
-    const ids = Array.from({ length: 6 }, (_, i) => i + 1);
-    const sets = splitIntoSets(ids, { sets: 3, perUnit: 2, shuffle: false });
-    expect(sets.map((s) => s.units)).toEqual([
-      [1, 3, 4, 6],
-      [1, 2, 4, 5],
-      [2, 3, 5, 6],
-    ]);
-  });
-});
-
 describe("addToSets", () => {
   const sets = [
     { name: "s1", unitIds: [1, 2, 3], ordered: false },
@@ -109,47 +72,6 @@ describe("addToSets", () => {
       ["s5", 2],
       ["s6", 2],
     ]);
-  });
-});
-
-describe("distributeUnits", () => {
-  it("divides the units; as many coders per unit as coders: everyone codes everything", () => {
-    const units = Array.from({ length: 20 }, (_, i) => i + 1);
-    const one = distributeUnits(units, ["a", "b"], { seed: 4 }).sets;
-    expect(one.flatMap((s) => s.units).sort((x, y) => x - y)).toEqual(units);
-    const all = distributeUnits(units, ["a", "b"], { perUnit: 2 }).sets;
-    expect(all.map((s) => s.units.length)).toEqual([20, 20]);
-  });
-
-  it("leaves test units out", () => {
-    const units = Array.from({ length: 10 }, (_, i) => i + 1);
-    const { sets } = distributeUnits(units, ["a", "b"], { testUnits: [1, 2, 3] });
-    expect(sets.flatMap((s) => s.units).sort((x, y) => x - y)).toEqual([4, 5, 6, 7, 8, 9, 10]);
-  });
-
-  const units = Array.from({ length: 12 }, (_, i) => i + 1);
-  const sizes = (sets: { name: string; units: number[] }[]) => sets.map((s) => s.units.length);
-
-  it("gives every unit to perUnit coders, evenly; test units are no coder's own", () => {
-    const { sets } = distributeUnits(units, ["a", "b", "c"], { perUnit: 2, testUnits: [1, 2, 3] });
-    expect(sets.map((s) => s.name)).toEqual(["a", "b", "c"]);
-    expect(sizes(sets)).toEqual([6, 6, 6]);
-    const count = new Map<number, number>();
-    for (const s of sets) for (const u of s.units) count.set(u, (count.get(u) ?? 0) + 1);
-    expect([...count.values()].every((n) => n === 2)).toBe(true);
-  });
-
-  it("keeps the units coders already have, then fills up the rest", () => {
-    const keep = new Map([
-      ["a", [1, 2, 3, 4]],
-      ["gone", [5]],
-    ]);
-    const { sets, kept } = distributeUnits(units, ["a", "b", "c"], { seed: 1, keep });
-    expect(kept).toBe(4);
-    expect(sets[0].units).toEqual(expect.arrayContaining([1, 2, 3, 4]));
-    // One coder per unit: every unit once, about evenly
-    expect(sizes(sets).reduce((x, y) => x + y, 0)).toBe(12);
-    expect(Math.max(...sizes(sets)) - Math.min(...sizes(sets))).toBeLessThanOrEqual(1);
   });
 });
 

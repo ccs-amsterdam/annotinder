@@ -124,15 +124,17 @@ two ways:
   special set…** → **From a column**, into a new group set (see
   [Sets from a column](sets.md#sets-from-a-column)). Groups made so turn
   **Yes** on.
-- **Divide the units into groups at random**: a new group set (its name
-  is how the design reads it) or one to replace, the groups by their
-  names or a number of groups (`g1`, `g2`, …), and how many groups each
-  unit is in. Test units are for every group.
+- **Divide the units into groups**: the Units page's **Make groups** (see
+  [Making them in AnnoTinder](sets.md#making-them-in-annotinder)): a new
+  group set (its name is how the design reads it) or one there is, the
+  groups by their names or a number of groups (`g1`, `g2`, …), how many
+  groups each unit is in, and optionally columns to order and stratify
+  by. Test units are for every group.
 
 Each group set shows its groups, with their units and coders; with many
 groups, a dropdown. Click a group to see only its coders in the table.
 **No** is off while there are group sets: remove the groups first
-(**Reassign groups…**, **Remove group set**).
+(the bin icon next to the group set on **Units**).
 
 A coder gets a group in each group set at their first unit block, so
 coders screened out before it never take a place: the group with the
@@ -226,13 +228,23 @@ With **I assign them** (see also
   than the coders per unit, those with the fewest first (off when none
   can go to this coder). Each opens a number, with **−10**, **+10** and
   **All**.
-- **Distribute units over the selected coders (all)**: every unit that
-  can still take a coder goes to the selected coders (none selected: all
-  of them). **Divide evenly** gives each as many new units;
-  **Fewest uncoded first** gives units first to those with the fewest
-  uncoded units left. It always keeps to the coders per unit.
+- **Distribute units over the selected coders (all)**: the Units page's
+  dialog (see [Making them in AnnoTinder](sets.md#making-them-in-annotinder))
+  for the selected coders (none selected: all of them): units that can
+  still take a coder go to them. **Divide evenly** gives each as many new
+  units; **Fewest uncoded first** gives units first to those with the
+  fewest uncoded units left. It always keeps to the coders per unit, and
+  writes the draft's coder set at once (it waits while **+** and **−**
+  have unsaved changes).
+- **Import assignments…**: a CSV file with the columns `id` (the unit),
+  `email` (its coder) and optionally `order` (its place in the coder's
+  units; all of a coder's rows or none). It replaces the draft's coder
+  set. Addresses without a coder are listed, with **Add these coders**;
+  then import again. To assign by the units' data, filter the units on
+  **Units**, then **Distribute units over coders** with **The units of
+  the filter**.
 
-The changes are a draft of the page: a changed number shows in colour,
+The **+** and **−** changes are a draft of the page: a changed number shows in colour,
 with the change (+3, −2) below it. **Save** writes the draft's coder set,
 all changes together; **Revert** forgets them. Leaving the page with
 changes asks whether to save them, throw them away, or stay. Deploying

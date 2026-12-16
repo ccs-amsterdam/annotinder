@@ -4,6 +4,7 @@ import {
   EMPTY_SESSION,
   type UnitChanges,
   type UnitData,
+  type UnitDataValue,
   type UnitField,
   type UnitMeta,
   type UnitResponse,
@@ -102,6 +103,25 @@ export async function draftFieldValues(
     .innerJoin(unitFieldNames, eq(unitFieldNames.id, unitDraft.fieldId))
     .innerJoin(unitValues, eq(unitValues.id, unitDraft.valueId))
     .where(and(eq(units.studyId, studyId), eq(unitFieldNames.name, field)));
+}
+
+/** Some fields' values in the draft: per unit, its values in these fields (those it has). */
+export async function draftColumnValues(
+  db: Db,
+  studyId: number,
+  fields: readonly string[],
+): Promise<Map<number, Record<string, UnitDataValue>>> {
+  const values = new Map<number, Record<string, UnitDataValue>>();
+  if (fields.length === 0) return values;
+  const rows = await db
+    .select({ unitId: units.id, field: unitFieldNames.name, value: unitValues.value })
+    .from(units)
+    .innerJoin(unitDraft, eq(unitDraft.unitId, units.id))
+    .innerJoin(unitFieldNames, eq(unitFieldNames.id, unitDraft.fieldId))
+    .innerJoin(unitValues, eq(unitValues.id, unitDraft.valueId))
+    .where(and(eq(units.studyId, studyId), eq(units.inDraft, true), anyOf(unitFieldNames.name, fields)));
+  for (const r of rows) values.set(r.unitId, { ...values.get(r.unitId), [r.field]: r.value as UnitDataValue });
+  return values;
 }
 
 /** The study's latest design version (the draft, or the deployed one if there is no draft). */

@@ -5,7 +5,7 @@ import { IssueList } from "../IssueList";
 import { shareSummary, type LoopUnitsContext } from "../../../design/assignment";
 import { unitKindCounts } from "../../../design/unitKinds";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { MakeSetColumnButton } from "../units/SplitIntoSets";
+import { SplitIntoPartsButton } from "../units/divide/SplitIntoPartsButton";
 import { useOpenUnits } from "../designEditor/openUnits";
 import { labelClass } from "./helpers";
 import { UnitKinds, type ChecksContext } from "./UnitKinds";
@@ -116,11 +116,7 @@ function PartEditor({
           ))}
         </select>
       </label>
-      {!parts && client && (
-        <MakeSetColumnButton client={client} column={PART_SET} groups={groups}>
-          Make a part set…
-        </MakeSetColumnButton>
-      )}
+      {!parts && client && <SplitIntoPartsButton client={client}>Split into parts…</SplitIntoPartsButton>}
       {!parts && <span className="pb-2 text-[11px] text-muted-foreground">The units have no parts (part_set).</span>}
     </div>
   );
