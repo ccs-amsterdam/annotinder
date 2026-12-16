@@ -140,8 +140,8 @@ describe("design validation: what a stored design can't hold", () => {
     expect(spec("__proto__")).toHaveLength(1);
     expect(spec("a".repeat(65))).toEqual([expect.stringContaining("at most 64 characters")]);
     expect(spec("text", "title", "text")).toEqual(["Two fields are named 'text'"]);
-    // The columns with a role keep their own type
-    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "coder_set", type: "set" }] }).success).toBe(true);
+    // Sets are no fields: a field of any name is data
+    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "coder_set", type: "text" }] }).success).toBe(true);
 
     expect(fieldsOfUnits([{ text: "a", "my field": "b" }])).toEqual({
       error: "Field name 'my field': only letters, digits and _, not starting with a digit",

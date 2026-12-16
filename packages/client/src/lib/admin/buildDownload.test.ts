@@ -51,6 +51,7 @@ const raw: RawExport = {
   devices: [],
   deletions: [],
   stops: [],
+  unassigned: [],
 };
 
 const options: DownloadOptions = {
@@ -71,6 +72,7 @@ describe("the data download", () => {
       "sessions.csv",
       "coders.csv",
       "units.csv",
+      "sets.csv",
       "variables.csv",
       "timings.csv",
       "devices.csv",

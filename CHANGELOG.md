@@ -70,6 +70,18 @@ under one version.
 
 ### For researchers
 
+#### Sets made from a column
+
+- **Every column of an uploaded file is data**, whatever its name. Sets
+  (coder set, part set, test set, group sets) are made from a column on
+  **Units** (**Create special set…** → **From a column**): each value
+  names a unit's sets (`x`, `["x","y"]`, `{"x": 1}` with a position).
+  After an upload with a column named like a set, the page offers this.
+- Uploading picks the id column from a list, with **Make random ids**.
+- The data download has `sets.csv` (a row per unit per set); set columns
+  leave `units.csv`. `annotations.csv` has `unit_assigned`: whether the
+  coder would get the unit now.
+
 #### A team or a crowd
 
 - **Making a study asks who its coders are**: **a team** (expert coders
@@ -328,6 +340,10 @@ under one version.
 
 ### Breaking changes (API)
 
+- **Sets are no unit fields**: the field types `set`, `test_set` and
+  `group` are gone (designs drop such fields on upgrade), and a field may
+  have any name. `POST /study/:id/sets/:group/from-column` makes a set
+  column from a field. The results export has `unassigned.jsonl`.
 - **Studies**: `coderKind` (`expert`, `crowd`), `crowd` and
   `coderSignup` are gone from `GET` and `PUT /study/:id` and from recipes.
   `kind` (`team`, `crowd`) replaces `coderKind`: required in `POST /study`

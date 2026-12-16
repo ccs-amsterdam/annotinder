@@ -29,10 +29,11 @@ import { ParticipantParamSchema, type ParticipantParam } from "./session.js";
 /** Session names that became built in with format 2. */
 export const FORMAT_2_SESSION_NAMES: readonly string[] = ["coder_name", "participant_id", "email", "pseudonym"];
 
-/** A design as it comes in: its items and session, not validated yet. */
+/** A design as it comes in: its items, session and unit fields, not validated yet. */
 export interface WrittenDesign {
   items: unknown[];
   session?: unknown;
+  units?: unknown;
 }
 
 /**
@@ -59,7 +60,22 @@ export function upgradeDesign<T extends WrittenDesign>(
   step(8, upgradeFormat8);
   step(9, upgradeFormat9);
   step(10, upgradeFormat10);
+  step(11, upgradeFormat11);
   return upgraded;
+}
+
+/** The unit field types of format 11 that were sets (their cells stored as sets, not data). */
+const FORMAT_11_SET_TYPES: readonly unknown[] = ["set", "test_set", "group"];
+
+/**
+ * Format 11 to 12: sets are no unit fields. The fields of type `set`,
+ * `test_set` and `group` (coder_set, part_set, test_set and group sets)
+ * go; their sets stay as they are.
+ */
+function upgradeFormat11<T extends WrittenDesign>(design: T): T {
+  if (!isObject(design.units) || !Array.isArray(design.units.fields)) return design;
+  const fields = design.units.fields.filter((f) => !(isObject(f) && FORMAT_11_SET_TYPES.includes(f.type)));
+  return { ...design, units: { ...design.units, fields } };
 }
 
 /**

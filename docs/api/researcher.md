@@ -808,7 +808,7 @@ deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
 
 **The design format.** A design version has a `formatVersion` (contracts
-`DESIGN_FORMAT_VERSION`, 11): what a write sends may say which format its
+`DESIGN_FORMAT_VERSION`, 12): what a write sends may say which format its
 design is in (left out: the current one; a newer one is refused). A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
@@ -865,7 +865,8 @@ converted too: gold units become check units (`units.gold` is
 checked question names its right-answer column, `answer_<question>`, and
 a practice question gets the message `$unit.feedback_<question>`. The
 migration `0014_check_units` renames the units' `gold` test sets to
-`check`.
+`check`. A design of format 11 is converted too: its unit fields of type
+`set`, `test_set` and `group` go (sets are no unit fields).
 
 **Stop items.** A unit loop's `children` can hold `stop` items (directly,
 not in a branch): `{ type: "stop", reason, when, scope? }`. `reason` (up
@@ -1029,7 +1030,8 @@ of units (tables `unit_sets`, `unit_set_members`). The endpoints call a
 column a *group* and its values *sets*. Values are at most 128 characters,
 without `;` or `#`. A unit can have several values of a `*_set` column, and
 one `test_set` type at most. Sets are not part of the unit's data
-(changing them is no new unit version). They are drafts: coders and links get them when they are
+(changing them is no new unit version), and no unit field: a field may
+have a set column's name and is data like any other. They are drafts: coders and links get them when they are
 deployed with `units: true`.
 
 ### listSetGroups
@@ -1041,16 +1043,25 @@ draft's sets; `?live=true`: the deployed ones (what coders and links get).
 ### putSetGroup
 
 `PUT /study/:studyId/sets/:group` (`{ sets: [{ name, unitIds, ordered? }] }`)
-→ `SetGroupResponseSchema`. Makes or replaces the whole column, and
-declares it in the draft as a unit field (type `set`; `test_set`:
-`test_set`; a group set: `group`; 409 if a field of another type has the
-name). `:group` must be a role column, or of a crowd a field name for a
+→ `SetGroupResponseSchema`. Makes or replaces the whole column. `:group` must be a role column, or of a crowd a field name for a
 group set (400 otherwise, also for a team); `test_set` takes only `overlap`,
 `practice` and `check`, one per unit (400). The unit ids in order: the order coders get
 them in, for loops in set order. Only the study's own units (400
 otherwise). `coder_set`'s set names are ids of the study's coders who sign in
 ([createCoders](#createcoders)), as written: with any other name the
 request is refused, 400 `unknown_coders`, listing them.
+
+### putSetGroupFromColumn
+
+`POST /study/:studyId/sets/:group/from-column` (`{ column }`) →
+`SetGroupResponseSchema`. Makes or replaces the whole column from a unit
+field of the draft (400 if there is none): each unit's value names its
+sets (contracts `setEntriesOf`): text is one set, a list or a JSON cell
+`["x","y"]` several, `{"x": 1}` a set with the unit's position (all or none
+of a set's units have one). Empty: no set. For `coder_set` a name is a
+coder id or the email address of a coder who signs in (ignoring case); the
+rest as [putSetGroup](#putsetgroup), also `unknown_coders` (in `details.coders`).
+The field stays as it is.
 
 ### deleteSetGroup
 
@@ -1700,7 +1711,9 @@ has no participant ids and `sessions.jsonl` no `email` either), `design_versions
 `number`), `deployments.jsonl`, `sets.jsonl`, `devices.jsonl`,
 `deletions.jsonl`, `stops.jsonl` (`UnitStop`: the units a stop item of
 the deployed design holds for, with `loop`, `reason` and, for a stop per
-group, `group`), and `manifest.json` (`ResultsExportManifestSchema`) with
+group, `group`), `unassigned.jsonl` (`{ sessionId, unitId }`: the units with
+answers of a session that its coder would not get now, by the deployed
+sets and distribution), and `manifest.json` (`ResultsExportManifestSchema`) with
 the rows per file. The manifest is written last: a zip without it, or with
 other counts, is incomplete. All files come from one snapshot of the study.
 

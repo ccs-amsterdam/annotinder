@@ -99,17 +99,13 @@ describe("upgrading a database after its migrations", () => {
       db,
       "SELECT items, units FROM design_versions ORDER BY id",
     );
-    // The Random groups go; the group set is a unit field of those designs
+    // The Random groups go; the group set is no unit field
     expect(designs.map((d) => d.items.map((i) => (i as { type: string }).type))).toEqual([
       ["unit_loop"],
       ["unit_loop"],
       ["unit_loop"],
     ]);
-    expect(designs.map((d) => d.units?.fields ?? [])).toEqual([
-      [{ name: "set", type: "group" }],
-      [],
-      [{ name: "set", type: "group" }],
-    ]);
+    expect(designs.map((d) => d.units?.fields ?? [])).toEqual([[], [], []]);
   });
 
   it("makes a loop's divided units of an older design the study's distribution, the draft's and the deployed one", async () => {

@@ -1,59 +1,43 @@
 import { useState, type ReactNode } from "react";
-import { TEST_SET, isMediaKind, type UnitField } from "@annotinder/contracts";
+import { TEST_SET, isMediaKind, type SetGroupResponse, type UnitField } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../../api/httpResearcherApi";
-import {
-  useCodersQuery,
-  useCreateUnitsMutation,
-  usePutSetGroupMutation,
-  useSetGroupsQuery,
-  useStudyKind,
-  useUnitsQuery,
-} from "../../../../admin/queries";
-import {
-  unitsLosingRole,
-  unknownFileCoders,
-  uploadFailureText,
-  uploadUnits,
-  type CsvUpload,
-  type JoinMode,
-} from "../../../../admin/uploadUnits";
+import { useCreateUnitsMutation, usePutSetGroupMutation, useUnitsQuery } from "../../../../admin/queries";
+import type { CsvUnits } from "../../../../admin/csv";
+import { setLikeFields, uploadFailureText, uploadUnits, type JoinMode } from "../../../../admin/uploadUnits";
 import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../../../help/HelpButton";
-import { signedInCoders } from "../../../../admin/studyKind";
-import { coderNames } from "../../../../admin/coderNames";
-import { AddUnknownCoders } from "./AddUnknownCoders";
 import { CsvUnitsForm } from "./CsvUnitsForm";
-import { JoinSets, LosingRoles, ReplaceExisting } from "./UploadChoices";
+import { JoinSets, ReplaceExisting } from "./UploadChoices";
 
 /**
  * Uploading units from a CSV (docs/client.md §7, "Units"): choose a file,
  * then per column whether and as which field it is uploaded, and its type.
  * Columns named like a field of the study are linked to it (and keep its
  * type); "Use column names" gives every other column its own (valid) name.
- * Values are checked against the types before anything is uploaded, and a
- * coder_set column against the study's coders who sign in: a file that names
- * another coder isn't uploaded until those coders are added (here, or on
- * the Coders page).
+ * Values are checked against the types before anything is uploaded. Every
+ * column is data: `onDone` gets the uploaded fields named like a set
+ * column, to make sets from.
  */
 export function UploadUnits({
   client,
   studyFields,
+  groups,
   onDone,
 }: {
   client: ResearcherApi;
   studyFields: UnitField[];
-  onDone: () => void;
+  /** The study's set columns. */
+  groups: SetGroupResponse[];
+  onDone: (setLike: string[]) => void;
 }) {
   const createUnits = useCreateUnitsMutation(client);
   const putGroup = usePutSetGroupMutation(client);
   const existingUnits = useUnitsQuery(client).data ?? [];
-  const groups = useSetGroupsQuery(client).data ?? [];
-  const coders = useCodersQuery(client).data?.coders;
-  // Per group (not in the file as a sets column): what to do with the new units
+  // Per set column: what to do with the new units
   const [addTo, setAddTo] = useState<Record<string, "" | JoinMode>>({});
   const [seed] = useState(() => Math.floor(Math.random() * 1_000_000));
   const [overwriteCoded, setOverwriteCoded] = useState(false);
-  const [result, setResult] = useState<CsvUpload | null>(null);
+  const [result, setResult] = useState<CsvUnits | null>(null);
   const [overwrite, setOverwrite] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -63,15 +47,8 @@ export function UploadUnits({
   const replaced = result ? result.units.filter((u) => byId.has(u.externalId)) : [];
   const coded = replaced.filter((u) => byId.get(u.externalId)!.coded);
   const added = result ? result.units.filter((u) => !byId.has(u.externalId)) : [];
-  // Set columns the new units could join: those the file doesn't set itself (not test_set: test units are chosen)
-  const otherGroups = groups.filter(
-    (g) => g.name !== TEST_SET && !result?.setGroups.some((s) => s.group === g.name) && g.sets.length > 0,
-  );
-
-  const losing = result ? unitsLosingRole(result.setGroups, groups, existingUnits) : [];
-  // Coders the file's coder_set names that the study doesn't have (unknown until the coders are read)
-  const signedIn = coderNames(signedInCoders(coders ?? []));
-  const unknown = result && coders ? unknownFileCoders(result.setGroups, signedIn.idOf) : [];
+  // Set columns the new units could join (not test_set: test units are chosen)
+  const joinable = groups.filter((g) => g.name !== TEST_SET && g.sets.length > 0);
 
   async function upload() {
     if (!result) return;
@@ -82,14 +59,12 @@ export function UploadUnits({
         fields: result.fields.filter((f) => isMediaKind(f.type)),
         overwrite,
         overwriteCoded,
-        setGroups: result.setGroups,
-        join: otherGroups.flatMap((group) => {
+        join: joinable.flatMap((group) => {
           const mode = addTo[group.name];
           return mode ? [{ group, mode }] : [];
         }),
         addedIds: added.map((u) => u.externalId),
         seed,
-        coderIdOf: signedIn.idOf,
       },
       {
         createUnits: (body) => createUnits.mutateAsync(body),
@@ -99,13 +74,19 @@ export function UploadUnits({
       setProgress,
     );
     setProgress(null);
-    if (outcome.error === null) onDone();
+    if (outcome.error === null)
+      onDone(
+        setLikeFields(
+          result.uploaded,
+          groups.map((g) => g.name),
+        ),
+      );
     else setFailure(uploadFailureText(outcome, result.units.length));
   }
 
   return (
-    <Section onCancel={onDone}>
-      <CsvUnitsForm studyFields={studyFields} crowd={useStudyKind(client) === "crowd"} onResult={setResult} />
+    <Section onCancel={() => onDone([])}>
+      <CsvUnitsForm studyFields={studyFields} onResult={setResult} />
       {result && (
         <ReplaceExisting
           replaced={replaced.length}
@@ -117,19 +98,14 @@ export function UploadUnits({
         />
       )}
       {result && result.errors.length === 0 && (
-        <>
-          <JoinSets added={added.length} groups={otherGroups} addTo={addTo} onChange={setAddTo} />
-          <LosingRoles losing={losing} />
-        </>
+        <JoinSets added={added.length} groups={joinable} addTo={addTo} onChange={setAddTo} />
       )}
-      {unknown.length > 0 && <AddUnknownCoders client={client} unknown={unknown} existing={coders ?? []} />}
       {result && (
         <div className="flex items-center gap-3">
           <Button
             onClick={() => void upload()}
             disabled={
               result.errors.length > 0 ||
-              unknown.length > 0 ||
               progress !== null ||
               (replaced.length > 0 && !overwrite) ||
               (overwrite && coded.length > 0 && !overwriteCoded)

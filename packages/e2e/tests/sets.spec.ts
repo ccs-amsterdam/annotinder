@@ -2,15 +2,16 @@ import { expect, test } from "./fixtures";
 import type { StudyResponse, SetGroupResponse } from "@annotinder/contracts";
 import { addCoders, answers, api, createStudy, deployDesign, list, question, signIn, studyLink } from "./helpers";
 
-// Sets (docs/architecture.md §6): columns of the CSV named like a role
-// column (coder_set, test_set) are that column; a coder signs in on
-// the study's link and gets their units, with the overlap units (test_set).
+// Sets (docs/architecture.md §6): every column of the CSV is data; the
+// Units page offers to make the sets from columns named like a role column
+// (coder_set, test_set); a coder signs in on the study's link and gets
+// their units, with the overlap units (test_set).
 
 type Groups = SetGroupResponse[];
 const counts = (groups: Groups, name: string) =>
   groups.find((g) => g.name === name)?.sets.map((s) => [s.name, s.unitIds.length]);
 
-test("a coder_set column makes the coder set; a signed-in coder codes their units and the overlap units", async ({
+test("the coder set made from a coder_set column; a signed-in coder codes their units and the overlap units", async ({
   page,
   request,
   browser,
@@ -28,7 +29,7 @@ test("a coder_set column makes the coder set; a signed-in coder codes their unit
   const named = (rows: (string | number)[][] | undefined) =>
     (rows ?? []).map(([id, n]) => [names[String(id)] ?? id, n]);
 
-  // Units, with role columns: their names say what they are
+  // Units, with columns named like role columns: data, and the sets made from them
   await page.getByRole("button", { name: "Units", exact: true }).click();
   await page.getByRole("button", { name: /Upload CSV/ }).click();
   await page.locator("input[type=file]").setInputFiles({
@@ -40,8 +41,13 @@ test("a coder_set column makes the coder set; a signed-in coder codes their unit
   });
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 3 units/ }).click();
-  // Done once the form closes: the units first, then each role column (s2's count can show before the test_set is in)
   await expect(page.getByRole("button", { name: /^(Upload 3 units|Uploading)/ })).toHaveCount(0);
+  for (const column of ["coder_set", "test_set"]) {
+    await page.getByRole("button", { name: `Make sets from ${column}` }).click();
+    await expect(page.getByLabel("Set column")).toHaveValue(column);
+    await page.getByRole("button", { name: "Make the sets" }).click();
+    await expect(page.getByRole("button", { name: "Make the sets" })).toHaveCount(0);
+  }
   await expect(page.getByRole("button", { name: /^s2 1$/ })).toBeVisible();
   const groups = await api<Groups>(request, "GET", `/study/${study.id}/sets`);
   expect(named(counts(groups, "coder_set")).sort()).toEqual([

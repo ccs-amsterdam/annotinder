@@ -1,7 +1,6 @@
 import {
   CODER_SET,
   isRoleColumn,
-  isSetType,
   type Recipe,
   type StudyCopy,
   type StudyKind,
@@ -39,12 +38,9 @@ export async function copyStudy(tx: Db, studyId: number, copy: StudyCopy, option
   return (await createStudyFromRecipe(tx, recipe, options)).study;
 }
 
-/** The design to copy: the latest version (`copy.design`), else none; with the unit fields of the units copied. */
+/** The design to copy: the latest version (`copy.design`), else none; with the unit fields. */
 function designOf(latest: DesignVersionRow | undefined, copy: StudyCopy): Recipe["design"] {
-  const fields = latest
-    ? designVersionUnits(latest).fields.filter((f) => !isSetType(f.type) || copiesColumn(copy.kind, f.name))
-    : [];
-  const units = { fields: copy.units ? fields : fields.filter((f) => !isSetType(f.type)) };
+  const units = { fields: latest ? designVersionUnits(latest).fields : [] };
   if (!copy.design || !latest) return { items: [], units };
   return {
     formatVersion: latest.formatVersion,

@@ -543,9 +543,9 @@ describe("units: fields and pages", () => {
         ])
       ).status,
     ).toBe(400);
-    // A column of another name is a group set, by a field's name, not of a data field; test_set takes the test unit types, one per unit
+    // A column of another name is a group set, by a field's name (also a data field's: sets stand apart); test_set takes the test unit types, one per unit
     expect((await put("1batch", [{ name: "s", unitIds: [mine.id] }])).status).toBe(400);
-    expect((await put("n", [{ name: "s", unitIds: [mine.id] }])).status).toBe(409);
+    expect((await put("n", [{ name: "s", unitIds: [mine.id] }])).status).toBe(200);
     expect((await put("test_set", [{ name: "_check", unitIds: [mine.id] }])).status).toBe(400);
     expect(
       (
@@ -558,14 +558,72 @@ describe("units: fields and pages", () => {
     expect((await put("part_set", [{ name: "s", unitIds: [mine.id] }])).status).toBe(200);
     expect((await put("test_set", [{ name: "check", unitIds: [mine.id] }])).status).toBe(200);
     expect((await put("batch", [{ name: "s", unitIds: [mine.id] }])).status).toBe(200);
+    // Sets are no unit fields
     const fields = await json(await app.request(`/api/study/${study.id}/units/fields`, { headers: adminHeaders }));
-    expect(fields).toEqual(
-      expect.arrayContaining([
-        { name: "part_set", type: "set" },
-        { name: "test_set", type: "test_set" },
-        { name: "batch", type: "group" },
+    expect(fields).toEqual([{ name: "n", type: "number" }]);
+  });
+
+  it("makes a set column from a unit field: each value a set; the field stays as it is", async () => {
+    const study = await createStudy();
+    const units = await json(
+      await upload(study.id, [
+        { externalId: "u1", data: { part: "pre" } },
+        { externalId: "u2", data: { part: '["pre", "post"]' } },
+        { externalId: "u3", data: { part: "post" } },
       ]),
     );
+    const [u1, u2, u3] = units.map((u: { id: number }) => u.id);
+    const from = (group: string, column: string) =>
+      app.request(`/api/study/${study.id}/sets/${group}/from-column`, {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({ column }),
+      });
+    const made = await from("part_set", "part");
+    expect(made.status).toBe(200);
+    expect(await json(made)).toEqual({
+      name: "part_set",
+      sets: [
+        { name: "post", unitIds: [u2, u3], ordered: false },
+        { name: "pre", unitIds: [u1, u2], ordered: false },
+      ],
+    });
+    const fields = await json(await app.request(`/api/study/${study.id}/units/fields`, { headers: adminHeaders }));
+    expect(fields).toEqual([{ name: "part", type: "text" }]);
+    expect((await from("part_set", "nope")).status).toBe(400);
+  });
+
+  it("makes a coder set from a field of email addresses, naming the coders the study doesn't have", async () => {
+    const team = await createStudy("Team", "team");
+    await app.request(`/api/study/${team.id}/coders`, {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({ coders: [{ email: "anna@uni.nl" }] }),
+    });
+    const units = await json(
+      await upload(team.id, [
+        { externalId: "u1", data: { who: "Anna@uni.nl" } },
+        { externalId: "u2", data: { who: "carl@uni.nl" } },
+      ]),
+    );
+    const from = () =>
+      app.request(`/api/study/${team.id}/sets/coder_set/from-column`, {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({ column: "who" }),
+      });
+    const refused = await from();
+    expect(refused.status).toBe(400);
+    expect(await json(refused)).toMatchObject({ code: "unknown_coders", coders: ["carl@uni.nl"] });
+    const replaced = await upload(team.id, [{ externalId: "u2", data: { who: "anna@uni.nl" } }], true);
+    expect(replaced.status).toBe(201);
+    const res = await from();
+    const made = await json(res);
+    expect(res.status, JSON.stringify(made)).toBe(200);
+    expect(made.sets).toEqual([
+      { name: expect.any(String), unitIds: units.map((u: { id: number }) => u.id), ordered: false },
+    ]);
+    expect(made.sets[0].name).not.toContain("@");
   });
 
   it("gives only a crowd group sets", async () => {

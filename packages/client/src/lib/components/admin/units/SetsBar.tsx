@@ -35,6 +35,7 @@ export function SetsBar({
   setLabel,
   onSelect,
   onCreate,
+  onFromColumn,
   onOpenCoders,
 }: {
   client: ResearcherApi;
@@ -45,6 +46,8 @@ export function SetsBar({
   setLabel: (group: string, set: string) => string;
   onSelect: (set: ShownSet | null) => void;
   onCreate: (column: RoleColumn) => void;
+  /** Makes sets from a column of the units. */
+  onFromColumn: () => void;
   /** Opens the Coders page (the coders, their units and progress). */
   onOpenCoders: () => void;
 }) {
@@ -57,7 +60,7 @@ export function SetsBar({
           All units <span className="text-muted-foreground">{allCount}</span>
         </button>
         <div className="ml-auto flex gap-1.5">
-          <CreateSetMenu disabled={allCount === 0} onCreate={onCreate} />
+          <CreateSetMenu disabled={allCount === 0} onCreate={onCreate} onFromColumn={onFromColumn} />
           <HelpButton topic="sets" label="Help: sets" />
         </div>
       </div>

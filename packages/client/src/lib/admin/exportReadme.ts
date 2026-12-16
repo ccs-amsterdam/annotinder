@@ -33,8 +33,11 @@ annotations.csv  A row per unit and coder: the unit's id (unit_id), the unit
                  the time the coder's browser measured on the unit's
                  questions (unit_ms_client; see timings.csv) and the time
                  from the server handing out the unit to its last answer
-                 (unit_ms_server), and a column per question (a scale: a column per item,
-                 question.item).${
+                 (unit_ms_server), unit_assigned (true: the coder would get
+                 the unit now, the way the study gives out units: their
+                 coder set, their groups, and whether the unit is still in
+                 the study), and a column per question (a scale: a column
+                 per item, question.item).${
                    labels
                      ? `
                  Each answer column is followed by a .label column
@@ -74,12 +77,15 @@ units.csv        The units as deployed, a row per version: a unit replaced
                  A version holds the fields the deployed design used (what
                  coders saw, and right answers). Join annotations on
                  unit_version_id.
-                 A column per column with a role (coder_set, part_set:
-                 e.g. anna or anna;bob, #n its position in an ordered
-                 set; test_set: overlap, practice or check) and per
-                 group set (the unit's groups). stopped: the reasons of the
-                 "Stop this unit" items that hold for the unit (with
-                 their group, if they count per group).
+                 stopped: the reasons of the "Stop this unit" items that
+                 hold for the unit (with their group, if they count per
+                 group).
+sets.csv         The study's sets, a row per unit per set: the unit's id
+                 (unit_id), the set column (set_column: coder_set, part_set,
+                 test_set or a group set), the set (a coder set's: the
+                 coder id; test_set's: overlap, practice or check), and the
+                 unit's position in the set if the set is ordered
+                 (position). Join units on unit_id.
 variables.csv    Per design version (design_version), question and option: the
                  unit loop it is in (loop: the loop's id, the same in every
                  design version; loop_label; empty outside loops), the question text,

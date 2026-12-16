@@ -6,8 +6,8 @@ import {
   fieldNameProblem,
   isRoleColumn,
   roleColumnProblem,
-  setColumnType,
   setKey,
+  setsFromColumn,
   type SetGroupResponse,
   type UnitSet,
 } from "@annotinder/contracts";
@@ -21,13 +21,13 @@ import { firstDuplicate } from "./lists.js";
 import { checkCoderSet } from "./studyCoders.js";
 import { getDistribution } from "./distribution.js";
 import { whoCodes } from "./studies.js";
-import { getUnitFields, setUnitFields, unitIds } from "./units.js";
+import { draftUnits, getUnitFields, unitIds } from "./units.js";
 import { lockUnits } from "../db/locks.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 
-// The columns with a role (docs/architecture.md §6: `coder_set`,
-// `part_set`, `test_set`) and a crowd's group sets (§6.4), stored as sets
-// (`unit_sets`: column (`grp`), value (`name`)) and their units
+// The sets with a role (docs/architecture.md §6: `coder_set`, `part_set`,
+// `test_set`) and a crowd's group sets (§6.4), apart from the units' data:
+// `unit_sets` (set column `grp`, set `name`) and their units
 // (`unit_set_members`), with an optional position. A set is in position
 // order if its units have positions, else in the units' order. Two copies
 // (docs/architecture.md §8.4): the draft's, and the deployed (`live`) ones a
@@ -69,21 +69,13 @@ export async function listSetGroups(db: Db, studyId: number, live = false): Prom
 }
 
 /**
- * Makes or replaces a column with a role or a group set (a column of any
- * other name, a crowd's only) of the draft: its sets' units, in order
- * (positions for ordered sets). Units must be the draft's;
- * `test_set` takes only the test sets, one per unit. The column is a
- * unit field of its type in the draft design (`declare`, the default).
- * `coder_set`'s values are coders of the study who sign in (400 naming the ones
- * that aren't).
+ * Makes or replaces a set column of the draft (one with a role, or a group
+ * set: any other name, a crowd's only): its sets' units, in order
+ * (positions for ordered sets). Units must be the draft's; `test_set`
+ * takes only the test sets, one per unit. `coder_set`'s sets are coders of
+ * the study who sign in (400 naming the ones that aren't).
  */
-export async function putSetGroup(
-  db: Db,
-  studyId: number,
-  group: string,
-  sets: UnitSet[],
-  options: { declare?: boolean } = {},
-): Promise<void> {
+export async function putSetGroup(db: Db, studyId: number, group: string, sets: UnitSet[]): Promise<void> {
   await lockUnits(db, studyId, "write");
   const nameProblem = fieldNameProblem(group);
   if (nameProblem) throw new HttpError(400, `Column '${group}': ${nameProblem}`);
@@ -100,14 +92,6 @@ export async function putSetGroup(
       studyId,
       sets.map((s) => s.name),
     );
-  if (options.declare !== false) {
-    const fields = await getUnitFields(db, studyId);
-    const type = setColumnType(group);
-    const field = fields.find((f) => f.name === group);
-    if (field && field.type !== type)
-      throw new HttpError(409, `'${group}' is a ${field.type} field of the units: delete it first`);
-    if (!field) await setUnitFields(db, studyId, [...fields, { name: group, type }]);
-  }
   const twice = firstDuplicate(sets.map((s) => s.name));
   if (twice !== undefined) throw new HttpError(400, `Set '${twice}' is given twice`);
   const ids = [...new Set(sets.flatMap((s) => s.unitIds))];
@@ -139,19 +123,51 @@ export async function putSetGroup(
   }
 }
 
-/** Deletes a column with a role or a group set of the draft, and its field. */
+/** Deletes a set column of the draft. */
 export async function deleteSetGroup(db: Db, studyId: number, group: string): Promise<boolean> {
   await lockUnits(db, studyId, "write");
   const deleted = await db.delete(unitSets).where(draftGroup(studyId, group)).returning({ id: unitSets.id });
-  const fields = await getUnitFields(db, studyId);
-  const declared = fields.some((f) => f.name === group && f.type === setColumnType(group));
-  if (declared)
-    await setUnitFields(
-      db,
-      studyId,
-      fields.filter((f) => f.name !== group),
+  return deleted.length > 0;
+}
+
+/**
+ * Makes or replaces a set column of the draft from a unit field: each of
+ * its values a set (contracts `setsFromColumn`). The field stays as it is.
+ * A coder set's values name coders by id or email address (`coderIdOf`).
+ */
+export async function putSetGroupFromColumn(
+  db: Db,
+  studyId: number,
+  group: string,
+  column: string,
+  coderIdOf: (value: string) => string | undefined,
+): Promise<void> {
+  if (!(await getUnitFields(db, studyId)).some((f) => f.name === column))
+    throw new HttpError(400, `The units have no field '${column}'`);
+  const values = (await draftUnits(db, studyId)).map((u) => ({
+    unitId: u.id,
+    externalId: u.externalId,
+    value: u.data[column] ?? null,
+  }));
+  const sets = setsFromColumn(values);
+  if ("error" in sets) throw new HttpError(400, `${column}: ${sets.error}`);
+  await putSetGroup(db, studyId, group, group === CODER_SET ? byCoder(sets, coderIdOf) : sets);
+}
+
+/** A coder set's sets by coder id: values that name one coder (`anna@uni.nl`, `Anna@uni.nl`, her id) are one set. */
+function byCoder(sets: UnitSet[], coderIdOf: (value: string) => string | undefined): UnitSet[] {
+  const merged = new Map<string, UnitSet>();
+  for (const set of sets) {
+    const name = coderIdOf(set.name) ?? set.name;
+    const before = merged.get(name);
+    merged.set(
+      name,
+      before
+        ? { name, unitIds: [...new Set([...before.unitIds, ...set.unitIds])], ordered: before.ordered || set.ordered }
+        : { ...set, name },
     );
-  return deleted.length > 0 || declared;
+  }
+  return [...merged.values()];
 }
 
 /**

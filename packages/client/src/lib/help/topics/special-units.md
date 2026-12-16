@@ -27,10 +27,12 @@ practice and check units are under their kind.
 
 ## Write them in your units
 
-A `test_set` column in your CSV, plus a column with the right answers of
-each checked question, of any name. The unit block names the column per
-question (see [Practice units](#practice-units) and [Check units](#check-units)).
-A practice message can use any column too:
+A column with each unit's test set (`overlap`, `practice`, `check`; made
+into the test set with [Sets from a column](sets.md#sets-from-a-column)),
+plus a column with the right answers of each checked question, of any
+name. The unit block names the column per question (see
+[Practice units](#practice-units) and [Check units](#check-units)). A
+practice message can use any column too:
 
 ```text
 id,text,coder_set,test_set,sentiment_answer,sentiment_why
@@ -41,9 +43,10 @@ a4,The factory closed.,,check,negative,
 a5,A new park opens.,,practice,positive,It is good news for the neighbourhood.
 ```
 
-Coders never get a right-answer column of check units (_server only_).
-Deploying warns when the unit blocks also show it, as coders then get it
-with every unit.
+After the upload, **Units** offers to make the test set (and the coder
+set) from the columns of those names. Coders never get a right-answer
+column of check units (_server only_). Deploying warns when the unit
+blocks also show it, as coders then get it with every unit.
 
 ## Or make them in AnnoTinder
 

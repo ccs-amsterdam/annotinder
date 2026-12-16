@@ -3,12 +3,11 @@ import {
   UnitsSpecSchema,
   addedFields,
   checkUnitData,
-  groupSetNames,
   fieldsOfUnits,
   inferFieldType,
   parseFieldValue,
   toUnitFieldName,
-  unitFieldNameError,
+  fieldNameProblem,
   valueMisfit,
 } from "./unitFields.js";
 
@@ -86,21 +85,9 @@ describe("unit fields", () => {
     expect(checkUnitData({ a: "1", b: "x" }, fields)).toMatch(/is number/);
     expect(checkUnitData({ a: 1 }, fields)).toMatch(/Missing field 'b'/);
     expect(checkUnitData({ a: 1, b: "x", c: 2 }, fields)).toMatch(/Unknown field 'c'/);
-    // Columns with a role are sets, not data: never given, never missing
-    const withSet = [
-      ...fields,
-      { name: "coder_set", type: "set" as const },
-      { name: "test_set", type: "test_set" as const },
-      { name: "framing", type: "group" as const },
-    ];
-    expect(checkUnitData({ a: 1, b: "x" }, withSet)).toBeNull();
-    expect(checkUnitData({ a: 1, b: "x", coder_set: "anna" }, withSet)).toMatch(/is stored as sets/);
-    expect(checkUnitData({ a: 1, b: "x", test_set: "gold" }, withSet)).toMatch(/is stored as sets/);
-    expect(checkUnitData({ a: 1, b: "x", framing: "gain" }, withSet)).toMatch(/is stored as sets/);
-    expect(groupSetNames(withSet)).toEqual(["framing"]);
-    // and can't be added as data
-    expect(addedFields([{ a: 1, b: "x", part_set: "pre" }], fields)).toMatchObject({
-      error: expect.stringContaining("role"),
+    // Any name is data, coder_set too
+    expect(addedFields([{ a: 1, b: "x", coder_set: "anna" }], fields)).toEqual({
+      fields: [{ name: "coder_set", type: "text" }],
     });
   });
 
@@ -113,15 +100,10 @@ describe("unit fields", () => {
     });
   });
 
-  it("gives the columns with a role their type, and only them", () => {
-    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "test_set", type: "test_set" }] }).success).toBe(true);
-    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "coder_set", type: "set" }] }).success).toBe(true);
-    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "test_set", type: "set" }] }).success).toBe(false);
-    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "coder_set", type: "text" }] }).success).toBe(false);
-    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "coders", type: "set" }] }).success).toBe(false);
-    // A group set: any other name, of type group
-    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "framing", type: "group" }] }).success).toBe(true);
-    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "part_set", type: "group" }] }).success).toBe(false);
+  it("has only data types: sets are no fields", () => {
+    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "coder_set", type: "text" }] }).success).toBe(true);
+    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "coder_set", type: "set" }] }).success).toBe(false);
+    expect(UnitsSpecSchema.safeParse({ fields: [{ name: "framing", type: "group" }] }).success).toBe(false);
   });
 });
 
@@ -133,7 +115,7 @@ describe("field names", () => {
     expect(toUnitFieldName("2nd text")).toBe("field_2nd_text");
     expect(toUnitFieldName("!!!")).toBe("field");
     expect(toUnitFieldName("text", new Set(["text", "text_2"]))).toBe("text_3");
-    expect(unitFieldNameError("a b")).toMatch(/only letters/);
-    expect(unitFieldNameError("ok_1")).toBeNull();
+    expect(fieldNameProblem("a b")).toMatch(/only letters/);
+    expect(fieldNameProblem("ok_1")).toBeNull();
   });
 });

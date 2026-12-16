@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { DATA_FIELD_TYPES, isSetType, type FieldUse, type UnitField, type UnitFieldType } from "@annotinder/contracts";
+import { UNIT_FIELD_TYPES, type FieldUse, type UnitField, type UnitFieldType } from "@annotinder/contracts";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { columnInfo, setColumnLabel } from "../../../admin/setKinds";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { fieldTypeLabel } from "./fieldTypes";
 
@@ -21,8 +20,7 @@ const USE_LABEL: Record<FieldUse | "none", { label: string; title: string; class
   },
   server: {
     label: "server only",
-    title:
-      "A right-answer column of check or practice questions, or a column with a role the design uses (the test set in all unit blocks): read on the server, never sent to coders",
+    title: "A right-answer column of check or practice questions: read on the server, never sent to coders",
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
   },
   none: {
@@ -48,7 +46,7 @@ function TypeSelect({
       value={value}
       onChange={(e) => onChange(e.target.value as UnitFieldType)}
     >
-      {DATA_FIELD_TYPES.map((t) => (
+      {UNIT_FIELD_TYPES.map((t) => (
         <option key={t} value={t}>
           {fieldTypeLabel(t)}
         </option>
@@ -80,14 +78,7 @@ export function FieldRow({
     <tr className="border-t border-border">
       <td className="px-2 py-1 font-mono">{field.name}</td>
       <td className="px-2 py-1">
-        {isSetType(field.type) ? (
-          // A set column: its type follows from its name
-          <span className="inline-flex h-7 items-center px-1.5" title={`${field.name}: ${columnInfo(field.name)}`}>
-            {setColumnLabel(field.name)}
-          </span>
-        ) : (
-          <TypeSelect name={field.name} value={field.type} onChange={(type) => onChange({ ...field, type })} />
-        )}
+        <TypeSelect name={field.name} value={field.type} onChange={(type) => onChange({ ...field, type })} />
       </td>
       <td className="px-2 py-1">
         <span title={usage.title} className={`rounded px-1.5 py-0.5 ${usage.className}`}>

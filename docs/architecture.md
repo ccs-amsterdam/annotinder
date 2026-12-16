@@ -198,13 +198,14 @@ never which unit ids or which people.
 | Group sets | a crowd's set columns without a role, each with its groups of units (§6.1) | data |
 | Links | made by the first deploy (one per study), with their secrets and uses | no (server only) |
 
-**Role columns** (contracts `sets.ts`). Three unit columns have a fixed name
-and meaning; any other column is data, and a column with one of these
-names is always that role's column (uploads, the Units page, validation):
+**Role columns** (contracts `sets.ts`). Three set columns have a fixed name
+and meaning. They stand apart from the units' data: every unit field is
+data, whatever its name, and a set column is made from a field or on the
+Units page (§6.4):
 
 | Column | Values | Used by |
 | --- | --- | --- |
-| `coder_set` | the study's coders who sign in, by their random id (stored), or as people write them in a CSV: an email address or an id (`anna@uni.nl;bob@uni.nl`: several; `coder-identity.md` §2) | coders with a set of their own: who codes the unit |
+| `coder_set` | the study's coders who sign in, by their random id (stored), or as people write them in a column the set is made from: an email address or an id (`["anna@uni.nl","bob@uni.nl"]`: several; `coder-identity.md` §2) | coders with a set of their own: who codes the unit |
 | `part_set` | parts of the study, e.g. `pre`, `post` (several per unit) | a loop shows one part |
 | `test_set` | one of `overlap`, `practice`, `check`, or empty (a coding unit) | where loops place test units, and their checks |
 
@@ -317,11 +318,10 @@ warns); who the coders are still applies, e.g. a survey of a team.
 
 **A crowd's group sets** (contracts `groups.ts`; server `runtime/groups.ts`)
 divide the units into groups, to analyse or control for the units a coder
-gets. A group set is a set column of the units without a role (a unit
-field of type `group`, any field name): each value is a group, a unit can
-be in several groups, and a unit without a value is for every group. The
-researcher imports them with the units (a CSV column of type group set) or
-divides the units at random on the Coders page (contracts
+gets. A group set is a set column of the units without a role (any field
+name): each value is a group, a unit can be in several groups, and a unit
+without a value is for every group. The researcher makes them from a
+column of the units (§6.4) or divides the units at random on the Coders page (contracts
 `divideIntoGroups`). Only a crowd has group sets (`PUT` of a team's 400; a
 deploy error `groups_in_team`).
 
@@ -398,7 +398,7 @@ compare coders); practice units give feedback; check units are checked
 silently. Spreading needs the number of units a coder gets; with divided
 units without `unitsPerCoder.max` it becomes a rate: about one in ten,
 seeded per coder, never more than twenty apart (`DEFAULT_RATE`). Positions
-(`practice#2`) give practice units an order. `$unit.test_set` is a unit's
+(`{"practice": 2}` in the column the test set is made from) give practice units an order. `$unit.test_set` is a unit's
 test set (null for a coding unit), e.g. for a note on practice units in the
 layout: sent when the design uses it, and always with practice units.
 
@@ -583,20 +583,19 @@ for that group only) or `me` (the coder's own answers: every rule
 
 Sets are stored lists, not recipes, so adding units never changes an
 existing distribution. A set column (a role column or a crowd's group
-set) is a unit field (`units.fields`; type `set`, `test_set` type
-`test_set`, a group set type `group`), stored as a set group (`unit_sets`,
-`unit_set_members`, draft and `live`). Each unit's cell names its values:
-`anna`, `anna;bob`, `anna#3` (with a position); `test_set` one of
-`overlap`, `practice`, `check`. Sets aren't unit data: changing them makes no
-new unit version. Only set columns can be written
-(`PUT /study/:studyId/sets/:group`, `group` one of `coder_set`,
-`part_set`, `test_set`, or a crowd's group set by its name); an upload
-can't give them as data.
+set) is stored as a set group (`unit_sets`, `unit_set_members`, draft and
+`live`), apart from the units' data: no unit field, and the design never
+reads it as one. Changing sets makes no new unit version. A set column is
+written whole (`PUT /study/:studyId/sets/:group`, `group` one of
+`coder_set`, `part_set`, `test_set`, or a crowd's group set by its name),
+or made from a unit field (`POST /study/:studyId/sets/:group/from-column`,
+`setsFromColumn`): each value names the unit's sets, `x`, `["x","y"]`, or
+`{"x": 3}` (with a position); `test_set` one of `overlap`, `practice`,
+`check`. The field stays data; the set never writes back to it.
 
 `coder_set` names coders of the study who sign in only: a coder set naming
 anyone else is refused, listing them (400 `unknown_coders`,
-`checkCoderSet`); the researcher UI checks an uploaded file before it
-uploads anything.
+`checkCoderSet`); the Units page offers to add them.
 
 A team with **I assign them** (mode `own`) makes `coder_set` on the
 Coders page: per coder, a number of units to add or take away, or units
@@ -813,7 +812,7 @@ divided units without `unitsPerCoder.max`; the client counts units seen.
 Everything is a draft until deployed: the design, the units, the set
 columns and the distribution (§6.3). A preview runs the draft; a deploy makes it live. The design
 declares its unit fields (`units.fields`: name and type, e.g. `text`,
-`image`, `set`); uploads are checked against them, and deploying checks every
+`image`, `list`); uploads are checked against them, and deploying checks every
 field the design uses exists.
 
 - **Values** (`unit_values`): each field value once per study, by content
@@ -1006,7 +1005,7 @@ transaction.
 | `contracts/src/studyKind.ts` | who the coders are (`StudyKindSchema`: team or crowd), how a coder came in (`JoinedBySchema`, `signsIn`) |
 | `contracts/src/design/session.ts` | the Study entry: URL parameters, normal end, display; the participant id's URL parameter (`ParticipantParamSchema`) |
 | `contracts/src/design/references.ts`, `condition.ts` | `$unit`/`$var`/`$session` references, templates, conditions, helpers |
-| `contracts/src/sets.ts` | role columns (`coder_set`, `part_set`, `test_set`), `distributeUnits`, `splitIntoSets` |
+| `contracts/src/sets.ts` | role columns (`coder_set`, `part_set`, `test_set`), `setsFromColumn`, `unitAssigned`, `distributeUnits`, `splitIntoSets` |
 | `contracts/src/groups.ts` | a crowd's group sets: a coder's groups in the session's values, `divideIntoGroups` |
 | `contracts/src/deployment.ts` | deployment, reset, status and preview schemas |
 | `contracts/src/endpoints/` | the API registries ([docs/api](api/README.md)) |

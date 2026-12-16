@@ -23,8 +23,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 const NEW = "";
 
 /**
- * (Re)assign groups: import them with the units (a column of type group
- * set in a CSV, on the Units page), or divide the units into groups at
+ * (Re)assign groups: make them from a column of the units (on the Units
+ * page), or divide the units into groups at
  * random here: by a list of group names or a number of groups, and how
  * many groups each unit is in. Test units are for every group. Saving
  * replaces the group set's groups; a group set can also be removed.
@@ -55,15 +55,15 @@ export function AssignGroupsDialog({
           </label>
           <label className="flex items-center gap-2">
             <input type="radio" name="assign-way" checked={way === "import"} onChange={() => setWay("import")} />
-            Import them with the units
+            Make them from a column of the units
           </label>
         </div>
         {way === "import" ? (
           <div className="flex flex-col gap-2 text-sm">
             <p className="text-muted-foreground">
-              Upload a CSV on the Units page with a column per group set, of type <i>group set</i>: each unit&apos;s
-              groups (<span className="font-mono">a</span> or <span className="font-mono">a;b</span>; empty: for every
-              group). A column named like a group set replaces its groups.
+              On the Units page, <i>Create special set… → From a column</i>, into a group set: each unit&apos;s groups (
+              <span className="font-mono">a</span> or <span className="font-mono">[&quot;a&quot;,&quot;b&quot;]</span>;
+              empty: for every group).
             </p>
             <Button
               className="self-start"

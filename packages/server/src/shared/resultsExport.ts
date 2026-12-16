@@ -1,6 +1,8 @@
 import {
   RESULTS_EXPORT_FORMAT_VERSION,
+  coderGroups,
   isRoleColumn,
+  unitAssigned,
   type CoderDeletion,
   type TopLevelItem,
   type UnitStop,
@@ -22,6 +24,8 @@ import { whoCodes } from "./studies.js";
 import { fileDate, fileNamePart, type FileStore } from "./files.js";
 import { listCoderProgress } from "./progress.js";
 import { listSetGroups } from "./sets.js";
+import { getDistribution } from "./distribution.js";
+import { unitIds } from "./units.js";
 import { openUrlDetails, shownUrlDetails } from "./studyCoders.js";
 
 // The raw results export (docs/plans/exports-and-files.md): a zip of
@@ -266,6 +270,29 @@ export async function stoppedUnits(tx: Db, studyId: number): Promise<UnitStop[]>
   return found.map((stop) => ({ ...stop, externalId: external.get(stop.unitId) ?? "" }));
 }
 
+/**
+ * The coded units (by session) the coder wouldn't get now, the way the
+ * study gives out units (contracts `unitAssigned`): `unit_assigned` false
+ * in the data download.
+ */
+export async function unassignedUnits(tx: Db, studyId: number): Promise<{ sessionId: number; unitId: number }[]> {
+  const assigned = unitAssigned({
+    unitIds: await unitIds(tx, studyId, true),
+    groups: await listSetGroups(tx, studyId, true),
+    own: (await getDistribution(tx, studyId)).deployed?.mode === "own",
+  });
+  const coded = await rows<{ sessionId: number; unitId: number; coder: string; session: Record<string, string> }>(
+    tx,
+    sql`SELECT DISTINCT a.session_id AS "sessionId", a.unit_id AS "unitId", s.coder, s.session
+      FROM annotation_values a JOIN coder_sessions s ON s.id = a.session_id
+      WHERE a.study_id = ${studyId} AND a.unit_id IS NOT NULL
+      ORDER BY "sessionId", "unitId"`,
+  );
+  return coded
+    .filter((c) => !assigned(c.unitId, { coder: c.coder, groups: coderGroups(c.session) }))
+    .map(({ sessionId, unitId }) => ({ sessionId, unitId }));
+}
+
 /** The export's manifest: its format, the study, when and by which release, and each file's rows. */
 const manifestJson = (studyId: number, studyName: string, counts: Record<string, number>) =>
   JSON.stringify(
@@ -299,6 +326,7 @@ async function* exportZip(
   yield* zip.file("devices.jsonl", await deviceRows(tx, studyId));
   yield* zip.file("deletions.jsonl", await deletionRows(tx, studyId, details));
   yield* zip.file("stops.jsonl", await stoppedUnits(tx, studyId));
+  yield* zip.file("unassigned.jsonl", await unassignedUnits(tx, studyId));
   // Last: a file without it (or with other counts) is incomplete
   yield* zip.end("manifest.json", manifestJson(studyId, studyName, zip.counts));
 }

@@ -1,4 +1,4 @@
-import { formatSetCell, type SetGroupResponse, type UnitData } from "@annotinder/contracts";
+import type { SetGroupResponse, UnitData } from "@annotinder/contracts";
 
 // The Units page's table and dialogs: what they show and keep, apart from React.
 
@@ -16,7 +16,7 @@ export function clampOffset(offset: number, total: number, pageSize: number): nu
 }
 
 /**
- * Per role column, each unit's cell as in a CSV (its sets in the column, with
+ * Per set column, each unit's cell: its sets in the column (`a;b#2`, with
  * its position in an ordered set). `label`: how a set is shown (a coder set's
  * coders by name, not by id).
  */
@@ -26,16 +26,16 @@ export function roleCells(
 ): Map<string, Map<number, string>> {
   const cells = new Map<string, Map<number, string>>();
   for (const group of groups) {
-    const entries = new Map<number, { set: string; position?: number }[]>();
+    const entries = new Map<number, string[]>();
     for (const set of group.sets) {
       set.unitIds.forEach((id, i) =>
         entries.set(id, [
           ...(entries.get(id) ?? []),
-          set.ordered ? { set: label(group.name, set.name), position: i + 1 } : { set: label(group.name, set.name) },
+          set.ordered ? `${label(group.name, set.name)}#${i + 1}` : label(group.name, set.name),
         ]),
       );
     }
-    cells.set(group.name, new Map([...entries].map(([id, e]) => [id, formatSetCell(e)])));
+    cells.set(group.name, new Map([...entries].map(([id, e]) => [id, e.join(";")])));
   }
   return cells;
 }

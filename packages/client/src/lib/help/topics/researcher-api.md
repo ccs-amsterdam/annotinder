@@ -89,7 +89,8 @@ curl -H "Authorization: Bearer $ANNOTINDER_KEY" https://annotinder.example.org/a
 | List or create studies                | `GET /study`, `POST /study` with `{ "name": ... }`                                                                           |
 | Upload units (max 200 per request)    | `POST /study/<id>/units`                                                                                                     |
 | List fields                           | `GET /study/<id>/units/fields`                                                                                               |
-| List, replace or delete role columns  | `GET /study/<id>/sets`; `PUT`, `DELETE /study/<id>/sets/<column>`                                                            |
+| List, replace or delete set columns   | `GET /study/<id>/sets`; `PUT`, `DELETE /study/<id>/sets/<column>`                                                            |
+| Make sets from a field                | `POST /study/<id>/sets/<column>/from-column` with `{ "column": "<field>" }`                                                  |
 | Save a design version                 | `POST /study/<id>/design` with `{ "items": [...], "note": ... }`                                                             |
 | Deploy (makes the links)              | `PUT /study/<id>/deployment` with `{ "designVersionId": ..., "units": true }`                                                |
 | What deploying would change; versions | `GET /study/<id>/deployment/pending`, `.../deployment/versions`                                                              |
@@ -148,7 +149,7 @@ for (batch in split(units, ceiling(seq_along(units) / 200))) {
 }
 ```
 
-`PUT /study/<id>/sets/<column>` replaces a whole [role column](sets.md)
+`PUT /study/<id>/sets/<column>` replaces a whole [set column](sets.md)
 (`coder_set`, `part_set` or `test_set`, or a crowd's group set by its name): each value is a
 name with AnnoTinder's unit ids (`id` from
 `GET /study/<id>/units`); `"ordered": true` keeps that order. A
@@ -156,7 +157,11 @@ name with AnnoTinder's unit ids (`id` from
 with `POST /study/<id>/coders` and
 `{ "coders": [{ "name": "anna", "email": "anna@uni.nl" }, { "name": "bob" }] }`
 (the address is optional), which returns each coder with their new random
-`coder` id; a coder set that names anyone else is refused. Every other
+`coder` id; a coder set that names anyone else is refused.
+`POST /study/<id>/sets/<column>/from-column` makes the sets from a field of
+the units instead, each value a set (as
+[Sets from a column](sets.md#sets-from-a-column)); a coder set's values may be
+email addresses. Every other
 endpoint names coders by that id too: `GET /study/<id>/coders?details=true`
 gives their names (and addresses and participant ids) to join on.
 

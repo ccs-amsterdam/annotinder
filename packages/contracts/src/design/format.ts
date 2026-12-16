@@ -25,9 +25,10 @@ import { z } from "zod";
  * be in a unit block. 11: check units (were gold units); a practice or
  * check question names the column of its right answer, and a practice
  * question's message is a template (were the columns `answer_<question>`
- * and `feedback_<question>`).
+ * and `feedback_<question>`). 12: sets are no unit fields (types `set`,
+ * `test_set` and `group` go): every unit field is data.
  */
-export const DESIGN_FORMAT_VERSION = 11;
+export const DESIGN_FORMAT_VERSION = 12;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

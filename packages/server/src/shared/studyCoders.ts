@@ -285,6 +285,8 @@ export async function checkCoderSet(db: Db, studyId: number, ids: string[]): Pro
     400,
     `${CODER_SET} names ${unknown.length === 1 ? "a coder who isn't" : "coders who aren't"} among this study's coders who sign in: ${listedCoders(unknown)}. Add them first (Coders, Add coders).`,
     "unknown_coders",
+    undefined,
+    { coders: unknown },
   );
 }
 

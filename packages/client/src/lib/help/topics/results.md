@@ -24,6 +24,7 @@ _Include_ or _Leave out_, and for a participant id also _Hash_ (see
 | `sessions.csv`        | coder session                    | who, how far, and answers to survey questions           |
 | `coders.csv`          | coder                            | the study's coders: id, pseudo-ID, and what you chose  |
 | `units.csv`           | unit version                     | the units as coders saw them                            |
+| `sets.csv`            | unit and set                     | the study's sets: coder set, parts, test units, groups  |
 | `variables.csv`       | design version, question, option | the codebook: values and labels                         |
 | `designs/v<n>.json`   | design version                   | the whole design, with the AnnoTinder release it ran on |
 | `devices.csv`         | device                           | kind, browser, operating system                         |
@@ -93,6 +94,7 @@ A row per unit a coder coded:
 | `design_version`                   | the version first answered under                                |
 | `device_id`                        | the device (see `devices.csv`)                                  |
 | `unit_ms_client`, `unit_ms_server` | time on the unit, by the browser and by the server              |
+| `unit_assigned`                    | `true`: the coder would get this unit now (see below)           |
 | one column per question            | the answers (a [scale](scale.md): one per item, `trust.police`) |
 
 ### How answers are written
@@ -167,8 +169,7 @@ only look safe.
 ## units.csv
 
 A row per **unit version** that was coded: `unit_version_id`, `unit_id`,
-`hash`, `deployed`, every field, and each [role column](sets.md)
-(`coder_set`, `part_set`, `test_set`, and a crowd's group sets). A unit replaced after coding (see
+`hash`, `deployed` and every field. A unit replaced after coding (see
 [Uploading units](uploading-units.md#replacing-units)) has a row per
 version: join on `unit_version_id` to know which text an answer is about.
 A version holds the fields the deployed design uses (what coders see, and
@@ -177,7 +178,20 @@ the right answers): a change to another column makes no new version.
 The units' fields come only with the units' data: in the web page always,
 through an API key only with **Read unit data** (`units:read`). Without
 it, `units.csv` has only the id columns (`unit_version_id`, `unit_id`,
-`hash`, `deployed`) and the role columns, so answers still join to their units.
+`hash`, `deployed`), so answers still join to their units.
+
+## sets.csv
+
+The study's [sets](sets.md), long: a row per unit per set, with
+`unit_id`, `set_column` (`coder_set`, `part_set`, `test_set` or a group
+set), `set` (for the coder set: the coder id) and `position` (the unit's
+place in an ordered set; empty otherwise). Join `units.csv` on `unit_id`.
+
+`unit_assigned` in `annotations.csv` says whether the coder would get the
+unit now, the way the study gives out units: the unit is still in the
+study, it is in their coder set (when coders get their own units), and in
+their group of each group set (or in no group of it). Test units go to
+everyone. `false` means the sets changed after the coder coded the unit.
 
 ## devices.csv and display_changes.csv
 

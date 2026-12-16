@@ -28,8 +28,8 @@ upload them first.
 line has semicolons and no comma; the upload then says _Read as separated
 by semicolons (;)_ above the columns. Check that the columns are the ones
 you expect. In such a file a cell that itself holds semicolons must be
-between double quotes: a [role column](#role-columns) with several values
-(`"anna;bob"`) or a `list` of words (`"EU; NATO"`). Unquoted, they are read
+between double quotes, such as a `list` of words (`"EU; NATO"`). Unquoted,
+they are read
 as separate cells, and the upload warns that rows have more cells than the
 first line.
 
@@ -54,11 +54,11 @@ a002,Minister resigns,Morning Post,"The minister of finance stepped down after w
 ## Uploading step by step
 
 1. **Upload CSV** → **Choose a CSV file** (or drop it).
-2. Check the id column: its **Type** is **unit id** (AnnoTinder picks
-   a column named `id`, `externalid` or `external_id`). Shown as
-   `$unit.id`. No id column? Click **Create ids for me**: AnnoTinder
-   adds an `id` column of random ids. We recommend your own ids: they
-   link the coded units to your own data.
+2. Check **Each unit's id**: the column with the ids (AnnoTinder picks a
+   column named `id`, `externalid` or `external_id`). Shown as `$unit.id`,
+   and always text. No id column? Choose **Make random ids**: AnnoTinder
+   adds an `id` column of random ids. We recommend your own ids: they link
+   the coded units to your own data.
 3. Under **Columns to upload**, give each column you want a name under
    **Upload as field**, or click **Use column names** (`Publication date`
    becomes `publication_date`).
@@ -79,9 +79,12 @@ Field names: letters, digits and `_`, not starting with a digit, at most
 | audio URL | an `https://` link    | a clip to play                |
 | video URL | an `https://` link    | a clip to play                |
 
-The type is suggested from the values. Values that don't fit block the
-upload (_3 values aren't numbers ('n/a', '3,5')_). Use `number` to
-calculate or compare; ids with leading zeros (`007`) should be `text`.
+The type is suggested from the values; change it in the **Type** dropdown,
+or later on the **Units** page. Values that don't fit block the upload
+(_3 values aren't numbers ('n/a', '3,5')_). A column is suggested as
+`number` only if every value reads back as written: `007` and `1.50` stay
+`text`. Dates stay `text`. A cell that starts with `[` or `{` is read as
+JSON: a column of JSON lists is a `list`.
 
 **image URL**, **audio URL** and **video URL** (`image`, `audio` and
 `video` in the API) are text that must be a link to such a file, starting
@@ -101,33 +104,15 @@ with a label and optionally a value and colour
 (`[{"label": "EU", "value": "eu", "color": "blue"}]`). JSON lists are
 recognized by themselves; choose `list` for a column of words with `;`.
 
-### Role columns
+### Columns named like sets
 
-Columns named `coder_set`, `part_set` or `test_set` are
-those [columns with a role](sets.md), not fields: who codes each unit
-(`anna@uni.nl`, `anna@uni.nl;bob@uni.nl`), each part's units, and the
-test units (`overlap`, `practice`, `check`). Their **Type** is **column with
-a role**; any column can be made one. See
-[Role columns in your CSV](sets.md#role-columns-in-your-csv).
-
-In a crowd, a column of type **group set** holds each unit's
-[unit groups](coders-and-progress.md#unit-groups) (`a`, `a;b`; empty: for
-every group). A column named like an existing group set is that group
-set, and uploading it replaces its groups.
-
-> **A `coder_set` column names your coders who sign in**: by email address or
-> coder id (capitals don't count). A file that names anyone else isn't
-> uploaded until they are coders: _The coder_set column has an email
-> address without a coder in this study: carl@uni.nl…_ Below it, **Add
-> this coder** (or **Add these 3 coders**) adds them as coders, by
-> the address in the file. They get the name of their login the first time
-> they sign in.
-
-> **Uploading a role column replaces it.** Units that are not in the file
-> lose their value: the upload says how many (_12 units not in this file
-> lose their … : uploading the column replaces it_). To add units to a
-> column without touching the others, leave the column out of the file: the
-> upload then asks whether the new units join its sets.
+Every column is data, whatever its name: `coder_set`, `part_set` and
+`test_set` are ordinary names. Sets (who codes which units, parts of the
+study, test units, a crowd's group sets) are made from the data
+afterwards, on the **Units** page: see
+[Sets from a column](sets.md#sets-from-a-column). After an upload with a
+column named like a set (`coder_set`, `part_set`, `test_set`, or a group
+set the study has), the **Units** page offers **Make sets from …** for it.
 
 ## Uploading more units later
 
@@ -135,10 +120,7 @@ All units share the study's fields. A column named like an existing field
 keeps its type; new columns become new fields (empty for earlier units).
 
 The fields are listed at the top of **Units**; **Details** shows how the
-design uses each (_shown_, _sent, not shown_, _server only_, _not used_;
-the test set is used by all unit blocks; the coder set when coders get
-a set each, a group set when the design reads it, the part set
-when a unit block has a part).
+design uses each (_shown_, _sent, not shown_, _server only_, _not used_).
 Unused fields can be removed; a field the design uses but no upload
 brought can be declared there.
 

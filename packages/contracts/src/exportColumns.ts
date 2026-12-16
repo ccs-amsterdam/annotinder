@@ -21,6 +21,7 @@ export const ANNOTATION_COLUMNS = [
   "device_id",
   "unit_ms_client",
   "unit_ms_server",
+  "unit_assigned",
 ] as const;
 
 /** sessions.csv: the columns before the session values, the loops' and the questions' (a row per coder session). */

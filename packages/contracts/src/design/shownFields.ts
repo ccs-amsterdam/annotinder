@@ -1,6 +1,6 @@
 import { unitLoops, type UnitLoopItem } from "./item.js";
 import { forEachItem } from "./walk.js";
-import { PART_SET, TEST_SET, isRoleColumn, type RoleColumn } from "../sets.js";
+import { PART_SET, type RoleColumn } from "../sets.js";
 import { UNIT_BUILTINS } from "../unitFields.js";
 import { extractReferences, type Reference } from "./references.js";
 import { expandSnippets } from "./snippets.js";
@@ -129,11 +129,10 @@ export function loopDependencies(items: readonly unknown[]): Map<string, string[
  *   or selected in by a span question: coders see it;
  * - `sent`: only in conditions the browser evaluates: sent to coders, not
  *   shown (anyone looking behind the scenes can see it);
- * - `server`: right-answer columns of checked questions, and the columns
- *   with a role: never sent (practice answers come with practice units
- *   only). The test set is used by every unit loop (it
- *   places test units); the set columns by what selects units by them.
- * Fields not in the map aren't used.
+ * - `server`: right-answer columns of checked questions: never sent
+ *   (practice answers come with practice units only).
+ * Fields not in the map aren't used. Sets are no fields: the design never
+ * reads them.
  */
 export type FieldUse = "shown" | "sent" | "server";
 
@@ -145,7 +144,6 @@ export function fieldUsage(items: readonly unknown[]): Map<string, FieldUse> {
     if (!now || rank[how] > rank[now]) usage.set(field, how);
   };
   for (const { loop } of unitLoops(items)) {
-    use(TEST_SET, "server");
     // A field referred to more often than in the loop's scripts is in a text coders see
     const counts = new Map<string, number>();
     for (const ref of loopReferences(loop, (f) => use(f, "shown")))
@@ -153,8 +151,6 @@ export function fieldUsage(items: readonly unknown[]): Map<string, FieldUse> {
     for (const [field, n] of counts) use(field, n > scriptCount(loop, field) ? "shown" : "sent");
     for (const column of loopAnswerColumns(loop)) use(column, "server");
   }
-  // The set columns the session's units come from
-  for (const column of designSetColumns(items)) use(column, "server");
   return usage;
 }
 
@@ -188,10 +184,9 @@ function scriptCount(loop: UnitLoopItem, field: string): number {
 
 /**
  * Unit fields the design uses but doesn't declare (`$unit.id` and
- * `$unit.test_set`, which AnnoTinder provides, aside; and the columns with a
- * role: deploying checks those against the units, sets.ts on the server).
+ * `$unit.test_set`, which AnnoTinder provides, aside).
  */
 export function undeclaredFields(items: readonly unknown[], declared: readonly { name: string }[]): string[] {
   const names = new Set(declared.map((f) => f.name));
-  return [...fieldUsage(items).keys()].filter((f) => !names.has(f) && !UNIT_BUILTINS.includes(f) && !isRoleColumn(f));
+  return [...fieldUsage(items).keys()].filter((f) => !names.has(f) && !UNIT_BUILTINS.includes(f));
 }

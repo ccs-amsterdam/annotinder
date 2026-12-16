@@ -27,7 +27,7 @@ function uploadForm(existing: { externalId: string; coded: boolean }[] = [], ref
   queryClient.setQueryData(["admin", "study", 1, "sets", "draft"], []);
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <UploadUnits client={client} studyFields={[]} onDone={onDone} />
+      <UploadUnits client={client} studyFields={[]} groups={[]} onDone={onDone} />
     </QueryClientProvider>,
   );
   /** Chooses a CSV file. */
@@ -55,7 +55,7 @@ const box = (label: RegExp) => screen.getByText(label).querySelector<HTMLInputEl
 
 describe("uploading units from a CSV", () => {
   it("uploads the file's units, with the column named id as their ids", async () => {
-    const { open, upload, uploaded } = uploadForm();
+    const { open, upload, uploaded, onDone } = uploadForm();
     await open("headline,id\nFirst,u1\nSecond,u2");
     expect(screen.getByText("(2 rows)")).toBeTruthy();
     expect(upload().textContent).toBe("Upload 2 units");
@@ -66,6 +66,18 @@ describe("uploading units from a CSV", () => {
       ["u1", { headline: "First" }],
       ["u2", { headline: "Second" }],
     ]);
+    expect(onDone).toHaveBeenCalledWith([]);
+  });
+
+  it("uploads a column named like a set as data, and offers to make the sets from it", async () => {
+    const { open, uploaded, onDone } = uploadForm();
+    await open("id,text,coder_set\nu1,First,anna@uni.nl\nu2,Second,\n");
+    const created = await uploaded();
+    expect(created[0].units.map((u) => u.data)).toEqual([
+      { text: "First", coder_set: "anna@uni.nl" },
+      { text: "Second", coder_set: "" },
+    ]);
+    expect(onDone).toHaveBeenCalledWith(["coder_set"]);
   });
 
   it("without a column named as an id, asks for one, or creates random ids", async () => {
@@ -73,7 +85,7 @@ describe("uploading units from a CSV", () => {
     await open("code,headline\nA1,First\nA2,Second");
     expect(screen.getByText(/Choose the column with each unit's id/)).toBeTruthy();
     expect(upload().disabled).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Create ids for me" }));
+    fireEvent.change(screen.getByLabelText("Id column"), { target: { value: "random" } });
     const units = (await uploaded())[0].units;
     expect(units.map((u) => u.data)).toEqual([
       { code: "A1", headline: "First" },

@@ -77,7 +77,6 @@ describe("fieldUsage", () => {
       why: "shown",
       right: "server",
       key: "server",
-      test_set: "server",
     });
     expect(undeclaredFields(items, [{ name: "title" }])).toEqual(["body", "why", "year", "key", "right"]);
   });
@@ -126,19 +125,16 @@ describe("set columns", () => {
 
   it("are part_set (loop parts): group sets are the units', not the design's", () => {
     expect(designSetColumns(items)).toEqual(["part_set"]);
-    expect(Object.fromEntries(fieldUsage(items))).toEqual({ part_set: "server", test_set: "server" });
-    // Deploying checks them against the units: never undeclared fields
+    // Sets are no fields
+    expect(fieldUsage(items).size).toBe(0);
     expect(undeclaredFields(items, [])).toEqual([]);
     expect(designSetColumns([{ type: "session" }])).toEqual([]);
   });
 
-  it("use the test set in every unit loop, and only role columns the design selects by", () => {
+  it("are no fields the design uses", () => {
     const loop = { type: "unit_loop", id: "loop_1", children: [{ type: "layout", template: "" }] };
-    // No loop: a survey uses no unit columns
     expect(fieldUsage([{ type: "session" }]).size).toBe(0);
-    expect(Object.fromEntries(fieldUsage([{ type: "session" }, loop]))).toEqual({
-      test_set: "server",
-    });
+    expect(fieldUsage([{ type: "session" }, loop]).size).toBe(0);
     // `$unit.test_set` in a layout: sent with the units
     const shown = { ...loop, children: [{ type: "layout", template: "{{$unit.test_set}}" }] };
     expect(fieldUsage([shown]).get("test_set")).toBe("shown");
