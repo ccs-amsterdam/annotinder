@@ -812,7 +812,9 @@ deploying and previewing require. Versions also have `updated`,
 
 **The design format.** A design version has a `formatVersion` (contracts
 `DESIGN_FORMAT_VERSION`, 12): what a write sends may say which format its
-design is in (left out: the current one; a newer one is refused). A design
+design is in (left out: the current one; a newer one is refused).
+AnnoTinder 0.9 writes format 1, 0.10 format 2 and 0.11 format 12; formats
+3 to 11 come from development builds of 0.11. A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
 converted stored designs (where coders the researchers named kept their id, the name):
@@ -830,7 +832,7 @@ Importing a design file, a recipe (`POST /study/from-recipe`, where the
 recipe doesn't say them itself) and the database migration hand them to
 the study (contracts `formatSettings`: its `kind`, participant id, most
 coders and distribution); a design version written through the API loses them.
-A design of format 3 (AnnoTinder 0.11) is converted too: an experiment
+A design of format 3 is converted too: an experiment
 with `draw: "url_param"` becomes `draw: "balanced"` and keeps its `param`,
 so the link's value still sets the condition, and a coder without a value
 is drawn. A design of format 4 is converted too: a gold check's health

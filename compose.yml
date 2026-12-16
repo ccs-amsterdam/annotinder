@@ -19,10 +19,10 @@ x-logging: &logging
 
 services:
   app:
-    # ANNOTINDER_VERSION in .env: a release (e.g. 0.9.0), or for a test server
+    # ANNOTINDER_VERSION in .env: a release (e.g. 0.11.0), or for a test server
     # a branch (e.g. main). Required, so a server never runs whatever main is
     # today by accident. The image only changes on `docker compose pull`.
-    image: ghcr.io/ccs-amsterdam/annotinder:${ANNOTINDER_VERSION:?set ANNOTINDER_VERSION in .env (a release, e.g. 0.9.0)}
+    image: ghcr.io/ccs-amsterdam/annotinder:${ANNOTINDER_VERSION:?set ANNOTINDER_VERSION in .env (a release, e.g. 0.11.0)}
     restart: unless-stopped
     logging: *logging
     env_file: .env

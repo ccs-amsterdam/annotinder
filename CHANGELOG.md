@@ -4,7 +4,7 @@ What changed for the people who use AnnoTinder: researchers, coders and
 those who run a server. Server, client and contracts are released together
 under one version.
 
-## Unreleased
+## 0.11.0 (unreleased)
 
 ### For those who run a server
 
@@ -55,10 +55,10 @@ under one version.
   `codersPerStudy` still counts all coders. No limit unless set.
 - **Live updates for coders**: every open coding screen keeps one
   connection open (`GET /api/d/<study>/events`). `ANNOTINDER_CODER_STREAMS`
-  caps them (default 5,000). A proxy in front must allow that many
-  connections: nginx needs a higher `worker_connections`, Caddy has no limit
-  (`docs/hosting.md`). `pnpm bench streams` and `pnpm bench streams-5000`
-  measure them.
+  (optional, in `.env.example`) caps them (default 5,000). A proxy in
+  front must allow that many connections: nginx needs a higher
+  `worker_connections`, Caddy has no limit (`docs/hosting.md`).
+  `pnpm bench streams` and `pnpm bench streams-5000` measure them.
 - **The second factor is needed only for server admin access**, and in
   a study that asks for it. Sensitive actions of an account (API keys,
   deleting it) need a recent login, without a second factor: the
@@ -185,8 +185,8 @@ under one version.
 - **A deploy warns when a unit field's type doesn't fit its use**: options
   from a field that isn't a list, spans in one that isn't text, `::image`
   (`::audio`, `::video`) on one that isn't that kind or text.
-- The data download has `sets.csv` (a row per unit per set); set columns
-  leave `units.csv`. `annotations.csv` has `unit_assigned`: whether the
+- The data download (format 3) has `sets.csv` (a row per unit per set);
+  set columns leave `units.csv`. `annotations.csv` has `unit_assigned`: whether the
   coder would get the unit now.
 
 #### The coders
@@ -279,10 +279,10 @@ under one version.
 - **Random groups in a unit block** give each unit a coder gets a
   condition, drawn at random (by weight) when the coder gets it, and read
   as `$var.<name>` in that block.
-- **Experiments: a URL parameter can set the condition** of an experiment
-  drawn at random or balanced; a coder whose link carries no value is
+- **Random groups: a URL parameter can set the condition** of Random
+  groups drawn at random or balanced; a coder whose link carries no value is
   drawn one. "Condition from a URL parameter" as a way of drawing is gone:
-  such experiments become balanced ones with the parameter, where a link
+  such Random groups become balanced ones with the parameter, where a link
   without a value was refused.
 - **Balanced Random groups count only coders who take a place**: still
   coding, or completed. Coders who stopped, were screened out, blocked or
@@ -302,8 +302,8 @@ under one version.
   of a crowd's study recommends it). Existing studies keep their setting.
 - **Results**: sessions and coders have `joined_by` and `coder_blocked`;
   sessions have `first_completed` (it stays when a coder reopens a
-  finished session, so later answers can be told apart); an experiment has
-  `<name>.assigned`: `link` or `drawn`.
+  finished session, so later answers can be told apart); Random groups
+  have `<name>.assigned`: `link` or `drawn`.
 - **A deploy warns** when a return link uses the participant id and the
   study's link carries none, and stops on group sets the design reads but
   the units don't have, and on group sets or coder details in a team.
