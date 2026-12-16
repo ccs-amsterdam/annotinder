@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ownCodersPerUnit, TEST_SET_TYPES, type AssignRow } from "@annotinder/contracts";
+import { MAX_OWN_CODERS_PER_UNIT, ownCodersPerUnit, TEST_SET_TYPES, type AssignRow } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useDistributionMutation, useDistributionQuery } from "../../../admin/queries";
 import { TestSetDialog } from "../units/TestSetDialog";
@@ -98,7 +98,7 @@ function CodersPerUnit({ client }: { client: ResearcherApi }) {
   const [text, setText] = useState<string | null>(null);
   const value = text ?? String(saved);
   const n = Number(value);
-  const valid = Number.isInteger(n) && n >= 1;
+  const valid = Number.isInteger(n) && n >= 1 && n <= MAX_OWN_CODERS_PER_UNIT;
   const submit = () =>
     valid && save.mutate({ distribution: { mode: "own", codersPerUnit: n } }, { onSuccess: () => setText(null) });
   return (
@@ -111,7 +111,14 @@ function CodersPerUnit({ client }: { client: ResearcherApi }) {
     >
       <label className="flex items-center gap-2 font-medium">
         Coders per unit
-        <Input type="number" min={1} className="h-8 w-20" value={value} onChange={(e) => setText(e.target.value)} />
+        <Input
+          type="number"
+          min={1}
+          max={MAX_OWN_CODERS_PER_UNIT}
+          className="h-8 w-20"
+          value={value}
+          onChange={(e) => setText(e.target.value)}
+        />
       </label>
       <HelpButton label="Help: coders per unit">
         The most coders you assign a unit to. 1: no overlap between coders. Adding units to a coder, and distributing

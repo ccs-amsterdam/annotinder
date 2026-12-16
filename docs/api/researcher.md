@@ -98,7 +98,7 @@ study the user has a role in.
 | `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` and a crowd's participant id (`participantParam`; [updateStudy](#updatestudy)) |
 | `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), sets made from it (`sets/:group/from-column`, `sets/:group/divide`, with `studies:write` too), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
 | `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
-| `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search); with `studies:write`, changing the name or email address of a coder who signs in ([updateCoder](#updatecoder)), and refusals that name another coder's name, address or participant id. Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
+| `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search); with `studies:write`, changing the name or email address of a coder who signs in ([updateCoder](#updatecoder)), naming coders by their address in a coder set ([importAssignments](#importassignments), [putSetGroupFromColumn](#putsetgroupfromcolumn)), and refusals that name another coder's name, address or participant id. Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
 
 **Second factor and sensitive actions.** Researchers work without a second
 factor; server admin access needs one (else 403 `mfa_required`;
@@ -1066,7 +1066,8 @@ field of the draft (400 if there is none): each unit's value names its
 sets (contracts `setEntriesOf`): text is one set, a list or a JSON cell
 `["x","y"]` several, `{"x": 1}` a set with the unit's position (all or none
 of a set's units have one). Empty: no set. For `coder_set` a name is a
-coder id or the email address of a coder who signs in (ignoring case); the
+coder id or the email address of a coder who signs in (ignoring case; for
+a key only with `coders:details`, else an address names no coder); the
 rest as [putSetGroup](#putsetgroup), also `unknown_coders` (in `details.coders`).
 The field stays as it is.
 
@@ -1275,7 +1276,9 @@ same `Assignment` the client previews with.
 ### importAssignments
 
 `POST /study/:studyId/coders/assignments` (`AssignmentsImportSchema`:
-`{ rows: { id, email, order? }[] }`) → 204. WRITE, scope `studies:write`.
+`{ rows: { id, email, order? }[] }`) → 204. WRITE, scope `studies:write`;
+a key also needs `coders:details` (403 `insufficient_scope`), as the coder
+set then tells which coder has an address.
 Replaces the draft's `coder_set`: each row gives the unit with that unit
 id to the coder who signs in with that address (ignoring case). A
 coder's set is ordered by `order` when all of their rows have one (400

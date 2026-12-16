@@ -328,3 +328,37 @@ describe("a study's AI policy", () => {
     expect((await app.request(`/api/study/${studyId}`, { headers: script })).status).toBe(200);
   });
 });
+
+describe("naming coders by their address", () => {
+  it("is for a key only with coders:details: the coder set would tell which coder has an address", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const studyId = await createStudy(app, jane, "Team", { kind: "team" });
+    const units = [{ externalId: "u0", data: { text: "One", who: "anna@uni.nl" } }];
+    expect((await app.request(`/api/study/${studyId}/units`, json(jane, "POST", { units }))).status).toBe(201);
+    const added = await app.request(
+      `/api/study/${studyId}/coders`,
+      json(jane, "POST", { coders: [{ email: "anna@uni.nl" }] }),
+    );
+    const [anna] = ((await added.json()) as { coders: { coder: string }[] }).coders;
+    const work: ApiScope[] = ["studies:read", "studies:write", "units:read"];
+    const plain = bearer((await apiKey("jane@uni.nl", work)).key);
+    const detailed = bearer((await apiKey("jane@uni.nl", [...work, "results:read", "coders:details"])).key);
+
+    const rows = [{ id: "u0", email: "anna@uni.nl" }];
+    const importAs = (headers: Record<string, string>) =>
+      app.request(`/api/study/${studyId}/coders/assignments`, json(headers, "POST", { rows }));
+    const refused = await importAs(plain);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({ code: "insufficient_scope" });
+    expect((await importAs(detailed)).status).toBe(204);
+
+    const fromColumn = (headers: Record<string, string>) =>
+      app.request(`/api/study/${studyId}/sets/coder_set/from-column`, json(headers, "POST", { column: "who" }));
+    const unknown = await fromColumn(plain);
+    expect(unknown.status).toBe(400);
+    expect(await unknown.json()).toMatchObject({ code: "unknown_coders", coders: ["anna@uni.nl"] });
+    const named = await fromColumn(detailed);
+    expect(named.status, await named.clone().text()).toBe(200);
+    expect(await named.json()).toMatchObject({ sets: [{ name: anna!.coder }] });
+  });
+});

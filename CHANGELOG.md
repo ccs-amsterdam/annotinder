@@ -473,6 +473,8 @@ under one version.
   `create_study` takes `kind`; `list_coders` gives how each coder came in
   and whether they are blocked; `set_distribution` takes one way of the
   study's kind; `set_sets` also writes a crowd's group sets.
+- **Coders' addresses in coder sets**: a key needs `coders:details` to import assignments, and for `from-column` to read addresses in `coder_set`.
+- **Upper limits**: an `own` distribution's `codersPerUnit` is at most 1000, a coder's `maxUnits` at most 1,000,000.
 
 ## 0.10.1 (2026-12-07)
 
