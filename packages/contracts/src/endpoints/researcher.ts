@@ -14,7 +14,7 @@ import { listResponse, SearchListQuerySchema } from "../paging.js";
 import { DesignWriteSchema, DesignVersionSchema, DesignVersionMetaSchema } from "../design/designVersion.js";
 import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSchema } from "../unit.js";
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
-import { SetGroupResponseSchema, SetGroupWriteSchema } from "../sets.js";
+import { SetGroupResponseSchema, SetGroupWriteSchema, SetsFromColumnSchema } from "../sets.js";
 import { DistributionResponseSchema, DistributionWriteSchema } from "../distribution.js";
 import { CoderUnitsAssignSchema } from "../assignUnits.js";
 import {
@@ -329,7 +329,7 @@ export const researcherEndpoints = {
   },
   deleteUnit: { method: "DELETE", path: "/study/:studyId/units/:id", request: z.void(), response: z.void() },
 
-  /** The draft's columns with a role (`coder_set`, `condition_set`, `part_set`, `test_set`), each with its sets in order; `?live=true`: the deployed ones. */
+  /** The draft's set columns (with a role: `coder_set`, `part_set`, `test_set`; a crowd's group sets), each with its sets in order; `?live=true`: the deployed ones. */
   listSetGroups: {
     method: "GET",
     path: "/study/:studyId/sets",
@@ -337,13 +337,24 @@ export const researcherEndpoints = {
     response: z.array(SetGroupResponseSchema),
   },
   /**
-   * Makes or replaces a column with a role (`:group`: its name), its sets; it becomes a unit field of its type.
-   * `test_set` takes only `overlap`, `practice` and `gold`, one per unit.
+   * Makes or replaces a set column (`:group`: its name), its sets. `test_set` takes only `overlap`,
+   * `practice` and `gold`, one per unit.
    */
   putSetGroup: {
     method: "PUT",
     path: "/study/:studyId/sets/:group",
     request: SetGroupWriteSchema,
+    response: SetGroupResponseSchema,
+  },
+  /**
+   * Makes or replaces a set column from a unit field: each of its values a set (contracts `setsFromColumn`);
+   * the field stays as it is. `coder_set`'s values name coders by id or email address (400
+   * `unknown_coders`, with `coders`, for those the study doesn't have).
+   */
+  putSetGroupFromColumn: {
+    method: "POST",
+    path: "/study/:studyId/sets/:group/from-column",
+    request: SetsFromColumnSchema,
     response: SetGroupResponseSchema,
   },
   deleteSetGroup: { method: "DELETE", path: "/study/:studyId/sets/:group", request: z.void(), response: z.void() },

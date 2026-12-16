@@ -62,7 +62,7 @@ export function CrowdQuestions({
 
 /**
  * 1. Assign coders to unit groups? Yes while the units have group sets
- * (groups imported with the units turn it on); No only once they are gone.
+ * (groups made from a column turn it on); No only once they are gone.
  */
 function GroupsQuestion({
   client,

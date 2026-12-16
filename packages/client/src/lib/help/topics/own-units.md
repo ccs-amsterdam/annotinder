@@ -14,9 +14,9 @@ for reliability.
    coders are: they sign in, and you add them yourself.
 2. **I assign them**: on **Coders**, **How are units assigned to
    coders?** starts at **I assign them** for a team.
-3. **The coder set**: the units' `coder_set` column names the coder(s) of
-   each unit. From your CSV (a column named `coder_set`, see
-   [Uploading units](uploading-units.md)), or on **Coders** (see
+3. **The coder set**: names the coder(s) of each unit. Made from a column
+   of your units (a column of email addresses, see
+   [Sets from a column](sets.md#sets-from-a-column)), or on **Coders** (see
    [Assigning units](coders-and-progress.md#assigning-units)):
    - **Add coders**: an email address per line, optionally with a name
      (`anna@uni.nl, Anna`); coders sign in with that address. Without a
@@ -59,10 +59,10 @@ before they open it ("Not started yet", with **Start**).
 
 ## Units everyone codes
 
-| Unit                      | Coded by     |
-| ------------------------- | ------------ |
-| `coder_set` is `anna;bob` | Anna and Bob |
-| `test_set` is `overlap`   | every coder  |
+| Unit                         | Coded by     |
+| ---------------------------- | ------------ |
+| in Anna's and in Bob's set   | Anna and Bob |
+| in the test set `overlap`    | every coder  |
 
 Units everyone codes are spread throughout each coder's units by default (see
 [Units everyone codes](overlap.md)).

@@ -1,15 +1,15 @@
 import { Loader2, UserPlus } from "lucide-react";
-import type { ResearcherApi } from "../../../../api/httpResearcherApi";
-import { codersToCreate, parseCoderEmails } from "../../../../admin/parseCoders";
-import { useCoderMutations } from "../../../../admin/queries";
-import { unknownCodersText } from "../../../../admin/uploadUnits";
+import type { ResearcherApi } from "../../../api/httpResearcherApi";
+import { codersToCreate, parseCoderEmails } from "../../../admin/parseCoders";
+import { useCoderMutations } from "../../../admin/queries";
+import { unknownCodersText } from "../../../admin/setsFromColumn";
 import { Button } from "@/components/ui/button";
 
 /**
- * The email addresses a file's coder_set names that the study has no coder
- * for: adds them as coders (without a name: they get their login's).
- * A value that isn't an address says so and adds nothing. Once added, the
- * file's values find them.
+ * The email addresses a column made into the coder set names that the
+ * study has no coder for: adds them as coders (without a name: they get
+ * their login's). A value that isn't an address says so and adds nothing.
+ * Once added, the column's values find them.
  */
 export function AddUnknownCoders({
   client,

@@ -5,7 +5,7 @@
 // use these lists, so the two can't drift apart.
 
 /** The version of the download's layout (file names and column names), written in its README. */
-export const EXPORT_FORMAT_VERSION = 2;
+export const EXPORT_FORMAT_VERSION = 3;
 
 /** annotations.csv: the columns before the questions' (a row per unit and coder). */
 export const ANNOTATION_COLUMNS = [
@@ -20,6 +20,7 @@ export const ANNOTATION_COLUMNS = [
   "device_id",
   "unit_ms_client",
   "unit_ms_server",
+  "unit_assigned",
 ] as const;
 
 /** sessions.csv: the columns before the session values, the loops' and the questions' (a row per coder session). */

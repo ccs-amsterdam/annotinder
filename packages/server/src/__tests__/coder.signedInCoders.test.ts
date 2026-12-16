@@ -668,26 +668,24 @@ describe("columns with a role", () => {
     return units.fields;
   };
 
-  it("are unit fields of their type in the draft design: made with their sets, gone with them; never in uploads", async () => {
+  it("stand apart from the units' data: no fields, and a column named coder_set is data", async () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("gold", ["unit-2"], "test_set");
-    expect(await draftFields()).toContainEqual({ name: "coder_set", type: "set" });
-    expect(await draftFields()).toContainEqual({ name: "test_set", type: "test_set" });
-    // An upload doesn't give set columns as data
+    expect((await draftFields()).map((f) => f.name)).not.toContain("coder_set");
     const { data } = await draftUnit((await unitByExternalId("unit-1")).id);
     const upload = await server.request("/api/study/1/units", {
       method: "POST",
       headers: adminHeaders,
       body: JSON.stringify({ units: [{ externalId: "unit-x", data: { ...data, coder_set: "bob" } }] }),
     });
-    expect(upload.status).toBe(400);
-    expect(await upload.json()).toMatchObject({ error: expect.stringContaining("is stored as sets") });
-    // Not while the team's units are assigned by it
-    await setDistribution({ mode: "divided", divide: {} });
+    expect(upload.status).toBe(201);
+    expect(await draftFields()).toContainEqual({ name: "coder_set", type: "text" });
+    // The sets stay as they were
     expect(
-      (await server.request("/api/study/1/sets/coder_set", { method: "DELETE", headers: adminHeaders })).status,
-    ).toBe(204);
-    expect((await draftFields()).map((f) => f.name)).not.toContain("coder_set");
+      (await server.request("/api/study/1/sets", { headers: adminHeaders }).then((r) => r.json())).map(
+        (g: { name: string }) => g.name,
+      ),
+    ).toContain("coder_set");
   });
 });
 

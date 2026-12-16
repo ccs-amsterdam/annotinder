@@ -1,14 +1,13 @@
 import { z } from "zod";
-import { IdSchema } from "./common.js";
+import { IdSchema, type ListItem, type UnitDataValue } from "./common.js";
 
-// Unit columns with a role (docs/architecture.md §6): a fixed name says
-// what the column does. The set columns (`coder_set`, `part_set`) name per
-// unit the sets it is in, e.g. `anna`, `anna;bob`, or `pre#3;post#1`
-// (positions); `test_set` says whether a unit is a test unit (`overlap`,
-// `practice` or `gold`; empty: a coding unit). A crowd's units can also
-// have group sets (groups.ts): columns of any name, of type `group`, whose
-// values are groups. All of these are stored as sets (per value its
-// units), not in the units' data. Any other column is data.
+// A study's sets (docs/architecture.md §6), apart from the units' data: the
+// sets with a role (`coder_set`: who codes which units, `part_set`: parts
+// of the study, `test_set`: test units) and a crowd's group sets
+// (groups.ts), each stored as its sets (per set its units). A set is made
+// from the data (a column's values, `setsFromColumn`; a selection of units)
+// and then stands on its own: changing it never changes the data, and the
+// design never reads it.
 
 /** Who codes which units: the ids of the study's coders with a set. */
 export const CODER_SET = "coder_set";
@@ -24,7 +23,7 @@ export const ROLE_COLUMNS = [...SET_COLUMNS, TEST_SET] as const;
 export const RoleColumnSchema = z.enum(ROLE_COLUMNS);
 export type RoleColumn = z.infer<typeof RoleColumnSchema>;
 
-/** Whether a column name is one with a role (reserved: never a data column). */
+/** Whether a set column's name is one with a role. */
 export const isRoleColumn = (name: string): name is RoleColumn => (ROLE_COLUMNS as readonly string[]).includes(name);
 
 /**
@@ -36,7 +35,7 @@ export const TEST_SET_TYPES = ["overlap", "practice", "gold"] as const;
 export const TestSetTypeSchema = z.enum(TEST_SET_TYPES);
 export type TestSetType = z.infer<typeof TestSetTypeSchema>;
 
-/** A set's name: no `;` or `#` (the cell format), and no spaces at its ends. */
+/** A set's name: no `;` or `#`, and no spaces at its ends. */
 export const SetNameSchema = z
   .string()
   .min(1)
@@ -79,79 +78,131 @@ export function roleColumnProblem(column: string, sets: readonly UnitSet[]): str
   return null;
 }
 
-/** One entry of a cell: a set, and the unit's position in it if given. */
-export interface SetCellEntry {
+/** One set a unit's value names, with the unit's position in it if given. */
+export interface SetEntry {
   set: string;
   position?: number;
 }
 
 /**
- * Reads a cell of a role column: `s1`, `s1;s2`, `s1#3;s2#1`. Empty: in no
- * set. Returns an error message for a malformed entry.
+ * The sets a unit's value in a column names: a text (`post`; a number or
+ * true/false as written), a list field's items, or JSON in a text: `"post"`,
+ * `["pre", "post"]` (several, no order) or `{"pre": 1, "post": 4}` (with the
+ * unit's position in each). Empty: in no set. An error for a value that
+ * can't name sets.
  */
-export function parseSetCell(cell: string): SetCellEntry[] | { error: string } {
-  const entries: SetCellEntry[] = [];
-  for (const raw of cell.split(";")) {
-    const part = raw.trim();
-    if (!part) continue;
-    const at = part.lastIndexOf("#");
-    const set = (at < 0 ? part : part.slice(0, at)).trim();
-    const name = SetNameSchema.safeParse(set);
-    if (!name.success) return { error: `"${part}": ${name.error.issues[0].message}` };
-    if (at < 0) {
-      entries.push({ set });
-      continue;
-    }
-    const position = Number(part.slice(at + 1));
-    if (!Number.isInteger(position) || position < 1)
-      return { error: `"${part}": the position after # is a whole number from 1` };
-    entries.push({ set, position });
+export function setEntriesOf(value: UnitDataValue): SetEntry[] | { error: string } {
+  if (value === null) return [];
+  if (Array.isArray(value)) return checkedEntries(value.map((item) => ({ set: listItemName(item) })));
+  if (typeof value !== "string") return [{ set: String(value) }];
+  const text = value.trim();
+  if (text === "") return [];
+  if (!["[", "{", '"'].includes(text[0])) return checkedEntries([{ set: text }]);
+  try {
+    return jsonEntries(JSON.parse(text));
+  } catch {
+    return { error: `${text}: not JSON` };
   }
-  const sets = entries.map((e) => e.set);
-  const twice = sets.find((s, i) => sets.indexOf(s) !== i);
-  if (twice !== undefined) return { error: `"${cell}": set ${twice} twice` };
-  return entries;
 }
 
-/** Writes a cell of a role column (positions when the set is ordered). */
-export function formatSetCell(entries: SetCellEntry[]): string {
-  return entries.map((e) => (e.position === undefined ? e.set : `${e.set}#${e.position}`)).join(";");
+const listItemName = (item: ListItem) => (typeof item === "string" ? item : (item.value ?? item.label));
+
+/** The sets of a JSON value: a name, a list of names, or names with positions. */
+function jsonEntries(json: unknown): SetEntry[] | { error: string } {
+  const name = (v: unknown) => (typeof v === "string" ? v.trim() : typeof v === "number" ? String(v) : null);
+  if (name(json) !== null) return checkedEntries([{ set: name(json)! }]);
+  if (Array.isArray(json)) {
+    const names = json.map(name);
+    if (names.includes(null)) return { error: `${JSON.stringify(json)}: a list of names` };
+    return checkedEntries(names.map((set) => ({ set: set! })));
+  }
+  if (json && typeof json === "object") {
+    const entries = Object.entries(json);
+    const bad = entries.find(([, p]) => !Number.isInteger(p) || (p as number) < 1);
+    if (bad) return { error: `${JSON.stringify(json)}: a position is a whole number from 1 (${bad[0]})` };
+    return checkedEntries(entries.map(([set, position]) => ({ set: set.trim(), position: position as number })));
+  }
+  return { error: `${JSON.stringify(json)}: not a set's name` };
+}
+
+/** The entries, if every name can be a set's and none is there twice. */
+function checkedEntries(entries: SetEntry[]): SetEntry[] | { error: string } {
+  const named = entries.filter((e) => e.set !== "");
+  for (const { set } of named) {
+    const valid = SetNameSchema.safeParse(set);
+    if (!valid.success) return { error: `"${set}": ${valid.error.issues[0].message}` };
+  }
+  const sets = named.map((e) => e.set);
+  const twice = sets.find((s, i) => sets.indexOf(s) !== i);
+  return twice === undefined ? named : { error: `set ${twice} twice` };
 }
 
 /**
- * The sets of a role column from its cells: per unit the cell (units in the
- * units' order). A set is ordered when any of its entries has a position:
- * by position, then the units' order.
+ * The sets a column makes (`setEntriesOf` per unit, the units in the units'
+ * order): each value a set. A set is ordered when its units have positions,
+ * by position (all of its units or none).
  */
-export function setsFromCells(cells: { unitId: number; cell: string }[]): UnitSet[] | { error: string } {
-  const sets = new Map<string, { unitId: number; position?: number; index: number }[]>();
-  for (const [index, { unitId, cell }] of cells.entries()) {
-    const entries = parseSetCell(cell);
-    if ("error" in entries) return entries;
+export function setsFromColumn(
+  values: { unitId: number; externalId: string; value: UnitDataValue }[],
+): UnitSet[] | { error: string } {
+  const sets = new Map<string, { unitId: number; position?: number }[]>();
+  for (const { unitId, externalId, value } of values) {
+    const entries = setEntriesOf(value);
+    if ("error" in entries) return { error: `Unit '${externalId}': ${entries.error}` };
     for (const e of entries) {
       if (!sets.has(e.set)) sets.set(e.set, []);
-      sets.get(e.set)!.push({ unitId, position: e.position, index });
+      sets.get(e.set)!.push({ unitId, position: e.position });
     }
   }
-  return [...sets].map(([name, members]) => {
-    const ordered = members.some((m) => m.position !== undefined);
-    const sorted = ordered
-      ? [...members].sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.index - b.index)
-      : members;
-    return { name, unitIds: sorted.map((m) => m.unitId), ordered };
-  });
+  const made: UnitSet[] = [];
+  for (const [name, members] of sets) {
+    const placed = members.filter((m) => m.position !== undefined).length;
+    if (placed > 0 && placed < members.length)
+      return { error: `Set ${name}: some units have a position in it and others don't (all or none)` };
+    const sorted = placed > 0 ? [...members].sort((a, b) => a.position! - b.position!) : members;
+    made.push({ name, unitIds: sorted.map((m) => m.unitId), ordered: placed > 0 });
+  }
+  return made;
 }
 
-/** The cells of a role column, by unit id (positions for ordered sets). */
-export function cellsFromSets(sets: UnitSet[]): Map<number, string> {
-  const entries = new Map<number, SetCellEntry[]>();
-  for (const set of sets) {
-    set.unitIds.forEach((unitId, i) => {
-      if (!entries.has(unitId)) entries.set(unitId, []);
-      entries.get(unitId)!.push(set.ordered ? { set: set.name, position: i + 1 } : { set: set.name });
-    });
+/** Body of `POST /study/:studyId/sets/:column/from-column`: the unit field whose values become the sets. */
+export const SetsFromColumnSchema = z.object({ column: z.string().min(1).max(64) });
+export type SetsFromColumn = z.infer<typeof SetsFromColumnSchema>;
+
+/** How the study gives out units now (the deployed units and sets), for `unitAssigned`. */
+export interface UnitsGivenOut {
+  unitIds: readonly number[];
+  groups: readonly SetGroupResponse[];
+  /** Coders get the units of their coder set (the distribution `own`). */
+  own: boolean;
+}
+
+/**
+ * Whether a coder would get a unit now, the way the study gives out units
+ * (`unit_assigned` in the data download): a unit of the study; a test unit
+ * goes to everyone; with units of their own, it is in their coder set; in
+ * each group set where the coder has a group, it is in that group or in
+ * none of the set's groups.
+ */
+export function unitAssigned(
+  given: UnitsGivenOut,
+): (unitId: number, coder: { coder: string; groups: Readonly<Record<string, string>> }) => boolean {
+  const inStudy = new Set(given.unitIds);
+  const members = new Map<string, Set<number>>();
+  const inAny = new Map<string, Set<number>>();
+  for (const group of given.groups) {
+    for (const set of group.sets) members.set(setKey(group.name, set.name), new Set(set.unitIds));
+    inAny.set(group.name, new Set(group.sets.flatMap((s) => s.unitIds)));
   }
-  return new Map([...entries].map(([unitId, e]) => [unitId, formatSetCell(e)]));
+  const inSet = (group: string, set: string, unitId: number) => members.get(setKey(group, set))?.has(unitId) ?? false;
+  return (unitId, coder) => {
+    if (!inStudy.has(unitId)) return false;
+    if (inAny.get(TEST_SET)?.has(unitId)) return true;
+    if (given.own && !inSet(CODER_SET, coder.coder, unitId)) return false;
+    return Object.entries(coder.groups).every(
+      ([set, group]) => !inAny.get(set)?.has(unitId) || inSet(set, group, unitId),
+    );
+  };
 }
 
 /**

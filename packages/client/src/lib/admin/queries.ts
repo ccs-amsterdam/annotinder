@@ -393,8 +393,6 @@ function useSetGroupMutation<T, V>(client: ResearcherApi, mutationFn: (vars: V) 
         queryClient.invalidateQueries({ queryKey: keys.sets(client.studyId) }),
         // The coders' units in the draft
         queryClient.invalidateQueries({ queryKey: keys.coders(client.studyId) }),
-        // A new column with a role is also a unit field (declared on the latest design version)
-        queryClient.invalidateQueries({ queryKey: keys.unitFields(client.studyId) }),
         queryClient.invalidateQueries({ queryKey: keys.pending(client.studyId) }),
         queryClient.invalidateQueries({ queryKey: keys.overview(client.studyId) }),
       ]),
@@ -406,6 +404,15 @@ export function usePutSetGroupMutation(
 ): UseMutationResult<SetGroupResponse, Error, { group: string; body: SetGroupWrite }> {
   return useSetGroupMutation(client, ({ group, body }: { group: string; body: SetGroupWrite }) =>
     client.putSetGroup(group, body),
+  );
+}
+
+/** Makes or replaces a set column from a unit field (each value a set). */
+export function usePutSetGroupFromColumnMutation(
+  client: ResearcherApi,
+): UseMutationResult<SetGroupResponse, Error, { group: string; column: string }> {
+  return useSetGroupMutation(client, ({ group, column }: { group: string; column: string }) =>
+    client.putSetGroupFromColumn(group, column),
   );
 }
 

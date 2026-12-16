@@ -45,8 +45,8 @@ stay on the server, outside the design (see [Links](links.md)).
 Copy the whole **JSON** view of the editor (or use **Export**) and paste it
 into another study's JSON view, or use the
 [researcher API](researcher-api.md). The other study needs units with the
-fields the design uses (the Units page lists them) and the role columns
-it uses (a coder set, a group set, a part set); deploying checks this.
+fields the design uses (the Units page lists them) and the sets it uses
+(a coder set, a group set, a part set); deploying checks this.
 
 ## What to archive with a study
 

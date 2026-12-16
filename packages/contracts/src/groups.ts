@@ -2,10 +2,10 @@ import { z } from "zod";
 import { SetNameSchema, splitIntoSets, type UnitSet } from "./sets.js";
 
 // Group sets (docs/architecture.md §6.1): a crowd's units can have several,
-// each a unit column of type `group` with a name of its own (`framing`,
-// `topic`); its values are the groups, a unit's cell names its groups
-// (`a`, `a;b`, `a#3` with a position). A unit without a value in a group
-// set is for every group of it. A coder gets a group in each group set at
+// each with a name of its own (`framing`, `topic`); its sets are the
+// groups, made from a column of the units (sets.ts `setsFromColumn`) or
+// divided at random. A unit in no group of a group set is for every group
+// of it. A coder gets a group in each group set at
 // their first unit block, and their units are those that match their group
 // in every group set where the unit has a value. The design reads a coder's
 // group as `$coder.groups.<set>` (references.ts); random groups are a

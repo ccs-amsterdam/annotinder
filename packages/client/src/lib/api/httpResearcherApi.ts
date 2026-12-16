@@ -257,6 +257,8 @@ export interface ResearcherApi {
   listSetGroups(live?: boolean): Promise<SetGroupResponse[]>;
   /** Makes or replaces a column with a role. */
   putSetGroup(group: string, body: SetGroupWrite): Promise<SetGroupResponse>;
+  /** Makes or replaces a set column from a unit field (each value a set); 400 `unknown_coders` for coders the study doesn't have. */
+  putSetGroupFromColumn(group: string, column: string): Promise<SetGroupResponse>;
   /** How coders get units: the draft, and what is deployed. */
   getDistribution(): Promise<DistributionResponse>;
   /** Sets the draft of which units coders get (deploying applies it); 400 for a way of another kind of study. */
@@ -851,6 +853,13 @@ export class HttpResearcherApi implements ResearcherApi {
         method: "PUT",
         body: JSON.stringify(body),
       },
+    );
+  }
+
+  async putSetGroupFromColumn(group: string, column: string): Promise<SetGroupResponse> {
+    return this.request(
+      this.studyPath(researcherEndpoints.putSetGroupFromColumn.path).replace(":group", encodeURIComponent(group)),
+      { method: "POST", body: JSON.stringify({ column }) },
     );
   }
 

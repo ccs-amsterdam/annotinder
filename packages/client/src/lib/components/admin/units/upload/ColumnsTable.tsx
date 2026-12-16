@@ -1,33 +1,43 @@
-import {
-  DATA_FIELD_TYPES,
-  ROLE_COLUMNS,
-  isRoleColumn,
-  toUnitFieldName,
-  type UnitField,
-  type UnitFieldType,
-} from "@annotinder/contracts";
+import { UNIT_FIELD_TYPES, type UnitField, type UnitFieldType } from "@annotinder/contracts";
 import { AlertCircle, Check } from "lucide-react";
 import type { ColumnMapping } from "../../../../admin/csv";
 import { Input } from "@/components/ui/input";
-import { ROLE_LABELS } from "../../../../admin/setKinds";
 import type { CsvMapping } from "./useCsvMapping";
 import { selectClass } from "@/components/ui/select-class";
 import { fieldTypeLabel } from "../fieldTypes";
 
-/**
- * The file's columns: per column a few values, as which field it is
- * uploaded, and its type (or: the id, a column with a role, a group set;
- * `groupSets`: a crowd's columns can be).
- */
-export function ColumnsTable({
-  csv,
-  studyFields,
-  groupSets = false,
-}: {
-  csv: CsvMapping;
-  studyFields: UnitField[];
-  groupSets?: boolean;
-}) {
+/** The dropdown's value for random ids. */
+const RANDOM_IDS = "random";
+
+/** Which column holds each unit's id, or random ids made for the file. */
+export function IdColumnChoice({ csv }: { csv: CsvMapping }) {
+  const file = csv.csv;
+  if (!file) return null;
+  return (
+    <label className="flex flex-wrap items-center gap-2 text-sm">
+      Each unit&apos;s id
+      <select
+        aria-label="Id column"
+        className={`${selectClass} font-medium`}
+        value={csv.idColumn}
+        onChange={(e) => (e.target.value === RANDOM_IDS ? csv.createIds() : csv.setId(Number(e.target.value)))}
+      >
+        <option value={-1} disabled>
+          Choose a column…
+        </option>
+        {file.headers.map((header, column) => (
+          <option key={column} value={column}>
+            {header}
+          </option>
+        ))}
+        <option value={RANDOM_IDS}>Make random ids</option>
+      </select>
+    </label>
+  );
+}
+
+/** The file's columns: per column a few values, as which field it is uploaded, and its type. */
+export function ColumnsTable({ csv, studyFields }: { csv: CsvMapping; studyFields: UnitField[] }) {
   const file = csv.csv;
   if (!file) return null;
   return (
@@ -51,12 +61,8 @@ export function ColumnsTable({
               mapping={m}
               existing={studyFields.find((f) => f.name === m.field)}
               isId={m.column === csv.idColumn}
-              role={csv.roles[m.column]}
               problem={csv.problems[i]}
-              groupSets={groupSets}
               onChange={(next) => csv.setColumn(m.column, next)}
-              onRole={(role) => csv.setRole(m.column, role)}
-              onId={(isId) => csv.setId(m.column, isId)}
             />
           ))}
         </tbody>
@@ -72,21 +78,13 @@ interface ColumnRowProps {
   /** The study's field this column is uploaded as, if it exists. */
   existing: UnitField | undefined;
   isId: boolean;
-  /** For a set column: the column with a role, or the group set's name. */
-  role: string | undefined;
   problem: string | null;
-  /** The column can be a group set. */
-  groupSets: boolean;
   onChange: (next: Partial<ColumnMapping>) => void;
-  /** This column is (or is no longer) the units' ids. */
-  onId: (isId: boolean) => void;
-  /** This column is this column with a role or group set (null: a data field). */
-  onRole: (role: string | null) => void;
 }
 
 function ColumnRow(props: ColumnRowProps) {
-  const { header, samples, mapping, isId, role } = props;
-  const uploaded = mapping.field !== "" || role !== undefined;
+  const { header, samples, mapping, isId } = props;
+  const uploaded = mapping.field !== "";
   const tone = isId ? "bg-primary/5" : uploaded ? "" : "text-muted-foreground";
   return (
     <tr className={`border-b align-top last:border-0 ${tone}`}>
@@ -97,49 +95,24 @@ function ColumnRow(props: ColumnRowProps) {
       <td className="p-1.5">
         <UploadAs {...props} />
       </td>
-      <td className="p-1.5">
-        <ColumnType {...props} />
-      </td>
+      <td className="p-1.5">{!isId && <ColumnType {...props} />}</td>
       <td className="p-1.5">{(isId || uploaded) && <ColumnCheck {...props} />}</td>
     </tr>
   );
 }
 
-/** What the column is uploaded as: the units' id, a role column, a group set by its name, or a field by its name. */
-function UploadAs({ header, mapping, isId, role, onChange, onRole }: ColumnRowProps) {
+/** What the column is uploaded as: the units' id, or a field by its name (one of the study's, or a new one). */
+function UploadAs({ header, mapping, isId, onChange }: ColumnRowProps) {
   if (isId)
     return (
       <span className="inline-flex h-8 items-center text-xs text-primary" title="In How the unit looks: $unit.id">
         each unit&apos;s id
       </span>
     );
-  if (role !== undefined && !isRoleColumn(role))
-    return (
-      <Input
-        aria-label={`Group set of ${header}`}
-        className="h-8 w-44 font-mono text-xs"
-        value={role}
-        onChange={(e) => onRole(e.target.value.trim())}
-      />
-    );
-  if (role !== undefined)
-    return (
-      <select
-        aria-label={`Role of ${header}`}
-        className={`${selectClass} font-mono`}
-        value={role}
-        onChange={(e) => onRole(e.target.value)}
-      >
-        {ROLE_COLUMNS.map((c) => (
-          <option key={c} value={c}>
-            {c} ({ROLE_LABELS[c].toLowerCase()})
-          </option>
-        ))}
-      </select>
-    );
   return (
     <Input
       list="unit-field-names"
+      aria-label={`Field of ${header}`}
       className="h-8 w-44 text-xs"
       placeholder="not uploaded"
       value={mapping.field}
@@ -148,41 +121,25 @@ function UploadAs({ header, mapping, isId, role, onChange, onRole }: ColumnRowPr
   );
 }
 
-/** The column's type: unit id, a column with a role, a group set, or a field type (a field of the study keeps its type). */
-function ColumnType({ header, mapping, existing, isId, role, groupSets, onChange, onId, onRole }: ColumnRowProps) {
-  const isRole = role !== undefined;
-  const isGroupSet = isRole && !isRoleColumn(role);
-  if (existing && !isId && !isRole)
+/** The column's type: inferred from its values, or the study's field's (which keeps its type). */
+function ColumnType({ header, mapping, existing, onChange }: ColumnRowProps) {
+  if (existing)
     return (
       <span
         className="inline-flex h-8 items-center gap-1 text-muted-foreground"
-        title="A field of this study keeps its type"
+        title="A field of this study keeps its type (the Fields panel changes it)"
       >
         {fieldTypeLabel(existing.type)} <span className="text-[10px]">(existing field)</span>
       </span>
     );
-  const choose = (value: string) => {
-    if (value === "id") return onId(true);
-    if (isId) onId(false);
-    if (value === "sets") {
-      const name = header.trim();
-      return onRole(isRoleColumn(name) ? name : "coder_set");
-    }
-    if (value === "group") return onRole(toUnitFieldName(header));
-    if (isRole) onRole(null);
-    onChange({ type: value as UnitFieldType });
-  };
   return (
     <select
       aria-label={`Type of ${header}`}
-      className={`${selectClass} ${isId ? "border-primary font-semibold text-primary" : ""}`}
-      value={isId ? "id" : isGroupSet ? "group" : isRole ? "sets" : mapping.type}
-      onChange={(e) => choose(e.target.value)}
+      className={selectClass}
+      value={mapping.type}
+      onChange={(e) => onChange({ type: e.target.value as UnitFieldType })}
     >
-      <option value="id">unit id</option>
-      <option value="sets">column with a role</option>
-      {(groupSets || isGroupSet) && <option value="group">group set</option>}
-      {DATA_FIELD_TYPES.map((t) => (
+      {UNIT_FIELD_TYPES.map((t) => (
         <option key={t} value={t}>
           {fieldTypeLabel(t)}
         </option>
@@ -191,9 +148,9 @@ function ColumnType({ header, mapping, existing, isId, role, groupSets, onChange
   );
 }
 
-/** Whether an uploaded column is fine, or what is wrong with it (a role column's problems are listed below the table). */
-function ColumnCheck({ isId, role, problem }: ColumnRowProps) {
-  if (problem && !isId && role === undefined)
+/** Whether an uploaded column is fine, or what is wrong with it. */
+function ColumnCheck({ isId, problem }: ColumnRowProps) {
+  if (problem && !isId)
     return (
       <span className="flex items-start gap-1 text-destructive">
         <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />

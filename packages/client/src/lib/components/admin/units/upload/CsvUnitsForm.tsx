@@ -1,11 +1,12 @@
 import { useEffect } from "react";
 import type { UnitField } from "@annotinder/contracts";
-import { AlertCircle, FileUp, KeyRound, Wand2 } from "lucide-react";
-import { NO_ID_COLUMN, type CsvFile, type CsvUpload } from "../../../../admin/uploadUnits";
+import { AlertCircle, FileUp, Wand2 } from "lucide-react";
+import type { CsvUnits } from "../../../../admin/csv";
+import type { CsvFile } from "../../../../admin/uploadUnits";
 import { Button } from "@/components/ui/button";
 import { FieldBadge } from "../FieldBadge";
 import { FilePicker } from "./FilePicker";
-import { ColumnsTable } from "./ColumnsTable";
+import { ColumnsTable, IdColumnChoice } from "./ColumnsTable";
 import { PreviewRows } from "./PreviewRows";
 import { useCsvMapping, type CsvMapping } from "./useCsvMapping";
 
@@ -13,18 +14,14 @@ import { useCsvMapping, type CsvMapping } from "./useCsvMapping";
  * The CSV part of an upload: the file, the id column, and per column
  * whether and as which field it is uploaded, with the checks and a
  * preview. `onResult`: the units it makes (with `errors` that block them),
- * or null without a file. Columns named like a column with a role (coder_set,
- * part_set, test_set) are that column; a crowd's columns can be group sets
- * (`crowd`), those named like one of the study's group sets are.
+ * or null without a file. Every column is data, whatever its name.
  */
 export function CsvUnitsForm({
   studyFields,
-  crowd = false,
   onResult,
 }: {
   studyFields: UnitField[];
-  crowd?: boolean;
-  onResult: (result: CsvUpload | null) => void;
+  onResult: (result: CsvUnits | null) => void;
 }) {
   const csv = useCsvMapping(studyFields);
   const { result } = csv;
@@ -46,14 +43,9 @@ export function CsvUnitsForm({
   return (
     <>
       <ChosenFile file={csv.csv} onClose={csv.closeFile} />
-      <ColumnsToUpload csv={csv} studyFields={studyFields} crowd={crowd} />
-      {csv.idColumn < 0 ? (
-        <NoIdColumn onCreate={csv.createIds} />
-      ) : result.errors.length > 0 ? (
-        <UploadErrors errors={result.errors} />
-      ) : (
-        <UploadPreview result={result} />
-      )}
+      <IdColumnChoice csv={csv} />
+      <ColumnsToUpload csv={csv} studyFields={studyFields} />
+      {result.errors.length > 0 ? <UploadErrors errors={result.errors} /> : <UploadPreview result={result} />}
     </>
   );
 }
@@ -83,8 +75,8 @@ function ChosenFile({ file, onClose }: { file: CsvFile; onClose: () => void }) {
   );
 }
 
-/** The columns with how each is uploaded, and what the names and roles mean. */
-function ColumnsToUpload({ csv, studyFields, crowd }: { csv: CsvMapping; studyFields: UnitField[]; crowd: boolean }) {
+/** The columns with how each is uploaded, and what the names mean. */
+function ColumnsToUpload({ csv, studyFields }: { csv: CsvMapping; studyFields: UnitField[] }) {
   const mapped = new Set(csv.mapping.map((m) => m.field).filter(Boolean));
   const unmappedFields = studyFields.filter((f) => !mapped.has(f.name));
   return (
@@ -105,7 +97,7 @@ function ColumnsToUpload({ csv, studyFields, crowd }: { csv: CsvMapping; studyFi
           <option key={f.name} value={f.name} />
         ))}
       </datalist>
-      <ColumnsTable csv={csv} studyFields={studyFields} groupSets={crowd} />
+      <ColumnsTable csv={csv} studyFields={studyFields} />
       {unmappedFields.length > 0 && (
         <p className="text-xs text-amber-600 dark:text-amber-400">
           No column is uploaded as {unmappedFields.map((f) => f.name).join(", ")}: these units get empty values there.
@@ -113,35 +105,9 @@ function ColumnsToUpload({ csv, studyFields, crowd }: { csv: CsvMapping; studyFi
       )}
       <p className="text-[11px] text-muted-foreground">
         Field names: letters, digits and _, so a design can show them as <code>$unit.name</code>. A column named like a
-        field of this study is uploaded as that field, with its type. Columns with a role: <code>coder_set</code> (who
-        codes a unit: <code>anna</code> or <code>anna;bob</code>), <code>part_set</code> (e.g. <code>pre</code>,{" "}
-        <code>post</code>), optionally with a position (<code>anna#3</code>); and <code>test_set</code> (
-        <code>overlap</code>, <code>practice</code> or <code>gold</code>). A column with such a name is one; uploading
-        it replaces what it had.
-        {crowd && (
-          <>
-            {" "}
-            A group set (type <i>group set</i>) names each unit&apos;s groups (<code>a</code> or <code>a;b</code>; empty:
-            for every group): each coder gets a group in it and its units.
-          </>
-        )}
+        field of this study is uploaded as that field, with its type. Every column is data, whatever its name: sets (who
+        codes which units, parts, groups) are made from a column afterwards, on the Units page.
       </p>
-    </div>
-  );
-}
-
-/** No column is the units' ids: choose one, or let AnnoTinder make random ids. */
-function NoIdColumn({ onCreate }: { onCreate: () => void }) {
-  return (
-    <div className="flex flex-col items-start gap-2 rounded-md border p-3 text-sm">
-      <p>{NO_ID_COLUMN}.</p>
-      <p className="text-muted-foreground">
-        No id column? AnnoTinder can create random ids. We recommend uploading your own ids: they link the coded units
-        to your own data. Random ids are in the results download too.
-      </p>
-      <Button size="sm" variant="outline" onClick={onCreate}>
-        <KeyRound className="mr-1 h-3.5 w-3.5" /> Create ids for me
-      </Button>
     </div>
   );
 }
@@ -160,7 +126,7 @@ function UploadErrors({ errors }: { errors: string[] }) {
 }
 
 /** The fields the units will have, and the first units. */
-function UploadPreview({ result }: { result: CsvUpload }) {
+function UploadPreview({ result }: { result: CsvUnits }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-1.5 text-sm">

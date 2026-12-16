@@ -51,7 +51,7 @@ export function ReplaceExisting({
   );
 }
 
-/** The new units are in no set of the study's role columns: per column, whether and how they join it. */
+/** The new units are in no set of the study's set columns: per column, whether and how they join it. */
 export function JoinSets({
   added,
   groups,
@@ -60,7 +60,7 @@ export function JoinSets({
 }: {
   /** How many units of the file are new. */
   added: number;
-  /** The role columns the file doesn't set itself. */
+  /** The set columns new units can join. */
   groups: SetGroupResponse[];
   addTo: Record<string, "" | JoinMode>;
   onChange: (addTo: Record<string, "" | JoinMode>) => void;
@@ -123,24 +123,5 @@ function JoinGroup({
         )}
       </select>
     </label>
-  );
-}
-
-/** Uploading a role column replaces it: how many units that aren't in the file lose theirs. */
-export function LosingRoles({ losing }: { losing: { group: string; count: number }[] }) {
-  if (losing.length === 0) return null;
-  return (
-    <ul className="flex flex-col gap-1 rounded-md border border-amber-500 bg-amber-500/10 p-3 text-sm">
-      {losing.map(({ group, count }) => (
-        <li key={group} className="flex gap-2">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <span>
-            {count} unit{plural(count)} not in this file lose{count === 1 ? "s" : ""} their{" "}
-            {setColumnLabel(group).toLowerCase()} (<span className="font-mono">{group}</span>): uploading the column
-            replaces it.
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }

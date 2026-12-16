@@ -215,38 +215,44 @@ test("a loop's part, chosen in the editor from the part set's values", async ({ 
     .toEqual({ part: "post" });
 });
 
-test("uploading units with role columns makes them, shown with their values", async ({ page, request }) => {
+test("sets made from uploaded columns, shown with their values", async ({ page, request }) => {
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Set column upload", kind: "team" });
   await addCoders(request, study.id, ["anna", "bob"]);
   await page.goto(`/research/studies/${study.id}/units`);
   await page.getByRole("button", { name: /Upload CSV/ }).click();
-  // A coder set names the study's signed-in coders only: a file with another coder isn't uploaded
-  await page.locator("input[type=file]").setInputFiles({
-    name: "unknown.csv",
-    mimeType: "text/csv",
-    buffer: Buffer.from("id,text,coder_set\nu1,First,anna@example.org\nu2,Second,carl\n"),
-  });
-  await expect(page.getByText(/without a coder in this study: carl\./)).toBeVisible();
-  await expect(page.getByRole("button", { name: /Upload 2 units/ })).toBeDisabled();
-  await page.getByRole("button", { name: "Choose another file" }).click();
   await page.locator("input[type=file]").setInputFiles({
     name: "units.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
-      "id,text,coder_set,test_set\nu1,First,anna@example.org,\nu2,Second,bob@example.org,\nu3,Third,anna@example.org;bob@example.org,\nu4,Fourth,,overlap\n",
+      "id,text,coder_set,test_set,owner\n" +
+        "u1,First,anna@example.org,,carl\n" +
+        "u2,Second,bob@example.org,,\n" +
+        'u3,Third,"[""anna@example.org"",""bob@example.org""]",,\n' +
+        "u4,Fourth,,overlap,\n",
     ),
   });
-  // Columns named like a role column are that column
-  await expect(page.getByLabel("Role of coder_set")).toHaveValue("coder_set");
-  await expect(page.getByLabel("Role of test_set")).toHaveValue("test_set");
+  // Every column is data, whatever its name
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 4 units/ }).click();
+  await expect(page.getByRole("button", { name: /^(Upload 4 units|Uploading)/ })).toHaveCount(0);
+  // The page offers to make the sets from the columns named like them
+  await page.getByRole("button", { name: "Make sets from coder_set" }).click();
+  await expect(page.getByLabel("Set column")).toHaveValue("coder_set");
+  // A coder set names the study's signed-in coders only
+  await page.getByLabel("Column", { exact: true }).selectOption("owner");
+  await page.getByLabel("Set column").selectOption("coder_set");
+  await page.getByRole("button", { name: "Make the sets" }).click();
+  await expect(page.getByText(/without a coder in this study: carl\./)).toBeVisible();
+  await page.getByLabel("Column", { exact: true }).selectOption("coder_set");
+  await page.getByLabel("Set column").selectOption("coder_set");
+  await page.getByRole("button", { name: "Make the sets" }).click();
   await expect(page.getByRole("button", { name: /^anna 2$/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^bob 2$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Make sets from test_set" }).click();
+  await page.getByRole("button", { name: "Make the sets" }).click();
   await expect(page.getByRole("button", { name: /^overlap 1$/ })).toBeVisible();
-  // The table has the role column once (its cells, under its label), not again as a field
+  // The table has the coder set under its label, with its coders by name
   await expect(page.getByRole("cell", { name: "Coder set", exact: true })).toHaveCount(1);
-  await expect(page.getByRole("cell", { name: "coder_set", exact: true })).toHaveCount(0);
   await expect(page.getByRole("cell", { name: /^(anna;bob|bob;anna)$/ })).toBeVisible();
 });
 

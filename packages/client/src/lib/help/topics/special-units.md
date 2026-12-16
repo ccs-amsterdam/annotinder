@@ -27,8 +27,9 @@ practice and gold units are under their kind.
 
 ## Write them in your units
 
-A `test_set` column in your CSV, plus a column with the right answer per
-checked question, `answer_<question>` (for practice and gold units alike),
+A column with each unit's test set (`overlap`, `practice`, `gold`; made
+into the test set with [Sets from a column](sets.md#sets-from-a-column)),
+plus a column with the right answer per checked question, `answer_<question>` (for practice and gold units alike),
 and optional feedback on practice units in `feedback_<question>`:
 
 ```text
@@ -40,8 +41,9 @@ a4,The factory closed.,,gold,negative,
 a5,A new park opens.,,practice,positive,It is good news for the neighbourhood.
 ```
 
-Columns with these names are taken as such when uploading. Coders never
-get the answer and feedback columns (_server only_).
+After the upload, **Units** offers to make the test set (and the coder
+set) from the columns of those names. Coders never get the answer and
+feedback columns (_server only_).
 
 ## Or make them in AnnoTinder
 

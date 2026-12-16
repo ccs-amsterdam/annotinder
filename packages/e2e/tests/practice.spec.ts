@@ -45,7 +45,7 @@ test("a practice question gives feedback when wrong, answered again until right;
       },
     ],
   });
-  // Units with a coder set, test units and answer columns (role columns: taken as such by their names)
+  // Units with a coder set, test units and answer columns (the sets made from the columns named like them)
   await page.getByRole("button", { name: "Units", exact: true }).click();
   await page.getByRole("button", { name: /Upload CSV/ }).click();
   await page.locator("input[type=file]").setInputFiles({
@@ -61,8 +61,12 @@ test("a practice question gives feedback when wrong, answered again until right;
   });
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 4 units/ }).click();
-  // Done once the form closes: the units first, then each role column (s1's count can show before the test_set is in)
   await expect(page.getByRole("button", { name: /^(Upload 4 units|Uploading)/ })).toHaveCount(0);
+  for (const column of ["coder_set", "test_set"]) {
+    await page.getByRole("button", { name: `Make sets from ${column}` }).click();
+    await page.getByRole("button", { name: "Make the sets" }).click();
+    await expect(page.getByRole("button", { name: "Make the sets" })).toHaveCount(0);
+  }
   await expect(page.getByRole("button", { name: /^s1 1$/ })).toBeVisible();
 
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });

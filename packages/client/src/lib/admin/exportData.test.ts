@@ -6,6 +6,7 @@ import {
   coderListTable,
   codersTable,
   resetAnswersTable,
+  setsTable,
   timingsTable,
   toCsv,
   unitsTable,
@@ -121,6 +122,7 @@ describe("data download", () => {
       "device_id",
       "unit_ms_client",
       "unit_ms_server",
+      "unit_assigned",
       "sentiment",
       "topic",
       "interest.tech",
@@ -138,6 +140,7 @@ describe("data download", () => {
         "7",
         "",
         "",
+        "true",
         "pos",
         "politics",
         "",
@@ -154,6 +157,7 @@ describe("data download", () => {
         "7",
         "",
         "",
+        "true",
         "neg",
         "",
         "",
@@ -170,6 +174,7 @@ describe("data download", () => {
         "7",
         "",
         "",
+        "true",
         "",
         "",
         "4",
@@ -475,6 +480,49 @@ describe("data download", () => {
     ]);
   });
 
+  it("lists the sets long: a row per unit per set, with its position in an ordered set", () => {
+    const versions = [1, 2, 3].map((unitId) => ({
+      id: unitId + 10,
+      unitId,
+      externalId: `u${unitId}`,
+      hash: "h",
+      created: at,
+    }));
+    const groups = [
+      { name: "coder_set", sets: [{ name: "k7m2q9xt", unitIds: [1, 2], ordered: false }] },
+      // A unit the export doesn't have (never deployed) is left out
+      { name: "part_set", sets: [{ name: "pre", unitIds: [3, 1, 99], ordered: true }] },
+    ];
+    expect(setsTable(groups, versions)).toEqual({
+      headers: ["unit_id", "set_column", "set", "position"],
+      rows: [
+        ["u1", "coder_set", "k7m2q9xt", ""],
+        ["u2", "coder_set", "k7m2q9xt", ""],
+        ["u3", "part_set", "pre", "1"],
+        ["u1", "part_set", "pre", "2"],
+      ],
+    });
+  });
+
+  it("says per unit and coder whether the coder would get the unit now", () => {
+    const answers = [row(1, 1, "q", { done: true, skip: false }), row(2, 1, "q", { done: true, skip: false })];
+    const table = annotationsTable(
+      answers,
+      [coder(1)],
+      ["q"],
+      undefined,
+      new Set(),
+      (id) => id,
+      new Set(),
+      new Set(["1/2"]),
+    );
+    const assigned = table.headers.indexOf("unit_assigned");
+    expect(table.rows.map((r) => [r[0], r[assigned]])).toEqual([
+      ["u1", "true"],
+      ["u2", "false"],
+    ]);
+  });
+
   it("lists the unit versions answers were given on", () => {
     const versions = [
       { id: 7, unitId: 1, externalId: "u1", hash: "h1", data: { text: "old" }, created: at },
@@ -506,7 +554,7 @@ describe("data download", () => {
       { unitId: 1, externalId: "u1", loop: "loop_1", reason: "done" },
       { unitId: 1, externalId: "u1", loop: "loop_1", reason: "irrelevant", group: "arm=a" },
     ];
-    expect(unitsTable(withoutData, answered, [], stops).rows[0].at(-1)).toBe("done; irrelevant (arm=a)");
+    expect(unitsTable(withoutData, answered, stops).rows[0].at(-1)).toBe("done; irrelevant (arm=a)");
   });
 });
 

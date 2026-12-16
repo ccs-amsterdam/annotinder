@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   sessionNames,
-  groupSetNames,
+  isRoleColumn,
   availableQuestions,
   itemName,
   sessionItem,
@@ -234,7 +234,7 @@ export function ItemEditForm({
           item.type === "unit_loop"
             ? {
                 mode: distribution?.draft.mode ?? "all",
-                groupSets: groupSetNames(unitFieldsQuery.data ?? []),
+                groupSets: (groupsQuery.data ?? []).map((g) => g.name).filter((name) => !isRoleColumn(name)),
                 unitCount: unitsQuery.data?.length,
               }
             : undefined

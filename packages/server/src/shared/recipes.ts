@@ -7,8 +7,6 @@ import {
   reservedColumnError,
   designItems,
   checkUnitData,
-  isSetType,
-  setColumnType,
   type DesignItem,
   deployIssuesText,
   splitIssues,
@@ -32,7 +30,7 @@ import { saveUnits } from "./units.js";
 import { firstDuplicate } from "./lists.js";
 
 // Recipes (contracts recipe.ts, docs/examples.md): a new study's units, its
-// columns with a role and first design version in one document; deploying it makes its
+// sets and first design version in one document; deploying it makes its
 // link (shared/links.ts `ensureLinks`). Example studies and design files
 // both make studies through here.
 
@@ -64,18 +62,17 @@ const invalid = (message: string) => new HttpError(400, message, "recipe_invalid
 
 /**
  * Saves a recipe's units, checked against the declared fields (a design
- * file's) and those the units add. Returns the data fields (not columns
- * with a role) and the units' database ids by their ids in the recipe.
+ * file's) and those the units add. Returns the fields and the units'
+ * database ids by their ids in the recipe.
  */
 async function saveRecipeUnits(
   tx: Db,
   studyId: number,
   recipe: Recipe,
   declared: UnitField[],
-): Promise<{ dataFields: UnitField[]; unitIds: Map<string, number> }> {
+): Promise<{ fields: UnitField[]; unitIds: Map<string, number> }> {
   const unitIds = new Map<string, number>();
-  const dataFields = declared.filter((f) => !isSetType(f.type));
-  if (recipe.units.length === 0) return { dataFields, unitIds };
+  if (recipe.units.length === 0) return { fields: declared, unitIds };
   const twice = firstDuplicate(recipe.units.map((u) => u.id));
   if (twice !== undefined) throw invalid(`Unit id '${twice}' is used twice`);
   const added = addedFields(
@@ -97,23 +94,18 @@ async function saveRecipeUnits(
   const units = recipe.units.map((u) => ({ externalId: u.id, data: u.data }));
   await checkUnitUpload(tx, studyId, units, recipe.units.length);
   for (const [id, unitId] of await saveUnits(tx, studyId, units)) unitIds.set(id, unitId);
-  return { dataFields: [...dataFields, ...added.fields], unitIds };
+  return { fields: all, unitIds };
 }
 
-/**
- * Saves a recipe's columns with a role (as sets). Returns them as fields of
- * their type: the declared ones (with their descriptions), then the others.
- */
+/** Saves a recipe's sets. */
 async function saveRecipeSets(
   tx: Db,
   studyId: number,
   recipe: Recipe,
-  declared: UnitField[],
-  dataFields: UnitField[],
   unitIds: Map<string, number>,
   /** The coders' ids by their email addresses in lower case. */
   coderIds: Map<string, string>,
-): Promise<UnitField[]> {
+): Promise<void> {
   // A coder set names coders by email address (ignoring case, as everywhere): the study knows them by id
   const setName = (column: string, name: string) =>
     column === CODER_SET ? (coderIds.get(name.toLowerCase()) ?? name) : name;
@@ -122,12 +114,9 @@ async function saveRecipeSets(
     if (found === undefined) throw invalid(`No unit '${id}'`);
     return found;
   };
-  const groups = recipe.sets.map((g) => g.column);
-  const twice = firstDuplicate(groups);
+  const twice = firstDuplicate(recipe.sets.map((g) => g.column));
   if (twice !== undefined) throw invalid(`Column '${twice}' is defined twice`);
-  for (const group of recipe.sets) {
-    if (dataFields.some((f) => f.name === group.column))
-      throw invalid(`'${group.column}' is a field of the units and a column with a role`);
+  for (const group of recipe.sets)
     await putSetGroup(
       tx,
       studyId,
@@ -137,16 +126,7 @@ async function saveRecipeSets(
         unitIds: set.units.map(unitId),
         ordered: set.ordered,
       })),
-      { declare: false },
     );
-  }
-  const declaredSets = declared.filter((f) => isSetType(f.type));
-  return [
-    ...declaredSets,
-    ...groups
-      .filter((name) => !declaredSets.some((f) => f.name === name))
-      .map((name) => ({ name, type: setColumnType(name) })),
-  ];
 }
 
 /**
@@ -186,13 +166,10 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
   const names = declared.map((f) => f.name);
   const declaredTwice = firstDuplicate(names);
   if (declaredTwice !== undefined) throw invalid(`Unit field '${declaredTwice}' is declared twice`);
-  const { dataFields, unitIds } = await saveRecipeUnits(tx, study.id, recipe, declared);
+  const { fields, unitIds } = await saveRecipeUnits(tx, study.id, recipe, declared);
   const ids = recipe.coders.length > 0 ? await createCoders(tx, study.id, { coders: recipe.coders }) : [];
   const coderIds = new Map(recipe.coders.map((c, i) => [c.email.toLowerCase(), ids[i]!]));
-  const setFields = await saveRecipeSets(tx, study.id, recipe, declared, dataFields, unitIds, coderIds);
-  // Declared fields in their order, the others after them (a stable sort)
-  const place = (name: string) => (names.includes(name) ? names.indexOf(name) : names.length);
-  const fields = [...dataFields, ...setFields].sort((a, b) => place(a.name) - place(b.name));
+  await saveRecipeSets(tx, study.id, recipe, unitIds, coderIds);
 
   // The design, with the units' fields (docs/architecture.md §8.4): deployed, or the first draft
   const [designVersion] = await tx

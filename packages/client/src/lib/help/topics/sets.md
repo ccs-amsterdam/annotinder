@@ -2,52 +2,69 @@
 title: Coder, group and part sets
 section: Units and distribution
 order: 2
-summary: The units' set columns - who codes each unit (coder_set), parts of the study (part_set), test units (test_set) and a crowd's unit groups (group sets).
+summary: The study's sets - who codes each unit (coder_set), parts of the study (part_set), test units (test_set) and a crowd's unit groups (group sets) - made from a column of the units or in AnnoTinder.
 ---
 
-Three columns of your units have a fixed name and meaning. Any other column
-is data (text to show, metadata), or in a crowd a group set of
-[unit groups](coders-and-progress.md#unit-groups): each value a group,
-empty for every group.
+A study's **sets** say which units go where: who codes each unit, the
+parts of the study, the test units, and in a crowd its
+[unit groups](coders-and-progress.md#unit-groups). They are kept apart
+from the units' data: made from it, then on their own.
 
-| Column          | Label         | Says                                                   | Used by                                                                                    |
-| --------------- | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `coder_set`     | Coder set     | who codes the unit, by email address: `anna@uni.nl`    | the **Coders** page (see [Giving each coder their own units](own-units.md))                |
-| `part_set`      | Part set      | the part of the study, e.g. `pre`, `post`              | unit blocks show one part (see [Handing out units](unit-distribution.md))               |
-| `test_set`      | Test set      | `overlap`, `practice` or `gold` (empty: a coding unit) | where unit blocks put test units, and their checks (see [Test units](special-units.md)) |
+| Set column  | Label     | Says                                                   | Used by                                                                                 |
+| ----------- | --------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `coder_set` | Coder set | who codes the unit, by coder                           | the **Coders** page (see [Giving each coder their own units](own-units.md))             |
+| `part_set`  | Part set  | the part of the study, e.g. `pre`, `post`              | unit blocks show one part (see [Handing out units](unit-distribution.md))               |
+| `test_set`  | Test set  | `overlap`, `practice` or `gold` (empty: a coding unit) | where unit blocks put test units, and their checks (see [Test units](special-units.md)) |
 
-Without them every coder gets all units. Each value of a `*_set` column is
-a **set**: the units with that value.
+A crowd can also have **group sets** of any other name: each set a group,
+a unit in none of its groups is for every group.
 
-## Role columns in your CSV
+Without them every coder gets all units. Each value of a set column is a
+**set**: its units.
 
-Name a column like the role and it is that column (see
-[Uploading units](uploading-units.md)). Each cell lists the unit's values:
+## Sets from a column
 
-| Cell       | Means                         |
-| ---------- | ----------------------------- |
-| `anna`     | for `anna`                    |
-| `anna;bob` | for `anna` and `bob`          |
-| `anna#3`   | for `anna`, as her third unit |
-| _(empty)_  | in no set                     |
+Every column you upload is data, also one named `coder_set` (see
+[Uploading units](uploading-units.md)). To make sets from a column:
+**Create special set…** on **Units** → **From a column**, choose the
+column and the set column it makes (a crowd can name a new group set),
+then **Make the sets**. After an upload with a column named like a set
+column, **Units** offers **Make sets from …** for it.
 
-`test_set` takes one of `overlap`, `practice` or `gold` per unit. Values
-can't contain `;` or `#`. Uploading a role column again replaces it.
+Each value becomes a set. A cell can hold several sets, in JSON:
 
-`coder_set` names **your coders who sign in** only (the **Coders** page, **Add
-coders**): each value is looked up as an email address (ignoring
-capitals), then a coder id (as in a downloaded file); a value that
-names none of them is refused, and the message lists them. AnnoTinder keeps
-the coders by id.
+| Cell                     | Means                                                 |
+| ------------------------ | ----------------------------------------------------- |
+| `post`                   | in set `post`                                         |
+| `["pre", "post"]`        | in `pre` and `post`                                   |
+| `{"pre": 1, "post": 4}`  | in `pre` as its first unit, in `post` as its fourth   |
+| _(empty)_                | in no set                                             |
+
+Any single value works: numbers become set names (`1`, `2`), and a `list`
+field's items are its sets. A set with positions needs one for each of its
+units. `test_set` takes one of `overlap`, `practice` or `gold` per unit.
+Set names can't contain `;` or `#`. Making the sets again replaces what the
+set column had.
+
+The sets stand on their own: changing a set never changes the column, and
+the column never changes the sets. If they no longer match, that is your
+choice. A design never reads sets: what should change how a unit is shown
+belongs in the units' data.
+
+For a coder set, each value is looked up as an email address of your
+coders who sign in (ignoring capitals), then as a coder id (as in a
+downloaded file). Addresses without a coder are listed, with **Add these
+coders**; then make the sets again. AnnoTinder keeps the coders by id.
 
 ## Seeing them
 
-On **Units**, each role column has a row with its label, values and
-counts; click a value to see its units. The table shows each unit's cell.
+On **Units**, each set column has a row with its label, sets and counts;
+click a set to see its units. The table shows each unit's sets.
 
 ## Making them in AnnoTinder
 
-**Create special set…** on **Units** makes any of them:
+**Create special set…** on **Units** makes any of them (or **From a
+column**, above):
 
 - **Coder set**: opens the **Coders** page, where **+**, **−** and
   **Distribute units** assign the units to the coders who sign in (see
@@ -68,10 +85,10 @@ spread evenly over its values, at random. Every current value stays.
 
 ## Adding units later
 
-New units with the column get their values. Without it, you choose per
-column: leave them out, spread them over existing values, or make new
-values (not for a coder set: new coders are added on **Coders**). Test
-units stay as they are.
+New units are in no set. The upload asks per set column: leave them out,
+spread them over its sets, or make new sets (not for a coder set: new
+coders are added on **Coders**). Test units stay as they are. Or make the
+sets from a column again.
 
 Coders with a set keep their session: once you deploy the units, they pick up
 their new units on their next visit, and are told how many (the message is

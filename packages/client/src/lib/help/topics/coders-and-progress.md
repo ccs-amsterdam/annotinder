@@ -120,10 +120,10 @@ groups, and a unit without a value is for every group. A study can have
 several group sets, e.g. `tone` and `length`. **Assign groups…** offers
 two ways:
 
-- **Import them with the units**: on **Units**, upload a CSV with a
-  column per group set, of type **group set** (see
-  [Uploading units](uploading-units.md)). Groups imported with the units
-  turn **Yes** on.
+- **Make them from a column of the units**: on **Units**, **Create
+  special set…** → **From a column**, into a new group set (see
+  [Sets from a column](sets.md#sets-from-a-column)). Groups made so turn
+  **Yes** on.
 - **Divide the units into groups at random**: a new group set (its name
   is how the design reads it) or one to replace, the groups by their
   names or a number of groups (`g1`, `g2`, …), and how many groups each

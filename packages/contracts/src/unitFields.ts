@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ListItemSchema, isReservedName, type ListItem, type UnitData, type UnitDataValue } from "./common.js";
-import { TEST_SET, isRoleColumn } from "./sets.js";
+import { TEST_SET } from "./sets.js";
 import { MEDIA_KINDS, isMediaKind, mediaKindOfUrl, mediaUrl } from "./media.js";
 
 /**
@@ -11,13 +11,8 @@ import { MEDIA_KINDS, isMediaKind, mediaKindOfUrl, mediaUrl } from "./media.js";
  * so `{{$unit.count > 40}}` compares numbers. `null` is an empty value of
  * any type.
  *
- * The columns with a role (sets.ts, docs/architecture.md §6) have a type
- * of their own: `set` for `coder_set` and `part_set` (cells name the sets
- * a unit is in: `anna`, `anna;bob`), `test_set` for `test_set`
- * (`overlap`, `practice` or `gold`, or empty). A group set (groups.ts) is
- * a column of any other name of type `group` (cells name the unit's
- * groups: `a`, `a;b`). Their cells are stored as sets (sets.ts), not in
- * the units' data.
+ * Every column is data, whatever its name (`coder_set` too): the sets of a
+ * study (sets.ts) are made from a column, and stand apart from it.
  *
  * A `list` field holds a list per unit (`ListItem`s: words, or options with
  * a label and optionally a value and colour), e.g. the topics a unit can be
@@ -30,26 +25,9 @@ import { MEDIA_KINDS, isMediaKind, mediaKindOfUrl, mediaUrl } from "./media.js";
  * upload; a simple layout shows it as one (`::image`, `::audio`, `::video`).
  * Retyping between text and these keeps the values (if they fit).
  */
-export const UnitFieldTypeSchema = z.enum([
-  "text",
-  "number",
-  "boolean",
-  "list",
-  ...MEDIA_KINDS,
-  "set",
-  "test_set",
-  "group",
-]);
+export const UNIT_FIELD_TYPES = ["text", "number", "boolean", "list", ...MEDIA_KINDS] as const;
+export const UnitFieldTypeSchema = z.enum(UNIT_FIELD_TYPES);
 export type UnitFieldType = z.infer<typeof UnitFieldTypeSchema>;
-
-/** The types a data column can be given (not the set columns' `set`, `test_set` and `group`). */
-export const DATA_FIELD_TYPES = [
-  "text",
-  "number",
-  "boolean",
-  "list",
-  ...MEDIA_KINDS,
-] as const satisfies readonly UnitFieldType[];
 
 export const UnitFieldSchema = z.object({
   name: z.string().superRefine((name, ctx) => {
@@ -75,16 +53,6 @@ export const UnitsSpecSchema = z.object({
       fields.forEach((f, i) => {
         if (fields.findIndex((other) => other.name === f.name) < i)
           ctx.addIssue({ code: "custom", path: [i, "name"], message: `Two fields are named '${f.name}'` });
-        // A role is in the name: such a column has its role's type, and only it has that type (a group set any other name)
-        const wanted = isRoleColumn(f.name) ? setColumnType(f.name) : null;
-        if (wanted ? f.type !== wanted : f.type === "set" || f.type === "test_set")
-          ctx.addIssue({
-            code: "custom",
-            path: [i, "type"],
-            message: wanted
-              ? `'${f.name}' is a column with a role: its type is ${wanted}`
-              : `Only the columns with a role (coder_set, part_set, test_set) are of type ${f.type}`,
-          });
       }),
     ),
 });
@@ -96,17 +64,12 @@ export type UnitsSpec = z.infer<typeof UnitsSpecSchema>;
  */
 export const UNIT_FIELD_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/** Why a name can't be a field's name (a column with a role or a group set included), or null if it can. */
+/** Why a name can't be a field's name, or null if it can. */
 export function fieldNameProblem(name: string): string | null {
   if (name.length > 64) return "at most 64 characters";
   if (!UNIT_FIELD_NAME.test(name)) return "only letters, digits and _, not starting with a digit";
   if (isReservedName(name)) return `'${name}' can't be used as a name`;
   return null;
-}
-
-/** Why a name can't be the name of a field with data (in an upload), or null if it can. */
-export function unitFieldNameError(name: string): string | null {
-  return fieldNameProblem(name) ?? (isRoleColumn(name) ? "a column with a role: its cells are uploaded as sets" : null);
 }
 
 /** Without `_` at the start and end (a loop: a regular expression for it is slow on many `_`). */
@@ -190,7 +153,7 @@ export function fieldsOfUnits(units: UnitData[]): { fields: UnitField[] } | { er
   const types = new Map<string, UnitFieldType | null>();
   for (const data of units) {
     for (const [name, value] of Object.entries(data)) {
-      const problem = types.has(name) ? null : unitFieldNameError(name);
+      const problem = types.has(name) ? null : fieldNameProblem(name);
       if (problem) return { error: `Field name '${name}': ${problem}` };
       const type = isAnswerColumn(name) ? "text" : typeOfValue(value);
       const known = types.get(name);
@@ -215,17 +178,6 @@ export function addedFields(units: UnitData[], fields: UnitField[]): { fields: U
   );
 }
 
-/** Whether a field type is a set column's (a role column or a group set): stored as sets, not data. */
-export const isSetType = (type: UnitFieldType) => type === "set" || type === "test_set" || type === "group";
-
-/** The group sets among the unit fields (groups.ts), by name, in order. */
-export const groupSetNames = (fields: readonly UnitField[]): string[] =>
-  fields.filter((f) => f.type === "group").map((f) => f.name);
-
-/** The type a set column has: `test_set` for `test_set`, `set` for the other role columns, `group` for a group set. */
-export const setColumnType = (name: string): UnitFieldType =>
-  name === TEST_SET ? "test_set" : isRoleColumn(name) ? "set" : "group";
-
 /**
  * Why a stored value doesn't fit a field's type, said after the field's
  * name (`is number, got text ("n/a")`), or null if it fits. Empty (null)
@@ -242,20 +194,16 @@ export function valueMisfit(value: UnitDataValue, type: UnitFieldType): string |
   return `is ${type}, got ${actual} (${JSON.stringify(value)})`;
 }
 
-/** Why a unit's data doesn't fit the study's fields, or null if it does: the same fields (role columns aside), with fitting values. */
+/** Why a unit's data doesn't fit the study's fields, or null if it does: the same fields, with fitting values. */
 export function checkUnitData(data: UnitData, fields: UnitField[]): string | null {
   const known = new Map(fields.map((f) => [f.name, f.type]));
   for (const [name, value] of Object.entries(data)) {
     const type = known.get(name);
     if (type === undefined) return `Unknown field '${name}' (the fields are: ${fields.map((f) => f.name).join(", ")})`;
-    if (isSetType(type)) {
-      if (value !== null) return `Field '${name}' is stored as sets: its cells are uploaded as sets`;
-      continue;
-    }
     const misfit = isAnswerColumn(name) ? null : valueMisfit(value, type);
     if (misfit) return `Field '${name}' ${misfit}`;
   }
-  const missing = fields.find((f) => !isSetType(f.type) && !(f.name in data));
+  const missing = fields.find((f) => !(f.name in data));
   return missing ? `Missing field '${missing.name}'` : null;
 }
 
@@ -274,9 +222,10 @@ function readsBackAsNumber(text: string): boolean {
 
 /**
  * The type of a text column (e.g. from a CSV): number if every non-empty
- * value is a number that reads back as written, boolean if every one is
- * true/false, list if every one is a JSON list, image, audio or video if
- * every one is an https link to such a file (by its extension), else text.
+ * value is a number that reads back as written (`007` stays text), boolean
+ * if every one is true/false, list if every one is a JSON list, image,
+ * audio or video if every one is an https link to such a file (by its
+ * extension), else text (dates too, and JSON objects).
  */
 export function inferFieldType(values: string[]): UnitFieldType {
   const filled = values.map((v) => v.trim()).filter((v) => v !== "");
@@ -312,7 +261,7 @@ export function parseList(raw: string): ListItem[] | undefined {
  * video) is trimmed. Undefined if it doesn't parse.
  */
 export function parseFieldValue(raw: string, type: UnitFieldType): UnitDataValue | undefined {
-  if (type === "text" || isSetType(type)) return raw;
+  if (type === "text") return raw;
   const value = raw.trim();
   if (value === "") return null;
   if (isMediaKind(type)) return mediaUrl(value, type) ?? undefined;

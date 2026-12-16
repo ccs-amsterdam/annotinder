@@ -26,7 +26,7 @@ sessions (§9) and response times (§10). Complements `architecture.md`.
 | **Coder id** (`coder`) | Who the coder is: `$session.coder`, the results' `coder` column, the values of the units' `coder_set`. Random, 8 characters, per study, never changed, and saying nothing about the person. Not personal data, except in studies from before 0.10.0 (below) | `coders.coder`, `coder_sessions.coder` |
 | **Pseudo-ID** | What the researchers see and download: a crowd's coder's participant id where it fits, else a readable id ("fast blue heron"), made with the coder; the researchers can change it. Unique per study. Not personal data, but see below | `coders.pseudo_id` |
 | **Name** | The name of a coder who signs in: optional, given by the researchers or, when they gave none, taken from the coder's login the first time they sign in. Not unique. Personal data | `coders.name` |
-| **Coder's email address** | The address a coder signs in with, and how researchers name the coder (in a CSV's `coder_set`). Given by the researchers, who can change it (§2). Personal data | `coders.email` |
+| **Coder's email address** | The address a coder signs in with, and how researchers name the coder (in a column a coder set is made from). Given by the researchers, who can change it (§2). Personal data | `coders.email` |
 | **Confirmed address** | When the coder first signed in with that address (§5); none until then, and again after the researchers change it | `coders.email_verified_at` |
 | **Participant id** | The id from the link's URL parameter (`participantParam`, e.g. `PROLIFIC_PID`), where a crowd's link carries one: how a returning coder is found and how the panel pays. Personal data; never changes. A label, never a credential | `coders.participant_id` |
 | **Session's email** | The verified address the session of a coder who signs in started with (§5); a session started by the link has none | `coder_sessions.email` |
@@ -186,10 +186,9 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   per coder: the cell that is an address, and optionally a name.
 - **The units' `coder_set` holds the ids of coders who sign in.** A coder set that
   names anyone else is refused, listing the unknown ids (400
-  `unknown_coders`). People write email addresses: a CSV's `coder_set`
-  value is looked up as an email address (`coders.email`, ignoring case),
-  else an exact coder id (so a downloaded file can be uploaded again), and
-  uploaded by id. Unknown addresses are offered as new coders ("Add these
+  `unknown_coders`). People write email addresses: a value of a column a coder set is made
+  from is looked up as an email address (`coders.email`, ignoring case),
+  else an exact coder id, and stored by id. Unknown addresses are offered as new coders ("Add these
   coders"). A recipe names its coders and its `coder_set` by email
   address; the study gets ids. The server never makes coders on the way.
 - **A crowd's session started by the link always has a coder.** With a participant

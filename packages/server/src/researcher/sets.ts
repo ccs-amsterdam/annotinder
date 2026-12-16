@@ -1,13 +1,14 @@
 import { Hono } from "hono";
-import { SetGroupWriteSchema, TEST_SET } from "@annotinder/contracts";
+import { SetGroupWriteSchema, SetsFromColumnSchema, TEST_SET } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser } from "./auth.js";
-import { deleteSetGroup, groupInUse, listSetGroups, putSetGroup } from "../shared/sets.js";
+import { deleteSetGroup, groupInUse, listSetGroups, putSetGroup, putSetGroupFromColumn } from "../shared/sets.js";
+import { signInCoders } from "../shared/studyCoders.js";
 import { parseJson } from "../shared/request.js";
 import { changeTestUnits } from "../shared/coderAssignment.js";
 
-// The columns with a role (docs/architecture.md §6), stored as sets: the draft's.
+// The set columns (docs/architecture.md §6): the draft's.
 // Coders and links get them when they are deployed (docs/architecture.md §8.4).
 export function sets(server: Server): Hono<Env> {
   const { db } = server;
@@ -23,6 +24,19 @@ export function sets(server: Server): Hono<Env> {
     const studyId = c.get("studyId");
     const group = c.req.param("group")!;
     await db.transaction((tx) => whenTestUnits(tx, studyId, group, () => putSetGroup(tx, studyId, group, body.sets)));
+    const stored = (await listSetGroups(db, studyId)).find((g) => g.name === group) ?? { name: group, sets: [] };
+    return c.json(stored);
+  });
+
+  // Each value of a unit field a set; the field stays as it is
+  app.post("/study/:studyId/sets/:group/from-column", requireStudyUser(server, "WRITE"), async (c) => {
+    const { column } = await parseJson(c, SetsFromColumnSchema);
+    const studyId = c.get("studyId");
+    const group = c.req.param("group")!;
+    const coderIdOf = await coderIds(db, studyId);
+    await db.transaction((tx) =>
+      whenTestUnits(tx, studyId, group, () => putSetGroupFromColumn(tx, studyId, group, column, coderIdOf)),
+    );
     const stored = (await listSetGroups(db, studyId)).find((g) => g.name === group) ?? { name: group, sets: [] };
     return c.json(stored);
   });
@@ -45,3 +59,14 @@ export function sets(server: Server): Hono<Env> {
 /** A change to a column: through `changeTestUnits` for `test_set` (former test units keep their coders). */
 const whenTestUnits = <T>(db: Db, studyId: number, group: string, change: () => Promise<T>) =>
   group === TEST_SET ? changeTestUnits(db, studyId, change) : change();
+
+/** The id of the study's coder who signs in that a value names: by id, or by email address (ignoring case). */
+async function coderIds(db: Db, studyId: number): Promise<(value: string) => string | undefined> {
+  const coders = await signInCoders(db, studyId);
+  const ids = new Map<string, string>();
+  for (const c of coders) {
+    ids.set(c.coder, c.coder);
+    if (c.email) ids.set(c.email.toLowerCase(), c.coder);
+  }
+  return (value) => ids.get(value) ?? ids.get(value.toLowerCase());
+}

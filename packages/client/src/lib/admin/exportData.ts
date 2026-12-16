@@ -1,7 +1,6 @@
 import {
   ANNOTATION_COLUMNS,
   CODER_COLUMNS,
-  cellsFromSets,
   finishedColumn,
   testUnitsColumn,
   collectQuestions,
@@ -31,6 +30,7 @@ import { optionsOf } from "../design/variableOptions";
 // - sessions: a row per coder session, with its coder-level answers;
 // - coders: a row per coder of the study;
 // - units: the unit versions answers were given on (what coders saw);
+// - sets: the study's sets, long: a row per unit per set;
 // - variables: per design version, question and option its label;
 // - devices, timings, display changes, deleted coders, and optionally
 //   reset answers.
@@ -56,7 +56,9 @@ const versionCell = (versionOf: VersionOf, id: number | null) => (id === null ? 
 /**
  * Annotations as a table: a row per unit and coder (in the order the coder
  * first answered the unit), with the unit version they saw, when they first
- * and last answered it, the design version, and a column per question.
+ * and last answered it, the design version, whether the coder would get the
+ * unit now (`unassigned`: the ones they wouldn't, by `session/unit`), and a
+ * column per question.
  */
 export function annotationsTable(
   annotations: AnnotationRow[],
@@ -66,6 +68,7 @@ export function annotationsTable(
   nested: ReadonlySet<string> = new Set(),
   versionOf: VersionOf = (id) => id,
   numeric: ReadonlySet<string> = new Set(),
+  unassigned: ReadonlySet<string> = new Set(),
 ): Table {
   const coderById = new Map(coders.map((c) => [c.id, c]));
   // Per answer also the design version it was given under: its labels are the ones its coder saw.
@@ -128,6 +131,7 @@ export function annotationsTable(
         deviceId === null ? "" : String(deviceId),
         times?.client == null ? "" : String(times.client),
         times?.server == null ? "" : String(times.server),
+        String(!unassigned.has(`${first.sessionId}/${first.unitId}`)),
         ...columns.map((c) =>
           cellOf(
             values.get(c.variable),
@@ -277,26 +281,14 @@ export function codersTable(
 export function unitsTable(
   versions: ExportedUnitVersion[],
   annotations: AnnotationRow[],
-  groups: SetGroupResponse[] = [],
   stops: UnitStop[] = [],
 ): Table {
   const used = new Set(annotations.map((a) => a.unitVersionId));
   const coded = versions.filter((v) => used.has(v.id));
   const fields = [...new Set(coded.flatMap((v) => Object.keys(v.data ?? {})))];
-  // A column per set group: the unit's sets, as in a sets column of a CSV
-  const cells = groups.map((g) => cellsFromSets(g.sets));
   const stopped = stoppedReasons(stops);
   return {
-    // Set columns under their own name (they are declared unit fields, not in the units' data)
-    headers: [
-      "unit_version_id",
-      "unit_id",
-      "hash",
-      "deployed",
-      ...fields,
-      ...groups.map((g) => (fields.includes(g.name) ? `${g.name}_set` : g.name)),
-      ...(stops.length > 0 ? ["stopped"] : []),
-    ],
+    headers: ["unit_version_id", "unit_id", "hash", "deployed", ...fields, ...(stops.length > 0 ? ["stopped"] : [])],
     rows: coded.map((v) => [
       String(v.id),
       v.externalId,
@@ -311,9 +303,30 @@ export function unitsTable(
             ? JSON.stringify(value)
             : String(value);
       }),
-      ...cells.map((c) => c.get(v.unitId) ?? ""),
       ...(stops.length > 0 ? [stopped.get(v.unitId) ?? ""] : []),
     ]),
+  };
+}
+
+/**
+ * The study's sets, long: a row per unit per set, with the set column it
+ * is in (`coder_set`, `part_set`, `test_set`, a group set) and the unit's
+ * position in an ordered set. Units by their id (`units`: the export's
+ * unit versions); units the export doesn't have are left out.
+ */
+export function setsTable(groups: SetGroupResponse[], units: ExportedUnitVersion[]): Table {
+  const externalIds = new Map(units.map((u) => [u.unitId, u.externalId]));
+  return {
+    headers: ["unit_id", "set_column", "set", "position"],
+    rows: groups.flatMap((group) =>
+      group.sets.flatMap((set) =>
+        set.unitIds.flatMap((unitId, i) => {
+          const externalId = externalIds.get(unitId);
+          if (externalId === undefined) return [];
+          return [[externalId, group.name, set.name, set.ordered ? String(i + 1) : ""]];
+        }),
+      ),
+    ),
   };
 }
 

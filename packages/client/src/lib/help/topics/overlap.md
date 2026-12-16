@@ -7,9 +7,10 @@ summary: Units that every coder codes besides their own units - for intercoder r
 
 **Units everyone codes** are units every coder codes, besides their own:
 when coders divide the work, they give units all of them coded, for
-intercoder reliability (overlap). They are the units with `overlap` in the units'
-`test_set` column (see [Coder, group and part sets](sets.md)). For
-only some coders, write `anna;bob` in `coder_set` instead.
+intercoder reliability (overlap). They are the units in the test set
+`overlap` (see [Coder, group and part sets](sets.md)). For only some
+coders, put a unit in each of their coder sets instead (`["anna","bob"]`
+in the column the coder set is made from).
 
 ## Setting it up
 

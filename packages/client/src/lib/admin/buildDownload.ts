@@ -9,6 +9,7 @@ import {
   devicesTable,
   displayChangesTable,
   resetAnswersTable,
+  setsTable,
   timingsTable,
   toCsv,
   unitsTable,
@@ -111,11 +112,13 @@ function downloadTables(
   const nested = nestedQuestions(live);
   const numeric = numericCodeQuestions(live);
   const labels = withLabels ? new Labels(designVersions, liveDesignVersionId) : undefined;
+  const unassigned = new Set(raw.unassigned.map((u) => `${u.sessionId}/${u.unitId}`));
   const tables: [string, Table][] = [
-    ["annotations", annotationsTable(annotations, raw.sessions, order, labels, nested, numberOf, numeric)],
+    ["annotations", annotationsTable(annotations, raw.sessions, order, labels, nested, numberOf, numeric, unassigned)],
     ["sessions", codersTable(raw.sessions, order, labels, nested, numeric, details)],
     ["coders", coderListTable(raw.coders, details)],
-    ["units", unitsTable(raw.units, annotations, raw.sets, raw.stops)],
+    ["units", unitsTable(raw.units, annotations, raw.stops)],
+    ["sets", setsTable(raw.sets, raw.units)],
     ["variables", variablesTable(designVersions, numberOf)],
     ["timings", timingsTable(annotations, raw.sessions)],
     ["devices", devicesTable(raw.devices)],

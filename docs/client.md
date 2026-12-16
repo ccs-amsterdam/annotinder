@@ -1258,28 +1258,27 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   fits its question stays and says why. Other scripts open in script mode with
   a cheat sheet and a syntax check.
 - **Units** (`units/`): CSV upload (`units/upload/UploadUnits.tsx`, own parser
-  `admin/csv.ts`, the mapping in `admin/uploadUnits.ts`): pick the id column (a column named
-  `id`, `externalid` or `external_id`; without one, **Create ids for me** adds an
-  `id` column of random ids), which columns to upload as which field,
-  and their types (inferred and checked); columns named like a role column
-  (`coder_set`, `part_set`, `test_set`) are that column. A crowd's upload
-  also offers the type **group set** (a column of groups, `a;b`, empty for
-  every group); a column named like an existing group set is that group
-  set.
+  `admin/csv.ts`, the mapping in `admin/uploadUnits.ts`): pick the id column
+  (`idColumnOf` picks `id`, `externalid` or `external_id`; **Make random ids**
+  adds an `id` column of random ids), which columns to upload as which field,
+  and their types (inferred and checked, `inferFieldType`). Every column is
+  data, whatever its name.
   The parser reads commas, or semicolons when the first line has semicolons
   and no comma, and says what the researcher should know about how the file
   was read (`hints`: read as semicolons, a quote never closed, rows with
-  more or fewer cells than the first line). Uploading a role column replaces
-  it: the form says how many units not in the file lose their value. When
-  the server refuses the upload (a column `answer_<x>` or `feedback_<x>`
-  where `<x>` is no question of the design: the prefixes are reserved), its
-  message is shown as it is. A `coder_set` column names coders as people
-  write them: each value is looked up as the email address of a coder who signs in
-  (ignoring case), else an exact coder id
-  (`CoderNames.idOf`, `admin/coderNames.ts`), and uploaded by id. One that
-  names nobody isn't uploaded: the form says who (`unknownFileCoders`),
-  before anything is sent, and offers to add them
-  (`upload/AddUnknownCoders.tsx`: by address, checked as Add coders checks
+  more or fewer cells than the first line). When the server refuses the
+  upload (a column `answer_<x>` or `feedback_<x>` where `<x>` is no question
+  of the design: the prefixes are reserved), its message is shown as it is.
+  After an upload with a column named like a set column (`coder_set`,
+  `part_set`, `test_set` or an existing group set), the page offers to make
+  the sets from it (`setLikeFields`, `units/SetColumnsOffer.tsx`).
+  **Create special set…** → **From a column** (`units/SetsFromColumn.tsx`,
+  `admin/setsFromColumn.ts`) makes a set column from a field: the server
+  reads each value as sets (`setEntriesOf` in contracts `sets.ts`) and
+  replaces the set column; a coder set's values are coder ids or email
+  addresses of coders who sign in. Values that name nobody come back as
+  `unknown_coders`, and the form offers to add them
+  (`units/AddUnknownCoders.tsx`: by address, checked as Add coders checks
   them, `parseCoderEmails`). The Units page
   shows a coder set's coders by name (`roleCells`, `SetsBar`).
   A line says how many coders who sign in the study has, with the way to the
@@ -1378,14 +1377,14 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   questions (`coders/CrowdQuestions.tsx`):
 
   1. **Assign coders to unit groups?** No by default; Yes while the units
-     have group sets (groups imported with the units turn it on), and No
+     have group sets (groups made from a column turn it on), and No
      is off then ("Remove the groups first"). With Yes, the group sets
      (`coders/GroupSetsPanel.tsx`): per group set its groups, each with
      its units and coders, as chips (a dropdown above 12 groups); clicking
      one shows only its coders in the coders table ("The coders in group
      a of tone (3) · Show all coders"). **Assign groups…** / **Reassign
-     groups…** (`coders/AssignGroupsDialog.tsx`): import them with the
-     units (a CSV column of type group set, on the Units page), or divide
+     groups…** (`coders/AssignGroupsDialog.tsx`): make them from a
+     column of the units (on the Units page), or divide
      the units at random, test units aside (for every group): a group set
      (new, by a field name, or one to replace), the groups by names or a
      number (`g1`, `g2`, …), and the groups per unit (contracts
@@ -1520,6 +1519,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     kind, pseudo-ID, and the details chosen: name, email address,
     participant id or its hash, `participant_id_hash`);
   - `units.csv`: the unit versions answered (`architecture.md` §8.4);
+  - `sets.csv`: a row per unit per set (`unit_id`, `set_column`, `set`,
+    `position`); `annotations.csv`'s `unit_assigned` is false for the rows
+    in the export's `unassigned.jsonl`;
   - `variables.csv`: labels per design version, question and option;
   - `devices.csv`, `timings.csv`, `deleted_coders.csv` (`coder-identity.md`
     §4, §10, §8), `display_changes.csv`, `README.txt`, optionally

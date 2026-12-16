@@ -403,4 +403,25 @@ describe("format 1 designs", () => {
       ]);
     });
   });
+
+  describe("format 9 to 10", () => {
+    it("drops the unit fields that were sets, keeping the data fields", () => {
+      const units = {
+        fields: [
+          { name: "text", type: "text" },
+          { name: "coder_set", type: "set" },
+          { name: "test_set", type: "test_set" },
+          { name: "framing", type: "group" },
+          { name: "n", type: "number" },
+        ],
+      };
+      expect(upgradeDesign({ items: [], units }, 9).units).toEqual({
+        fields: [
+          { name: "text", type: "text" },
+          { name: "n", type: "number" },
+        ],
+      });
+      expect(upgradeDesign({ items: [] }, 9)).toEqual({ items: [] });
+    });
+  });
 });

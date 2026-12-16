@@ -10,7 +10,6 @@ import {
   fieldUsage,
   reservedColumnError,
   isMediaKind,
-  isSetType,
   type UnitData,
   type UnitField,
 } from "@annotinder/contracts";
@@ -103,14 +102,7 @@ export function units(server: Server): Hono<Env> {
     const upload = await uploadFields(db, studyId, declared, body.units, body.fields);
     if ("error" in upload) return c.json({ error: upload.error }, 400);
     const { fields } = upload;
-    // Columns with a role aren't data (their cells are sets): an empty one given is left out
-    const setFields = new Set(fields.filter((f) => isSetType(f.type)).map((f) => f.name));
-    const units = body.units.map((u) => ({
-      ...u,
-      data: Object.fromEntries(
-        Object.entries(u.data).filter(([name, value]) => !(setFields.has(name) && value === null)),
-      ),
-    }));
+    const units = body.units;
     for (const unit of units) {
       const problem = checkUnitData(unit.data, fields);
       if (problem) return c.json({ error: `Unit '${unit.externalId}': ${problem}` }, 400);

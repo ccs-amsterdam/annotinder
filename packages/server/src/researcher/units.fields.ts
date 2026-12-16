@@ -1,12 +1,5 @@
 import { Hono } from "hono";
-import {
-  UnitsSpecSchema,
-  fieldUsage,
-  valueMisfit,
-  isMediaKind,
-  unitFieldNameError,
-  type UnitDataValue,
-} from "@annotinder/contracts";
+import { UnitsSpecSchema, fieldUsage, valueMisfit, isMediaKind, type UnitDataValue } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
 import { mayUse, requireStudyUser } from "./auth.js";
 import { designVersionItems } from "../shared/designVersions.js";
@@ -41,10 +34,6 @@ export function unitsFields(server: Server): Hono<Env> {
     const twice = firstDuplicate(names);
     if (twice !== undefined) return c.json({ error: `Field '${twice}' is given twice` }, 400);
     const before = await getUnitFields(db, studyId);
-    for (const f of fields) {
-      const problem = before.some((b) => b.name === f.name) ? null : unitFieldNameError(f.name);
-      if (problem) return c.json({ error: `Field name '${f.name}': ${problem}` }, 400);
-    }
 
     const removed = before.filter((b) => !names.includes(b.name)).map((b) => b.name);
     const latest = await latestDesignVersion(db, studyId);

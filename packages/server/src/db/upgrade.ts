@@ -46,14 +46,21 @@ async function upgradeDesigns(db: Db): Promise<void> {
       formatVersion: designVersions.formatVersion,
       items: designVersions.items,
       session: designVersions.session,
+      units: designVersions.units,
     })
     .from(designVersions)
     .where(lt(designVersions.formatVersion, DESIGN_FORMAT_VERSION));
   for (const row of old) {
-    const design = upgradeDesign({ items: row.items as unknown[], session: row.session }, row.formatVersion);
+    const written = { items: row.items as unknown[], session: row.session, units: row.units };
+    const design = upgradeDesign(written, row.formatVersion);
     await db
       .update(designVersions)
-      .set({ items: design.items, session: design.session ?? {}, formatVersion: DESIGN_FORMAT_VERSION })
+      .set({
+        items: design.items,
+        session: design.session ?? {},
+        units: design.units as typeof row.units,
+        formatVersion: DESIGN_FORMAT_VERSION,
+      })
       .where(eq(designVersions.id, row.id));
   }
 }

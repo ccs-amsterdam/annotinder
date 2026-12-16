@@ -64,6 +64,8 @@ export interface RawExport {
   deletions: Omit<CoderDeletion, "id">[];
   /** The units a “Stop this unit” item holds for, with its reason. */
   stops: UnitStop[];
+  /** The coded units (by session) the coder wouldn't get now, the way the study gives out units. */
+  unassigned: { sessionId: number; unitId: number }[];
 }
 
 /** Reads an export; refuses one that is incomplete (rows that don't match the manifest's counts). */
@@ -94,5 +96,6 @@ export function readRawExport(bytes: Uint8Array): RawExport {
     devices: lines("devices.jsonl"),
     deletions: lines("deletions.jsonl"),
     stops: lines("stops.jsonl"),
+    unassigned: lines("unassigned.jsonl"),
   };
 }

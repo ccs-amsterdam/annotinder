@@ -241,8 +241,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /**
  * A group set of the units from the condition sets Random groups linked
  * their groups to (`groups`: group -> condition set, or none: a group
- * without units): the draft's or the deployed (`live`) sets, and a unit
- * field of type group in the design.
+ * without units): the draft's or the deployed (`live`) sets.
  */
 async function makeGroupSet(
   db: Db,
@@ -264,11 +263,6 @@ async function makeGroupSet(
           WHERE s."study_id" = ${design.study_id} AND s."live" = ${live} AND s."grp" = 'condition_set' AND s."name" = ${conditionSet}`,
     );
   }
-  const field = JSON.stringify([{ name, type: "group" }]);
-  await db.execute(
-    sql`UPDATE "design_versions" SET "units" = jsonb_set("units", '{fields}', COALESCE("units"->'fields', '[]'::jsonb) || ${field}::jsonb)
-        WHERE "id" = ${design.id} AND NOT COALESCE("units"->'fields', '[]'::jsonb) @> ${JSON.stringify([{ name }])}::jsonb`,
-  );
 }
 
 /** "Until coders agree" as stored before format 7: `agree` coders gave the same answer to one of `questions`. */

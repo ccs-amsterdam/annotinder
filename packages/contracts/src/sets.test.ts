@@ -1,46 +1,60 @@
 import { describe, expect, it } from "vitest";
 import {
   addToSets,
-  cellsFromSets,
-  parseSetCell,
   roleColumnProblem,
-  setsFromCells,
+  setEntriesOf,
+  setsFromColumn,
+  unitAssigned,
   splitIntoSets,
   distributeUnits,
 } from "./sets.js";
 
-describe("set cells", () => {
-  it("read one set, several, and positions", () => {
-    expect(parseSetCell("s1")).toEqual([{ set: "s1" }]);
-    expect(parseSetCell(" s1 ; s2 ")).toEqual([{ set: "s1" }, { set: "s2" }]);
-    expect(parseSetCell("s1#3;pre")).toEqual([{ set: "s1", position: 3 }, { set: "pre" }]);
-    expect(parseSetCell("")).toEqual([]);
+describe("setsFromColumn", () => {
+  const unit = (unitId: number, value: unknown) => ({ unitId, externalId: `u${unitId}`, value: value as never });
+
+  it("reads a name, a list, positions and other single values", () => {
+    expect(setEntriesOf("post")).toEqual([{ set: "post" }]);
+    expect(setEntriesOf(' "post" ')).toEqual([{ set: "post" }]);
+    expect(setEntriesOf('["pre", "post"]')).toEqual([{ set: "pre" }, { set: "post" }]);
+    expect(setEntriesOf('{"pre": 1, "post": 4}')).toEqual([
+      { set: "pre", position: 1 },
+      { set: "post", position: 4 },
+    ]);
+    expect(setEntriesOf(2)).toEqual([{ set: "2" }]);
+    expect(setEntriesOf(["a", { label: "B", value: "b" }])).toEqual([{ set: "a" }, { set: "b" }]);
+    expect(setEntriesOf(null)).toEqual([]);
+    expect(setEntriesOf(" ")).toEqual([]);
   });
 
-  it("refuse bad names, bad positions and a set twice", () => {
-    expect(parseSetCell("a b ")).toEqual([{ set: "a b" }]);
-    expect(parseSetCell("s1#0")).toMatchObject({ error: expect.stringContaining("position") });
-    expect(parseSetCell("s1;s1")).toMatchObject({ error: expect.stringContaining("twice") });
+  it("refuses what can't name sets", () => {
+    expect(setEntriesOf("[not json")).toMatchObject({ error: expect.stringContaining("not JSON") });
+    expect(setEntriesOf('{"pre": 0}')).toMatchObject({ error: expect.stringContaining("position") });
+    expect(setEntriesOf('["a", "a"]')).toMatchObject({ error: expect.stringContaining("twice") });
+    expect(setEntriesOf("a;b")).toMatchObject({ error: expect.stringContaining("no ; or #") });
   });
 
-  it("make sets from a column and back: unordered in the units' order, ordered by position", () => {
-    const sets = setsFromCells([
-      { unitId: 1, cell: "a" },
-      { unitId: 2, cell: "a;b#2" },
-      { unitId: 3, cell: "b#1" },
-      { unitId: 4, cell: "" },
-    ]);
-    expect(sets).toEqual([
-      { name: "a", unitIds: [1, 2], ordered: false },
-      { name: "b", unitIds: [3, 2], ordered: true },
-    ]);
-    expect(cellsFromSets(sets as never)).toEqual(
-      new Map([
-        [1, "a"],
-        [2, "a;b#2"],
-        [3, "b#1"],
-      ]),
+  it("makes a set per value: unordered in the units' order, ordered by position", () => {
+    expect(setsFromColumn([unit(1, '{"a": 2, "b": 1}'), unit(2, '{"a": 1}'), unit(3, null), unit(4, '["c"]')])).toEqual(
+      [
+        { name: "a", unitIds: [2, 1], ordered: true },
+        { name: "b", unitIds: [1], ordered: true },
+        { name: "c", unitIds: [4], ordered: false },
+      ],
     );
+    expect(setsFromColumn([unit(1, "a"), unit(2, "b"), unit(3, "a")])).toEqual([
+      { name: "a", unitIds: [1, 3], ordered: false },
+      { name: "b", unitIds: [2], ordered: false },
+    ]);
+    expect(setsFromColumn([unit(1, '{"b": 2}'), unit(2, '{"b": 1}')])).toEqual([
+      { name: "b", unitIds: [2, 1], ordered: true },
+    ]);
+  });
+
+  it("refuses a set with positions for some units only, naming the unit of a bad value", () => {
+    expect(setsFromColumn([unit(1, "a"), unit(2, '{"a": 2, "b": 2}')])).toMatchObject({
+      error: expect.stringContaining("all or none"),
+    });
+    expect(setsFromColumn([unit(7, "[x")])).toMatchObject({ error: expect.stringContaining("Unit 'u7'") });
   });
 });
 
@@ -146,5 +160,29 @@ describe("roleColumnProblem", () => {
     expect(roleColumnProblem("test_set", [set("_gold", [1])])).toContain("not a test set");
     expect(roleColumnProblem("test_set", [set("practice", [1]), set("gold", [1])])).toContain("one test set at most");
     expect(roleColumnProblem("part_set", [set("pre", [1]), set("post", [1])])).toBeNull();
+  });
+});
+
+describe("unitAssigned", () => {
+  const set = (name: string, unitIds: number[]) => ({ name, unitIds, ordered: false });
+  const groups = [
+    { name: "coder_set", sets: [set("anna", [1, 2])] },
+    { name: "test_set", sets: [set("overlap", [5])] },
+    { name: "framing", sets: [set("gain", [1]), set("loss", [3])] },
+  ];
+  const anna = { coder: "anna", groups: {} };
+
+  it("gives a team's coder the units of their coder set, and the test units", () => {
+    const assigned = unitAssigned({ unitIds: [1, 2, 3, 5], groups, own: true });
+    expect([1, 2, 3, 5].map((id) => assigned(id, anna))).toEqual([true, true, false, true]);
+    // A unit no longer in the study
+    expect(unitAssigned({ unitIds: [2], groups, own: true })(1, anna)).toBe(false);
+  });
+
+  it("gives every unit with all units, narrowed by the coder's groups", () => {
+    const assigned = unitAssigned({ unitIds: [1, 2, 3], groups, own: false });
+    const loss = { coder: "c1", groups: { framing: "loss" } };
+    expect([1, 2, 3].map((id) => assigned(id, loss))).toEqual([false, true, true]);
+    expect([1, 2, 3].map((id) => assigned(id, { coder: "c2", groups: {} }))).toEqual([true, true, true]);
   });
 });

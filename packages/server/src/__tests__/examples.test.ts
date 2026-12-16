@@ -195,16 +195,13 @@ describe("studies from a recipe", () => {
       versions: { items: unknown[] }[];
     };
     expect(designVersions).toHaveLength(1);
-    // Its columns with a role are unit fields of their type
+    // Its sets are no unit fields
     const [{ units: spec }] = await query<{ units: { fields: unknown[] } }>(
       db,
       "SELECT units FROM design_versions WHERE study_id = $1",
       [study.id],
     );
-    expect(spec.fields).toEqual([
-      { name: "text", type: "text" },
-      { name: "condition", type: "group" },
-    ]);
+    expect(spec.fields).toEqual([{ name: "text", type: "text" }]);
     expect(await (await researcher(`/api/study/${study.id}/deployment`)).json()).toBeNull();
     expect(((await (await researcher(`/api/study/${study.id}/links`)).json()) as { links: unknown[] }).links).toEqual(
       [],
@@ -321,7 +318,6 @@ describe("studies from a recipe", () => {
         items,
         units: {
           fields: [
-            { name: "condition", type: "group", description: "The experimental condition" },
             { name: "picture", type: "text", description: "Where the picture is" },
             { name: "text", type: "text", description: "The article" },
           ],
@@ -337,7 +333,6 @@ describe("studies from a recipe", () => {
     );
     // Declared ones in their order, then a field only the units have
     expect(spec.fields).toEqual([
-      { name: "condition", type: "group", description: "The experimental condition" },
       { name: "picture", type: "text", description: "Where the picture is" },
       { name: "text", type: "text", description: "The article" },
       { name: "extra", type: "number" },

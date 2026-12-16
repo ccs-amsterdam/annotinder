@@ -56,7 +56,7 @@ const units = z
   )
   .max(200)
   .describe(
-    "At most 200 units: their id and fields (every unit the same fields, e.g. a CSV's columns; null for empty). A column with a role (coder_set, test_set, ...) assigns the unit to that set.",
+    "At most 200 units: their id and fields (every unit the same fields, e.g. a CSV's columns; null for empty). Every column is data, whatever its name: sets are set with set_sets.",
   );
 const setsInput = z
   .array(

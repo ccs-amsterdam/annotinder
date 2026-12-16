@@ -1,10 +1,10 @@
 import {
   inferFieldType,
+  fieldNameProblem,
   isMediaKind,
   isAnswerColumn,
   parseFieldValue,
   toUnitFieldName,
-  unitFieldNameError,
   type UnitCreate,
   type UnitData,
   type UnitField,
@@ -169,7 +169,7 @@ export function mappingProblems(
     if (!m.field) return null;
     const existing = studyFields.find((f) => f.name === m.field);
     if (!existing) {
-      const nameError = unitFieldNameError(m.field);
+      const nameError = fieldNameProblem(m.field);
       if (nameError) return `Field name: ${nameError}`;
     }
     if (mapping.some((other) => other !== m && other.field === m.field))
@@ -188,6 +188,8 @@ export function mappingProblems(
 export interface CsvUnits {
   /** The fields the units will have: the study's, plus the new ones. */
   fields: UnitField[];
+  /** The fields the file's columns are uploaded as. */
+  uploaded: string[];
   units: UnitCreate[];
   /** Problems that block the upload. */
   errors: string[];
@@ -226,5 +228,5 @@ export function csvToUnits(
   const ids = new Set<string>();
   const duplicate = units.find((u) => (ids.has(u.externalId) ? true : (ids.add(u.externalId), false)));
   if (duplicate) errors.push(`The id '${duplicate.externalId}' occurs more than once in ${headers[idColumn]}`);
-  return { fields, units, errors };
+  return { fields, uploaded: uploaded.map((m) => m.field), units, errors };
 }
