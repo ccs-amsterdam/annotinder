@@ -47,28 +47,35 @@ Status: approved, to build. Each study stays standalone
 - **Changing a set changes only the set**, never the column. If it no
   longer matches the data, that is the researcher's choice.
 - **The design can't read sets.** What should change how a unit is shown
-  belongs in the data, or in a recorded draw (§3.1). A coder's group stays
-  readable as `$coder.groups.<name>`: it is stored with the coder's
-  session.
+  belongs in the data, or in a coder's condition (§3.1).
 - **Draft and deployed sets stay** as now.
-- **Exports** write sets apart from the units (`sets.jsonl`), not as
-  columns of `units.csv`.
+- **The CSV export** has `sets.csv` in long form: a row per unit per set
+  (`unit_id`, `set_column`, `set`, `position`). `units.csv` holds only the
+  data. The raw export keeps `sets.jsonl`.
+- **`annotations.csv` gets `unit_assigned`**: whether this coder would get
+  this unit now, the way the study gives out units (their coder set, their
+  groups; with all units or divided, whether the unit is still in the
+  study).
 
 ### 3.1 Experimental conditions
 
-Every random condition the design reads is recorded, so how a unit was
-shown stays traceable:
+How a unit was shown follows from the unit version and the design version
+kept with each answer, and the coder's conditions, which never change once
+given.
 
-- **Per coder** (between coders): Random groups in a coder block
-  (`$var.<name>`) or a group set (`$coder.groups.<name>`). As now.
-- **Per unit, the same for every coder**: a property of the unit, so unit
-  data. **Add a random column** when importing: a name, the conditions,
-  and optionally balanced on another column. It is part of the import, so
-  it is fixed and versioned like any column.
+- **Per coder** (between coders), as now: Random groups in a coder block
+  (`$var.<name>`, stored as an answer), or a group set
+  (`$coder.groups.<name>`, stored with the coder's session, set once). A
+  unit's own group is never needed: a coder gets only units of their
+  groups. A group set added later gives coders a group at their next unit
+  block; units they had before weren't filtered by it. That is accepted.
 - **Per coder and unit** (within coders): **Random groups in a unit
-  block**: drawn for each unit a coder gets, balanced over that coder's
-  units, stored with the answers (as coder-level Random groups are), read
-  as `$var.<name>` inside the block.
+  block**. Only the conditions and their weights: no URL parameter, no
+  balance. Drawn by the server when it hands out the unit (no extra
+  request), stored as an answer on that unit, read as `$var.<name>` inside
+  the block.
+- A condition fixed per unit and the same for every coder is unit data:
+  researchers put it in their data before importing.
 
 ## 4. Team assignments
 
@@ -156,8 +163,8 @@ later unit blocks; no blocks setting. Within one block a branch does it.
 2. Uploading (§2) and sets made from data (§3), with the JSON cells.
 3. Test units (§6): check instead of gold, the kind recorded with the
    coding, right-answer columns, practice templates, the upgrade.
-4. Experimental conditions (§3.1): a random column on import, Random groups
-   in a unit block.
+4. Random groups in a unit block (§3.1).
 5. Unit versions by used fields (§5).
 6. Team assignments (§4) and the set editor (§7).
 7. The stop item's scope (§9).
+8. The CSV export: `sets.csv` and `unit_assigned` (§3).
