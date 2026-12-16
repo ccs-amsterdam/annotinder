@@ -117,7 +117,7 @@ const DISTRIBUTIONS = {
 
 const LOOP_ID = "loop_1";
 
-/** The body of `POST /design`: one question about the coder, then one unit loop with two questions. */
+/** The body of `POST /design`: a coder block with one question about the coder, then a unit block with two questions. */
 export function designBody() {
   const loop = {
     type: "unit_loop",
@@ -128,7 +128,11 @@ export function designBody() {
       ...UNIT_QUESTIONS.map((q) => nominal(q.name, `${q.name}?`, q.values)),
     ],
   };
-  return { items: [nominal(CODER_QUESTION.name, "Your age?", CODER_QUESTION.values), loop] };
+  const coderBlock = {
+    type: "coder_block",
+    children: [nominal(CODER_QUESTION.name, "Your age?", CODER_QUESTION.values)],
+  };
+  return { items: [coderBlock, loop] };
 }
 
 /** The body of `POST /study` for a mode: its name, and who its coders are (experts are a team, who sign in; else a crowd, by the link). */

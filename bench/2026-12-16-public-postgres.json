@@ -1,0 +1,187 @@
+{
+  "date": "2026-12-16T22:22:11.424Z",
+  "commit": "13677501",
+  "uncommittedChanges": false,
+  "node": "v22.23.5",
+  "machine": {
+    "cores": 4,
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "memoryGB": 16,
+    "platform": "linux x64",
+    "loadAverage": 1.1
+  },
+  "loadGenerator": "same machine",
+  "scenario": {
+    "preset": "public",
+    "about": "the launch workload: 500 coders at once at 10 s per unit, shared queues and own units",
+    "groups": [
+      {
+        "mode": "shared",
+        "studies": 2,
+        "units": 10000,
+        "coders": 350
+      },
+      {
+        "mode": "experts",
+        "studies": 1,
+        "units": 10000,
+        "coders": 100
+      },
+      {
+        "mode": "all",
+        "studies": 1,
+        "units": 2000,
+        "coders": 50
+      }
+    ],
+    "thinkMs": 10000,
+    "durationS": 300,
+    "batch": 5,
+    "seed": 1,
+    "streams": false
+  },
+  "setup": {
+    "seconds": 135.402,
+    "studies": 4,
+    "units": 32000,
+    "unitsPerSecond": 236
+  },
+  "run": {
+    "seconds": 314.9,
+    "arrivalSeconds": 50,
+    "coders": 500,
+    "codersStarted": 500,
+    "codersOutOfUnits": 0,
+    "unitsSubmitted": 13478
+  },
+  "endpoints": {
+    "health probe": {
+      "n": 3038,
+      "errors": 0,
+      "p50": 1.8,
+      "p95": 12.7,
+      "p99": 22.5,
+      "max": 40.6,
+      "perSecond": 9.65
+    },
+    "session": {
+      "n": 500,
+      "errors": 0,
+      "p50": 21.1,
+      "p95": 52.9,
+      "p99": 134.1,
+      "max": 181.9,
+      "perSecond": 0
+    },
+    "coder answers": {
+      "n": 500,
+      "errors": 0,
+      "p50": 6,
+      "p95": 17,
+      "p99": 39,
+      "max": 69.5,
+      "perSecond": 0
+    },
+    "next": {
+      "n": 3003,
+      "errors": 0,
+      "p50": 33.2,
+      "p95": 68.9,
+      "p99": 112.2,
+      "max": 201.9,
+      "perSecond": 9.32
+    },
+    "submit": {
+      "n": 13478,
+      "errors": 0,
+      "p50": 12.4,
+      "p95": 41.7,
+      "p99": 68.8,
+      "max": 150.6,
+      "perSecond": 47.04
+    }
+  },
+  "errors": {},
+  "errorCount": 0,
+  "server": {
+    "rssStartMB": 228,
+    "rssMaxMB": 347,
+    "rssEndMB": 151,
+    "cpuSeconds": 114.98,
+    "cpuShareOfOneCore": 0.37
+  },
+  "database": {
+    "kind": "postgres",
+    "sizeMB": 81.7,
+    "largestTables": [
+      {
+        "table": "unit_values",
+        "sizeMB": 27.1,
+        "rows": 64000
+      },
+      {
+        "table": "annotation_values",
+        "sizeMB": 14.4,
+        "rows": 27456
+      },
+      {
+        "table": "unit_version_fields",
+        "sizeMB": 6.4,
+        "rows": 64000
+      },
+      {
+        "table": "unit_draft",
+        "sizeMB": 6.4,
+        "rows": 64000
+      },
+      {
+        "table": "units",
+        "sizeMB": 4.3,
+        "rows": 32000
+      },
+      {
+        "table": "unit_versions",
+        "sizeMB": 3.7,
+        "rows": 32000
+      },
+      {
+        "table": "unit_codings",
+        "sizeMB": 3,
+        "rows": 13478
+      },
+      {
+        "table": "unit_serves",
+        "sizeMB": 2.6,
+        "rows": 15015
+      }
+    ]
+  },
+  "thresholds": [
+    {
+      "name": "errors",
+      "limit": 0,
+      "value": 0,
+      "pass": true
+    },
+    {
+      "name": "submitP95",
+      "limit": 100,
+      "value": 41.7,
+      "pass": true
+    },
+    {
+      "name": "nextP95",
+      "limit": 250,
+      "value": 68.9,
+      "pass": true
+    },
+    {
+      "name": "probeMax",
+      "limit": 250,
+      "value": 40.6,
+      "pass": true
+    }
+  ],
+  "serverStopped": false,
+  "pass": true
+}

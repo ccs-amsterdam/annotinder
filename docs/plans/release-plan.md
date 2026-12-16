@@ -23,16 +23,16 @@ in [pilot-upgrade-0.11.md](pilot-upgrade-0.11.md).
 - **The upgrade** from 0.10 and from 0.9.0: migrations `0003` to `0014`
   and their data steps; designs to the current format at the start.
 
-`CHANGELOG.md` "Unreleased" lists it all.
+`CHANGELOG.md` "0.11.0" lists it all.
 
 ## 2. Before the tag
 
-1. **Version**: 0.11.0 everywhere `../release-checklist.md` §4 lists
-   (every `package.json`, `RELEASE` in contracts `version.ts`,
-   `.env.example`, `README.md`, `hosting.md`). They say 0.10.1.
-2. **CHANGELOG**: "Unreleased" becomes `## 0.11.0 (<date>)`. Check that
-   it names the current format versions (design, results export, study
-   export) and that its parts agree with each other.
+1. **Version**: done. 0.11.0 is in every place `../release-checklist.md`
+   §4 lists.
+2. **CHANGELOG**: its heading is `## 0.11.0 (unreleased)`; at the tag,
+   `unreleased` becomes the date. It names the format versions that
+   changed (design 12, results export 4, data download 3; the study
+   export stays 1).
 3. **The checks**, once, on the final head: lint, the three packages'
    tests, `pnpm test:pg` on Postgres, the whole end-to-end suite on PGlite
    and once on an empty Postgres, `scripts/smoke-test.sh` against the
