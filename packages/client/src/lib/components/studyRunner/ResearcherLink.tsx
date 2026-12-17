@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { previewUrl } from "./JoinScreen";
+import { previewUrl } from "./previewUrl";
 import { SessionNotice } from "./SessionNotice";
 
 /**

@@ -296,18 +296,18 @@ units, the page says to upload them on the **Units** page first.
 
 ### The coders table
 
-| Column          | Shows                                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Coder**       | the coder id, and their name, email address, participant id or pseudo-ID                                                        |
-| **Email**       | their address; confirmed?                                                                                                       |
-| **Joined**      | how they came in: _Added by you_, _Signed up_, _Participant id_ or _Public link_                                                |
-| **Pseudo-ID**   | their pseudo-ID                                                                                                                 |
-| **Coded**       | the units they coded; with a set, done / assigned                                                                               |
-| **Uncoded**     | a team, **I assign them**: the units of their set they haven't coded, with **−** and **+** (see [above](#assigning-units))      |
-| **Max units**   | a team, **Automatically divide units**: the most units they get, the default or their own (**Set a custom max…**)               |
-| **Set (draft)** | the units of their set in the draft, what they get when you deploy                                                              |
-| **Access**      | whether they can go on: _Open_, _Finished_, _Screened out_, _Blocked_, _Paused_ or _Time's up_                                  |
-| **Last session** | their last answer or session start; **Coding now** while they have the coding screen open                                     |
+| Column           | Shows                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Coder**        | the coder id, and their name, email address, participant id or pseudo-ID                                                   |
+| **Email**        | their address; confirmed?                                                                                                  |
+| **Joined**       | how they came in: _Added by you_, _Signed up_, _Participant id_ or _Public link_                                           |
+| **Pseudo-ID**    | their pseudo-ID                                                                                                            |
+| **Coded**        | the units they coded; with a set, done / assigned                                                                          |
+| **Uncoded**      | a team, **I assign them**: the units of their set they haven't coded, with **−** and **+** (see [above](#assigning-units)) |
+| **Max units**    | a team, **Automatically divide units**: the most units they get, the default or their own (**Set a custom max…**)          |
+| **Set (draft)**  | the units of their set in the draft, what they get when you deploy                                                         |
+| **Access**       | whether they can go on: _Open_, _Finished_, _Screened out_, _Blocked_, _Paused_ or _Time's up_                             |
+| **Last session** | their last answer or session start; **Coding now** while they have the coding screen open                                  |
 
 **Email** shows when a coder signs in. **Set (draft)** shows only while the
 draft gives some coder other units than they have now.
@@ -396,7 +396,7 @@ the next).
 | **Started**       | first opened the link                                                                                                                                                                                    |
 | **Last active**   | last answer                                                                                                                                                                                              |
 | **Answers**       | all answers, skipped ones included                                                                                                                                                                       |
-| **Finished in …** | per unit block, units with every question answered                                                                                                                                                   |
+| **Finished in …** | per unit block, units with every question answered                                                                                                                                                       |
 
 Give unit blocks a label to make this readable. **Ended**: _Complete_
 or _Screened out_ at [End here](end-items.md), or _Quit_.

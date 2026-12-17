@@ -1479,7 +1479,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `AddCodersForm.tsx`, parsed by `admin/parseCoders.ts`): one text box, a coder per line: an email address, optionally with a name
   (a comma, semicolon or tab between them), an optional header line.
   While typing a line, connections whose address the researcher may see
-  are suggested, marked _known_ (`ConnectionSuggestions.tsx`); a click
+  are suggested, marked _known_ (`ConnectionSuggestions.tsx`, `admin/knownMatches.ts`); a click
   puts one on the line. What
   was read shows as a table, with what is wrong per line, before saving.
   A team's way is a radio group **How are units assigned to coders?**

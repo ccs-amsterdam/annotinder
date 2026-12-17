@@ -37,28 +37,29 @@ export function coderAccount(server: Server): Hono<Env> {
     return c.json([...sessions, ...(await unopenedStudies(server.db, user.id))]);
   });
   // The join screen of a team's study, and joining it (docs/coder-identity.md §5)
-  const joiner = async (c: Context<Env>) => {
-    const user = withVerifiedEmail(server, await loggedIn(c, "join the study"));
+  // A login whose address isn't confirmed (any more) signs in as no one here (docs/coder-identity.md §5)
+  const verified = async (c: Context<Env>, what: string) => {
+    const user = withVerifiedEmail(server, await loggedIn(c, what));
     if (!user) throw new HttpError(403, "Your login's email address isn't verified", "email_not_allowed");
     return user;
   };
   app.post("/coder/join/check", rateLimit(server.rateLimiter, "claim"), async (c) => {
-    const user = await joiner(c);
+    const user = await verified(c, "join the study");
     return c.json(await checkJoin(server.db, await parseJson(c, JoinRequestSchema), user));
   });
   app.post("/coder/join", rateLimit(server.rateLimiter, "claim"), async (c) => {
-    const user = await joiner(c);
+    const user = await verified(c, "join the study");
     const body = await parseJson(c, JoinRequestSchema);
     return c.json(await server.db.transaction((tx) => join(tx, body, user)));
   });
   // The coder's team studies, connections and who sees their details
   const TEAM = "see your team studies";
   app.get("/coder/team", async (c) => {
-    const user = await loggedIn(c, TEAM);
+    const user = await verified(c, TEAM);
     return c.json(await teamOverview(server.db, user.id));
   });
   app.post("/coder/team/:deployment/leave", async (c) => {
-    const user = await loggedIn(c, TEAM);
+    const user = await verified(c, TEAM);
     const { deleteData } = await parseJson(c, LeaveRequestSchema);
     const deployment = c.req.param("deployment");
     const studyId = await server.db.transaction((tx) => leaveStudy(tx, user.id, deployment, deleteData));
@@ -66,7 +67,7 @@ export function coderAccount(server: Server): Hono<Env> {
     return c.body(null, 204);
   });
   app.put("/coder/team/settings", async (c) => {
-    const user = await loggedIn(c, TEAM);
+    const user = await verified(c, TEAM);
     const body = await parseJson(c, TeamSettingsSchema);
     await setDetailsShown(server.db, user.id, body.detailsShown);
     return c.json(body);

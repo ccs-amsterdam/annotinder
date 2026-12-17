@@ -5,7 +5,8 @@ import { codersToCreate, parseCoders, type ParsedCoder } from "../../../admin/pa
 import { useCoderMutations } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { ConnectionSuggestions, type KnownPerson } from "../ConnectionSuggestions";
+import type { KnownPerson } from "../../../admin/knownMatches";
+import { ConnectionSuggestions } from "../ConnectionSuggestions";
 
 /**
  * Adds coders from a text: one per line, an email address,

@@ -53,11 +53,14 @@ UPDATE "studies" s SET
     (SELECT r."user_id" FROM "roles" r WHERE r."study_id" = s."id" AND r."email_domain" IS NULL AND r."user_id" IS NOT NULL
       ORDER BY r."role" = 'ADMIN' DESC, r."granted_at", r."id" LIMIT 1)),
   "show_contact" = s."contact_email" IS NOT NULL;--> statement-breakpoint
--- Connections: per study, its users with a role with each other and with its team's coders who joined (registered users)
+-- Connections: per study, its users with a role with each other and with its team's coders who joined (registered
+-- users; not a role the safeguards turned off, as roleApplies in db/sql.ts)
 INSERT INTO "connections" ("user_a", "user_b")
   WITH people AS (
-    SELECT r."study_id", r."user_id", true AS researcher FROM "roles" r
-      WHERE r."study_id" IS NOT NULL AND r."user_id" IS NOT NULL AND r."email_domain" IS NULL
+    SELECT r."study_id", r."user_id", true AS researcher FROM "roles" r JOIN "users" u ON u."id" = r."user_id"
+      WHERE r."study_id" IS NOT NULL AND r."email_domain" IS NULL
+        AND NOT coalesce(r."granted_at" < u."reactivated_at" AND NOT u."has_mfa", false)
+        AND NOT coalesce(u."registered_at" > r."granted_at" + interval '3 months', false)
     UNION SELECT c."study_id", c."user_id", false FROM "coders" c WHERE c."joined_at" IS NOT NULL AND c."user_id" IS NOT NULL
   ), registered AS (
     SELECT p.* FROM people p JOIN "users" u ON u."id" = p."user_id" WHERE u."registered_at" IS NOT NULL

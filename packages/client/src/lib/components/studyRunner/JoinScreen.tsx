@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { JoinCheck, JoinRequest, StudyResearcher } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
 import { accountRequest } from "../../api/httpCoderApi";
+import { previewUrl } from "./previewUrl";
 import { SessionNotice } from "./SessionNotice";
-
-/** The study's preview in the researcher pages. */
-export const previewUrl = (studyId: number) => `/research/studies/${studyId}/preview`;
 
 /**
  * Joining a team's study (docs/coder-identity.md §5): the study, its

@@ -61,14 +61,14 @@ value filled in.
 
 ## Built-in values
 
-| Value             | What it is                                                          |
-| ----------------- | ------------------------------------------------------------------- |
-| `$session.source` | the `?source=` of any link: where a coder came from; never required |
-| `$session.coder`  | the coder's id: random (see [Links](links.md#coder-ids))            |
-| `$session.coder_name` | the name of a coder who signs in                                |
-| `$session.participant_id` | the participant id the link carries                         |
-| `$session.email`  | the address a coder signed in with                                  |
-| `$session.pseudo_id` | the coder's pseudo-ID                                            |
+| Value                     | What it is                                                          |
+| ------------------------- | ------------------------------------------------------------------- |
+| `$session.source`         | the `?source=` of any link: where a coder came from; never required |
+| `$session.coder`          | the coder's id: random (see [Links](links.md#coder-ids))            |
+| `$session.coder_name`     | the name of a coder who signs in                                    |
+| `$session.participant_id` | the participant id the link carries                                 |
+| `$session.email`          | the address a coder signed in with                                  |
+| `$session.pseudo_id`      | the coder's pseudo-ID                                               |
 
 ## Public title
 

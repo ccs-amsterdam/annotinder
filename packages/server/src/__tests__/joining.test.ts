@@ -135,6 +135,16 @@ describe("the join screen", () => {
   });
 });
 
+describe("a role the safeguards turned off", () => {
+  it("joins no one, shows on no join screen and connects no one", async () => {
+    // col's invitation was older than 3 months when the address first logged in: perhaps someone else's now
+    await query(db, "UPDATE roles SET granted_at = now() - interval '1 year' WHERE user_id = $1", [ids.col]);
+    expect((await checkJoin("anna")).body).toMatchObject({ researchers: [{ email: "res@uni.nl" }] });
+    await join("anna");
+    expect(await query(db, "SELECT count(*)::int AS n FROM connections")).toEqual([{ n: 1 }]);
+  });
+});
+
 describe("connections", () => {
   beforeEach(async () => {
     await join("anna");

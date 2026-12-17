@@ -2,9 +2,9 @@ import { SIGNS_IN, type Connection, type DetailsShown, type TeamOverview, type T
 import { eq, sql } from "drizzle-orm";
 import { row, rows, type Db } from "../db/index.js";
 import { anyOf } from "../db/sql.js";
-import { users } from "../db/schema/index.js";
+import { roles, users } from "../db/schema/index.js";
 import { publicTitle } from "./claimLinks.js";
-import { connectionsOf } from "./connections.js";
+import { connectionsOf, userRoles } from "./connections.js";
 import { HttpError } from "./http.js";
 
 // A signed-in coder's team studies, for the coder's page
@@ -58,8 +58,8 @@ async function researchersOf(db: Db, studyId: number, connections: Connection[])
   const found = await rows<{ userId: number; contact: boolean }>(
     db,
     sql`SELECT DISTINCT u.id AS "userId", u.id = s.contact_user_id AS contact
-        FROM roles r JOIN users u ON u.id = r.user_id JOIN studies s ON s.id = r.study_id
-        WHERE r.study_id = ${studyId} AND r.email_domain IS NULL AND u.registered_at IS NOT NULL
+        FROM (${userRoles(sql`${roles.studyId} = ${studyId}`)}) r JOIN users u ON u.id = r.user_id
+        JOIN studies s ON s.id = r.study_id
         ORDER BY contact DESC, "userId"`,
   );
   const known = new Map(connections.map((c) => [c.userId, c]));

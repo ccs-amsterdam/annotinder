@@ -60,10 +60,10 @@ before they open it ("Not started yet", with **Start**).
 
 ## Units everyone codes
 
-| Unit                         | Coded by     |
-| ---------------------------- | ------------ |
-| in Anna's and in Bob's set   | Anna and Bob |
-| in the test set `overlap`    | every coder  |
+| Unit                       | Coded by     |
+| -------------------------- | ------------ |
+| in Anna's and in Bob's set | Anna and Bob |
+| in the test set `overlap`  | every coder  |
 
 Units everyone codes are spread throughout each coder's units by default (see
 [Units everyone codes](overlap.md)).

@@ -597,8 +597,10 @@ coders' answers; who can get them, and when they are removed:
   of the study; anyone else gets 403 `email_not_allowed` or 404. A coder
   who left gets 403 `coder_left` on every session request.
 - **Connections** (`coder-identity.md` §5) are made only from user roles
-  and joined coders with a login, never from a domain's or everyone's
-  role, invited users or a crowd. A name and address show only while the
+  that apply (not one the safeguards turned off, such as an old
+  invitation taken by a new owner of the address) and joined coders with
+  a login, never from a domain's or everyone's role, invited users or a
+  crowd. A name and address show only while the
   two share a study now, or when the other chose **always**; the
   connections list (`GET /me/connections`) answers only a web session,
   never an API key or MCP, and a user's tags are seen only by that user.

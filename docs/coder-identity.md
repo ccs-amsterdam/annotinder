@@ -606,7 +606,8 @@ Users who do a team study together are connected: one row per pair
 (`shared/connections.ts`). A coder and the study's researchers when the
 coder joins, and when a user gets a role in a study with joined coders;
 researchers among themselves when both have a role in the same study.
-Only user roles count, never a domain's or everyone's role, and only
+Only user roles count that apply (`roleApplies`: not one the
+safeguards turned off), never a domain's or everyone's role, and only
 users who have logged in (not invited ones). A crowd's coders are never
 connected.
 

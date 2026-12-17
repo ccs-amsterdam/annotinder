@@ -29,10 +29,10 @@ combination of groups) has its own queue.
 
 ## The settings
 
-|                             | at least                                                       | at most                          |
-| --------------------------- | -------------------------------------------------------------- | -------------------------------- |
-| **Units per coder**         | every coder gets this many (see [below](#a-minimum-per-coder)) | a coder never gets more          |
-| **Coders per unit**         | every unit gets this many coders first                         | then extra coders up to this     |
+|                     | at least                                                       | at most                      |
+| ------------------- | -------------------------------------------------------------- | ---------------------------- |
+| **Units per coder** | every coder gets this many (see [below](#a-minimum-per-coder)) | a coder never gets more      |
+| **Coders per unit** | every unit gets this many coders first                         | then extra coders up to this |
 
 ## When a unit is done
 

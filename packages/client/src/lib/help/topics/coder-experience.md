@@ -80,7 +80,7 @@ several answers, sliders, numbers and scales have **Continue**. See
 
 | Element                | Does                                                              |
 | ---------------------- | ----------------------------------------------------------------- |
-| Menu (three lines)     | the questions and unit blocks reached; click one to go there   |
+| Menu (three lines)     | the questions and unit blocks reached; click one to go there      |
 | `3`                    | the 3rd question                                                  |
 | Stack icon and `4 · 2` | unit 4, its 2nd question (`4` with one question); the units' menu |
 | **<** and **>**        | back and forward                                                  |
@@ -181,14 +181,14 @@ session** (see [Coder ids](links.md#coder-ids)).
 
 Hold **Ctrl** (**⌘** on a Mac) or press **/**, then:
 
-| Key                       | Do                                                        |
-| ------------------------- | --------------------------------------------------------- |
-| **Enter**                 | continue, once answered (also while typing in a text box) |
-| **←** or numpad **4**     | previous question (focuses its answer)                    |
-| **→** or numpad **6**     | next question                                             |
-| **Space**                 | open the question's instructions                          |
-| **0**                     | the first special answer (such as don't know)             |
-| **-** or **.**            | the second special answer                                 |
+| Key                   | Do                                                        |
+| --------------------- | --------------------------------------------------------- |
+| **Enter**             | continue, once answered (also while typing in a text box) |
+| **←** or numpad **4** | previous question (focuses its answer)                    |
+| **→** or numpad **6** | next question                                             |
+| **Space**             | open the question's instructions                          |
+| **0**                 | the first special answer (such as don't know)             |
+| **-** or **.**        | the second special answer                                 |
 
 Commands always work, whatever the shortcut style or **Answer with keys**.
 While **Ctrl** is held, or after **/**, the buttons show the command keys

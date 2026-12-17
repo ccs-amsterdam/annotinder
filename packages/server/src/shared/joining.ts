@@ -5,7 +5,7 @@ import { roles, studies, users } from "../db/schema/index.js";
 import { roleApplies } from "../db/sql.js";
 import type { CoderLogin } from "../runtime/types.js";
 import { claimCoder, claimedCoder, publicTitle } from "./claimLinks.js";
-import { connectStudy, connectionsOf } from "./connections.js";
+import { connectStudy, connectionsOf, userRoles } from "./connections.js";
 import { HttpError } from "./http.js";
 import { coderOfUser, lockCoders, signUpCoder, signUpTakes, addressTaken, type StudyCoder } from "./studyCoders.js";
 
@@ -129,8 +129,9 @@ async function researchersOf(db: Db, studyId: number, except: number): Promise<S
   const found = await rows<{ userId: number; name: string | null; email: string; contact: boolean }>(
     db,
     sql`SELECT DISTINCT u.id AS "userId", u.name, u.email, u.id = s.contact_user_id AS contact
-        FROM roles r JOIN users u ON u.id = r.user_id JOIN studies s ON s.id = r.study_id
-        WHERE r.study_id = ${studyId} AND r.email_domain IS NULL AND u.registered_at IS NOT NULL AND u.id <> ${except}
+        FROM (${userRoles(sql`${roles.studyId} = ${studyId}`)}) r JOIN users u ON u.id = r.user_id
+        JOIN studies s ON s.id = r.study_id
+        WHERE u.id <> ${except}
         ORDER BY contact DESC, u.email`,
   );
   const shared = new Map((await connectionsOf(db, except)).map((c) => [c.userId, c.studies]));

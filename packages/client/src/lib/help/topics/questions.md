@@ -100,11 +100,11 @@ before the question shows (`unit.headline`, or a named block, see
 
 ## Where a question goes
 
-| Where                                      | Asked                         | Results                                     |
-| ------------------------------------------ | ----------------------------- | ------------------------------------------- |
-| In a coder block (survey question)         | once per coder                | `sessions.csv`: a row per coder session     |
-| In a unit block (annotation question)      | once per unit                 | `annotations.csv`: a row per unit and coder |
-| In **Only for some coders**                | only when the condition holds | as above; empty when skipped                |
+| Where                                 | Asked                         | Results                                     |
+| ------------------------------------- | ----------------------------- | ------------------------------------------- |
+| In a coder block (survey question)    | once per coder                | `sessions.csv`: a row per coder session     |
+| In a unit block (annotation question) | once per unit                 | `annotations.csv`: a row per unit and coder |
+| In **Only for some coders**           | only when the condition holds | as above; empty when skipped                |
 
 Texts, How the unit looks and conditions can only use earlier answers, and
 the answers of unit blocks can't be used in other unit blocks.

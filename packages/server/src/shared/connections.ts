@@ -1,7 +1,8 @@
 import type { Connection } from "@annotinder/contracts";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { rows, type Db } from "../db/index.js";
-import { connectionNotes } from "../db/schema/index.js";
+import { roleApplies } from "../db/sql.js";
+import { connectionNotes, roles, users } from "../db/schema/index.js";
 import { HttpError } from "./http.js";
 
 // Connections between users (docs/coder-identity.md §5): made when a team's
@@ -9,13 +10,22 @@ import { HttpError } from "./http.js";
 // role in a study (with its other users with a role and its coders who
 // joined). Never removed. Whether one sees the other's name and address
 // depends on now: a study they share, or the other's `details_shown`.
-// Registered users only; roles for an email domain or everyone make none.
+// Registered users only, with a role that applies to them (not one the
+// safeguards turned off); roles for an email domain or everyone make none.
+
+/**
+ * The study roles that count: of a user of their own, that applies to them
+ * (as `study_id`, `user_id`; `where` narrows them).
+ */
+export const userRoles = (where: SQL) => sql`
+  SELECT ${roles.studyId} AS study_id, ${roles.userId} AS user_id FROM ${roles}
+    JOIN ${users} ON ${users.id} = ${roles.userId}
+    WHERE ${roles.studyId} IS NOT NULL AND ${roles.emailDomain} IS NULL AND ${roleApplies(roles, users)} AND ${where}`;
 
 /** The people of a study who connect: its registered users with a role, and its team's coders who joined. */
 const studyPeople = (studyId: number) => sql`
   SELECT p.user_id, bool_or(p.researcher) AS researcher FROM (
-    SELECT user_id, true AS researcher FROM roles
-      WHERE study_id = ${studyId} AND user_id IS NOT NULL AND email_domain IS NULL
+    SELECT user_id, true AS researcher FROM (${userRoles(sql`${roles.studyId} = ${studyId}`)}) r
     UNION ALL SELECT user_id, false FROM coders
       WHERE study_id = ${studyId} AND joined_at IS NOT NULL AND user_id IS NOT NULL
   ) p JOIN users u ON u.id = p.user_id WHERE u.registered_at IS NOT NULL
@@ -44,8 +54,7 @@ export async function connectUserStudies(db: Db, userId: number): Promise<void> 
  * coder who joined and hasn't left.
  */
 const placesOf = (user: SQL) => sql`
-  SELECT study_id, true AS researcher FROM roles
-    WHERE user_id = ${user} AND study_id IS NOT NULL AND email_domain IS NULL
+  SELECT study_id, true AS researcher FROM (${userRoles(sql`${roles.userId} = ${user}`)}) r
   UNION ALL SELECT study_id, false FROM coders
     WHERE user_id = ${user} AND joined_at IS NOT NULL AND left_at IS NULL`;
 

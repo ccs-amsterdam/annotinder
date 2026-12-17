@@ -19,8 +19,8 @@ coders answer and what is stored, and so your measurement level.
 | [Swipe](swipe.md)                                   | swipe the unit left, right (or up)       | text                      | fast yes/no judgements on phones     |
 | [Confirm](confirm.md)                               | click one button                         | that it was clicked       | instructions, "I have read the text" |
 | [Open answer](open-answers.md)                      | type a line or a longer text             | the text                  | comments, reasons, a name            |
-| [Mark text](span.md) (unit blocks only)          | select words and label them              | the text and its position | entities, quotes, frames             |
-| [Relations](relation.md) (unit blocks only)      | link two marked passages                 | pairs with a label        | who criticizes whom                  |
+| [Mark text](span.md) (unit blocks only)             | select words and label them              | the text and its position | entities, quotes, frames             |
+| [Relations](relation.md) (unit blocks only)         | link two marked passages                 | pairs with a label        | who criticizes whom                  |
 
 [Random groups](random-condition.md) are not a question but an item of
 their own (in coder blocks): the group is drawn, never asked.

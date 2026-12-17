@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { knownMatches } from "./ConnectionSuggestions";
+import { knownMatches } from "./knownMatches";
 
 const person = (userId: number, name: string | null, email: string | null) => ({
   userId,
