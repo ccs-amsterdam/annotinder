@@ -13,6 +13,7 @@ import {
   type Distribution,
   type GroupBalance,
   type ParticipantParam,
+  type SelfSignUp,
   type StudyKind,
   type Via,
 } from "@annotinder/contracts";
@@ -28,6 +29,7 @@ import { bigId, timestamptz } from "./columns.js";
  * crowd (contracts studyKind.ts), fixed when it is made; max_coders: the
  * most coders (a team's who sign in, a crowd's); participant_param: the
  * URL parameter of a crowd's participant id (its individual links);
+ * self_sign_up: a team's self sign-up (null: off; contracts `SelfSignUp`);
  * contact_email: the address coders can write to; group_balance: how a
  * crowd's coders are spread over the groups of several group sets
  * (contracts groups.ts); reopen_minutes: how long coders can go
@@ -51,6 +53,7 @@ export const studies = pgTable(
     kind: text().$type<StudyKind>().notNull(),
     maxCoders: integer(),
     participantParam: jsonb().$type<ParticipantParam>(),
+    selfSignUp: jsonb().$type<SelfSignUp>(),
     contactEmail: text(),
     groupBalance: text().$type<GroupBalance>().notNull().default("each"),
     /** The researcher said the study has no units (a survey): its pages don't wait for an upload. */
@@ -87,6 +90,7 @@ export const studies = pgTable(
   },
   (t) => [
     check("studies_kind_check", sql`${t.kind} IN ('team', 'crowd')`),
+    check("studies_self_sign_up_check", sql`${t.selfSignUp} IS NULL OR ${t.kind} = 'team'`),
     check("studies_group_balance_check", sql`${t.groupBalance} IN ('each', 'combinations')`),
     check("studies_ai_level_check", sql`${t.aiLevel} IN ('none', 'design', 'deploy')`),
     check(

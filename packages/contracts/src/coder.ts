@@ -206,18 +206,26 @@ export function coderLabel(c: Pick<CoderResponse, "pseudoId" | "name" | "email" 
 }
 
 /**
- * What coders with units of their own (the `coder_set` about to be
- * deployed) need, as deploy issues (`coders`: their coder ids, for those
- * that are coders of the study): they sign in, so each needs an email
- * address (an error).
+ * How a team's coder is linked to a login (docs/coder-identity.md §2):
+ * `registered`, to an account (they sign in with it); `address`, to the
+ * invitation of their email address (their first sign-in with that
+ * address links their account); `none`, to nothing (they join with a
+ * claim link).
  */
-export function coderSetChecks(
-  assigned: readonly { coder: string; known: boolean; email: string | null }[],
-): DeployIssue[] {
-  const noEmail = assigned.filter((c) => !c.email);
-  if (noEmail.length === 0) return [];
-  const coders = noEmail.flatMap((c) => (c.known ? [c.coder] : []));
-  return [deployIssue("coders_without_email", { count: noEmail.length }, { coders })];
+export const CoderAccountSchema = z.enum(["registered", "address", "none"]);
+export type CoderAccount = z.infer<typeof CoderAccountSchema>;
+
+/**
+ * What coders with units of their own (the `coder_set` about to be
+ * deployed) need, as deploy issues (`coders`: their coder ids): they sign
+ * in, so a coder linked to no login (`linked: false`; undefined: not
+ * known to the caller) can code only once they used their claim link (a
+ * warning).
+ */
+export function coderSetChecks(assigned: readonly { coder: string; linked?: boolean }[]): DeployIssue[] {
+  const unlinked = assigned.filter((c) => c.linked === false).map((c) => c.coder);
+  if (unlinked.length === 0) return [];
+  return [deployIssue("coders_without_account", { count: unlinked.length }, { coders: unlinked })];
 }
 
 /**
@@ -249,10 +257,12 @@ export const CoderResponseSchema = z.object({
   pseudoId: z.string(),
   /** A signed-in coder's name (with `details`). */
   name: z.string().nullable().optional(),
-  /** The address a coder signs in with (with `details`). */
+  /** A team's coder's email address, as the researchers know them (with `details`). */
   email: z.string().nullable().optional(),
-  /** When the coder first signed in with that address where the study requires sign-in; null: not confirmed (with `details`). */
+  /** When a team's coder first signed in as this coder; null: not yet, since the address was set (with `details`). */
   emailVerifiedAt: z.coerce.date().nullable().optional(),
+  /** How a team's coder is linked to a login (`CoderAccount`; with `details`; null: a crowd's coder). */
+  account: CoderAccountSchema.nullable().optional(),
   /** The participant id from the link (`participantParam`), if any (with `details`). */
   participantId: z.string().nullable().optional(),
   created: z.coerce.date(),
@@ -356,6 +366,34 @@ export const CoderPatchSchema = z
     message: "Give a name, an email address or a pseudo-ID",
   });
 export type CoderPatch = z.infer<typeof CoderPatchSchema>;
+
+/** How long a claim link works after it was made. */
+export const CLAIM_LINK_DAYS = 30;
+
+/**
+ * Response of `POST /study/:studyId/coders/:coder/claim-link`: a new claim
+ * link for a team's coder not linked to an account (docs/coder-identity.md
+ * §5): its token (shown this once) and when it stops working. It replaces
+ * the coder's earlier one.
+ */
+export const ClaimLinkSchema = z.object({ token: z.string(), expiresAt: z.coerce.date() });
+export type ClaimLink = z.infer<typeof ClaimLinkSchema>;
+
+/** The page of a claim link: `/code/<deployment>/join?key=<token>`. */
+export const claimLinkPath = (deployment: string, token: string) =>
+  `/code/${deployment}/join?key=${encodeURIComponent(token)}`;
+
+/** Body of `POST /coder/claim/check` and `POST /coder/claim`: the claim link's study and token. */
+export const ClaimRequestSchema = z.object({ deployment: z.string().min(1), token: z.string().min(1).max(200) });
+export type ClaimRequest = z.infer<typeof ClaimRequestSchema>;
+
+/** Response of `POST /coder/claim/check`: the study the link joins (its public title; null without one). */
+export const ClaimCheckSchema = z.object({ title: z.string().nullable() });
+export type ClaimCheck = z.infer<typeof ClaimCheckSchema>;
+
+/** Response of `POST /coder/claim`: the study's link secret, to start coding there (null: no link takes coders yet). */
+export const ClaimedSchema = z.object({ link: z.string().nullable() });
+export type Claimed = z.infer<typeof ClaimedSchema>;
 
 /** What a blocked coder sees when the researchers wrote nothing else. */
 export const DEFAULT_BLOCK_MESSAGE = "You can't continue in this study. Your answers are saved.";

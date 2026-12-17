@@ -22,7 +22,7 @@ import {
   type StudyExportManifest,
 } from "@annotinder/contracts";
 import { and, eq, not, sql, type SQL } from "drizzle-orm";
-import { signsInWhere } from "./studyCoders.js";
+import { linkCodersByEmail, signsInWhere } from "./studyCoders.js";
 import { toSnakeCase } from "drizzle-orm/casing";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import { migrationsFolder, onPglite, rows, withoutTimeLimits, type Db } from "../db/index.js";
@@ -317,6 +317,8 @@ export async function exportStudy(
             // AI more than designing: an import starts with a new study's AI policy (API keys' scopes go along)
             if (table === studies) Object.assign(row, { owner_id: null, ...NO_AI_CONSENT });
             if (table === coderSessions && byLink.has(row.coder as string)) row.email = null;
+            // A coder's login and claim link are this server's (an import links coders by their address)
+            if (table === coders) row.user_id = row.claim_key_hash = row.claim_expires_at = null;
             // A continue link opens the session, a deletion key names it: they stay here (the browsers are on this server)
             if (table === coderSessions) row.continue_key = row.deletion_key = null;
             // Who deployed or changed what: this server's users and keys (how stays)
@@ -561,6 +563,7 @@ export async function importStudy(tx: Db, bytes: Buffer, options: ImportOptions)
   }
 
   const studyId = [...ids.get("studies")!.values()][0]!;
+  await linkCodersByEmail(tx, studyId);
   if (options.ownerId !== null && options.ownerIsAdmin)
     await tx.insert(roles).values({ role: "ADMIN", studyId, userId: options.ownerId });
   const [study] = await tx.select().from(studies).where(eq(studies.id, studyId));
@@ -583,6 +586,7 @@ function checkStudy(current: Rows, name: string | undefined): void {
     redirectUrls: study.redirect_urls,
     maxCoders: study.max_coders ?? null,
     participantParam: study.participant_param ?? null,
+    selfSignUp: study.self_sign_up ?? null,
     contactEmail: study.contact_email ?? null,
     groupBalance: study.group_balance,
   });

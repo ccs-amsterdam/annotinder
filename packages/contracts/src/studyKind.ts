@@ -12,13 +12,17 @@ export type StudyKind = z.infer<typeof StudyKindSchema>;
 
 /**
  * How a coder came in, set when the coder is made and never changed:
- * `invited` (a team's coder, added by the researchers), `participant_id`
- * (a crowd's coder, by a link with a participant id) or `public` (by a link
- * without one). Only `invited` coders sign in; the others are known by
- * their device and their continue link.
+ * `invited` (a team's coder, added by the researchers), `signed_up` (a
+ * team's coder who joined on the study's link, `selfSignUp`),
+ * `participant_id` (a crowd's coder, by a link with a participant id) or
+ * `public` (by a link without one). A team's coders sign in; the others
+ * are known by their device and their continue link.
  */
-export const JoinedBySchema = z.enum(["invited", "participant_id", "public"]);
+export const JoinedBySchema = z.enum(["invited", "signed_up", "participant_id", "public"]);
 export type JoinedBy = z.infer<typeof JoinedBySchema>;
 
+/** The ways a team's coders come in: they sign in. */
+export const SIGNS_IN: readonly JoinedBy[] = ["invited", "signed_up"];
+
 /** Whether a coder who came in this way signs in (else they are known by their device and continue link). */
-export const signsIn = (joinedBy: JoinedBy): boolean => joinedBy === "invited";
+export const signsIn = (joinedBy: JoinedBy): boolean => SIGNS_IN.includes(joinedBy);

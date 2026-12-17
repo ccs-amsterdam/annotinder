@@ -168,6 +168,14 @@ describe("study exports", { timeout: 60_000 }, () => {
       query(db, "SELECT coder, email, email_verified_at FROM coders WHERE study_id = $1 ORDER BY coder", [id]);
     expect(await addresses(copy.id)).toEqual(await addresses(original));
     expect((await addresses(copy.id)).filter((c) => c.email_verified_at !== null)).toHaveLength(1);
+    // Coders are linked to the logins of their addresses here
+    const logins = await query<{ email: string; login: string | null }>(
+      db,
+      "SELECT c.email, u.email AS login FROM coders c LEFT JOIN users u ON u.id = c.user_id WHERE c.study_id = $1 AND c.email IS NOT NULL",
+      [copy.id],
+    );
+    expect(logins.length).toBeGreaterThan(0);
+    expect(logins.filter((c) => c.login !== c.email)).toEqual([]);
     // Links are this server's: new secrets
     const secrets = async (id: number) =>
       (await json<{ links: { secret: string }[] }>(`/api/study/${id}/links`)).links.map((l) => l.secret);
@@ -232,7 +240,7 @@ describe("study exports", { timeout: 60_000 }, () => {
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported by 0.9.0 (its last migration, 0001): the migrations since run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(14);
+    expect((manifest.migration as { idx: number }).idx).toBe(15);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study, and studies an AI policy and their own security
       if (table === "studies") {
@@ -534,7 +542,11 @@ describe("study exports", { timeout: 60_000 }, () => {
     // Coders who sign in: the addresses their sessions have go along
     expect((await rowsOfTable("coder_sessions")).every((s) => /^coder\d+@uni\.nl$/.test(String(s.email)))).toBe(true);
     // The session of a coder who joined by the link has no address to take along
-    await query(db, "UPDATE coders SET joined_by = 'public', name = NULL, email = NULL WHERE study_id = $1", [study]);
+    await query(
+      db,
+      "UPDATE coders SET joined_by = 'public', name = NULL, email = NULL, user_id = NULL WHERE study_id = $1",
+      [study],
+    );
     expect((await rowsOfTable("coder_sessions")).every((s) => s.email === null)).toBe(true);
   });
 

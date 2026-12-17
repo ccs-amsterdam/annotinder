@@ -119,20 +119,20 @@ describe("deploy checks of the columns with a role", () => {
     expect(await deploy([{ ...withParam, end }, loop({})])).toEqual([]);
   });
 
-  it("coders with units need an email address to sign in with", async () => {
+  it("warn about coders with units linked to no login: they code once they used their claim link", async () => {
     await addCoders(["anna", { name: "bob", email: "bob@uni.nl" }, "carl"]);
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await createSet("bob", ["unit-3"], "coder_set");
-    // Coders made before an address was required: anna and carl have none
-    await db.execute(sql`UPDATE coders SET email = NULL WHERE name IN ('anna', 'carl')`);
-    // carl has no units: he isn't asked for one
+    // Coders from before an address was required: anna and carl have none, and no login
+    await db.execute(sql`UPDATE coders SET email = NULL, user_id = NULL WHERE name IN ('anna', 'carl')`);
+    // carl has no units: nothing to say
     const ids = await coderIds();
-    expect(await deploy([teamSession(), loop({})])).toEqual({
-      error: "Coders sign in with their email address, but 1 coder has none. Give them an email address (Coders).",
-    });
+    expect(await deploy([teamSession(), loop({})])).toEqual([
+      "1 coder isn't linked to an account yet: they can code once they've used their claim link (Coders, Copy claim link).",
+    ]);
     // By their coder id, never their name or address
     expect(issues).toEqual([
-      { code: "coders_without_email", severity: "error", params: { count: 1 }, coders: [ids["anna"]] },
+      { code: "coders_without_account", severity: "warning", params: { count: 1 }, coders: [ids["anna"]] },
     ]);
   });
 

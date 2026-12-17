@@ -9,12 +9,12 @@ describe("the Deploy page's errors", () => {
         issues: [{ path: [0], message: "A question has no name" }],
       }),
       deployIssue("no_coder_set", {}),
-      deployIssue("coders_without_email", { count: 2 }),
+      deployIssue("coders_without_account", { count: 2 }),
     ]);
     expect(lines).toEqual([
       { text: "The design: A question has no name.", page: "Design" },
       { text: "The coders have no units yet: give each coder a set (I assign them).", page: "Coders" },
-      { text: expect.stringContaining("2 coders have none"), page: "Coders" },
+      { text: expect.stringContaining("2 coders aren't linked"), page: "Coders" },
     ]);
   });
 });

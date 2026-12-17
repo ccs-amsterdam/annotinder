@@ -15,7 +15,7 @@ import { isPreviewId, type Proof } from "./registry.js";
 import type { DeploymentRuntime } from "./runtime.js";
 import { coderKey, newDeviceId, nothingHere, possibleCoderKeys, readDevice, writeDevice } from "./session.js";
 import { coderBlocked } from "./startSession.js";
-import type { Coder, ResolvedCoder } from "./types.js";
+import type { Coder, CoderLogin, ResolvedCoder } from "./types.js";
 
 // A coder request, step by step (coder.ts): the deployment's runtime, the
 // version the client works with, and the coder the request is from.
@@ -62,10 +62,7 @@ export async function proofOf(server: Server, c: Context): Promise<Proof> {
  * §5) when asked, if its address is confirmed (`withVerifiedEmail`). Never
  * in previews.
  */
-function loginOf(
-  server: Server,
-  c: Context,
-): (() => Promise<{ email: string; name?: string | null } | null>) | undefined {
+function loginOf(server: Server, c: Context): (() => Promise<CoderLogin | null>) | undefined {
   if (isPreviewId(c.req.param("deployment")!)) return undefined;
   const read = loginReader(server, c);
   return read && (async () => withVerifiedEmail(server, await read()));

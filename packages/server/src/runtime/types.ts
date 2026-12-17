@@ -143,14 +143,14 @@ export interface ResolveCoderRequest {
    */
   newSession?: boolean;
   /**
-   * Reads the verified email of the device's login, if any (docs/coder-identity.md
+   * Reads the device's login, if its address is verified (docs/coder-identity.md
    * §5): it names a coder who signs in, and never ends up on the session of
    * a coder who joined by the link. Asked only when it matters, so coding
    * needs no login lookups: on a device without a session here, to find
    * the coder's session in this study or start it; and to follow the login
    * (`followLogin`).
    */
-  login?: () => Promise<{ email: string; name?: string | null } | null>;
+  login?: () => Promise<CoderLogin | null>;
   /**
    * Whether the device's login is a researcher of the study (a role in it),
    * asked only when a session would start by the link without signing in
@@ -180,6 +180,13 @@ export interface ResolveCoderRequest {
   beforeNewSession?: () => Promise<void>;
   /** The study is paused: sessions that exist go on, no new ones start (409 `study_paused`). */
   paused?: boolean;
+}
+
+/** A coder request's login, with a verified address (docs/coder-identity.md §5): its user, address and name. */
+export interface CoderLogin {
+  id: number;
+  email: string;
+  name: string | null;
 }
 
 /** A coder, and the device the request came from (`session_devices`; null in previews). */

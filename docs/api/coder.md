@@ -35,6 +35,7 @@ are relative to `/api/d/<deploymentId>` (the study's public id), e.g. `/api/d/k3
 | [postDisplay](#postdisplay) | `POST /display` | `DisplayEntrySchema` | – |
 | [coderEvents](#coderevents) | `GET /events` | – | Server-Sent Events of `CoderEventSchema` |
 | [listSessions](#listsessions-outside-deployments) | `GET /api/coder/sessions` (not under `/d/`) | – | `CoderStudySchema[]` |
+| [checkClaim / claim](#claim-links-outside-deployments) | `POST /api/coder/claim/check`, `POST /api/coder/claim` (not under `/d/`) | `ClaimRequestSchema` | `ClaimCheckSchema` / `ClaimedSchema` |
 | [getSettings / putSettings](#settings-outside-deployments) | `GET` / `PUT /api/coder/settings` (not under `/d/`) | `UserSettingsSchema` | `UserSettingsSchema` |
 
 ## Sessions and headers
@@ -64,10 +65,11 @@ on a device without a session here, to find the coder's session or start
 it, and with `x-use-login: 1` (`coder-identity.md` §5). Never in previews.
 
 **A team**: a new session without a login gets 401 `auth_required` (401
-means nothing else). A login whose address is a coder of the study is
-that coder (`coder-identity.md` §2, §5); any other login gets 403
+means nothing else). The coder linked to the login is
+that coder (`coder-identity.md` §2, §5); with self sign-up, a login that
+is no coder's and may join becomes a new coder; any other login gets 403
 `email_not_allowed`. Where the researchers assign the units, a coder who
-has no units in the deployed coder set gets 403 `email_not_allowed` too.
+has no units in the deployed coder set gets 403 `no_units_yet`.
 
 **A crowd**: the session is of the coder with
 the link's participant id (`participantParam`, ignoring case; a link
@@ -222,7 +224,7 @@ opened (`client/src/lib/session/studies.ts`) and asks each.
 `coderAccountEndpoints`): the studies of a logged-in coder who signs in, on any
 device: the sessions they signed in to (`signedInSessionsOf`; never a
 session started by the link, which the coder home finds by device only), then the studies where the
-address is a coder's who may start (not blocked; with a set of their own,
+login is a coder's who may start (not blocked; with a set of their own,
 where the design has unit blocks: with units in the deployed `coder_set`) and has no session yet (`started` and
 `lastActive` null, `link`: the secret of the study's link, to start there;
 `unopenedStudies`, `shared/coderStudies.ts`). 401 `auth_required` without a
@@ -230,6 +232,20 @@ login. To continue one on a device that has no session in that study, the
 client opens the study's page with `?login=1` and so sends `x-use-login: 1`:
 the server adds the device to the coder's session, without a link
 (`coder-identity.md` §5).
+
+### Claim links (outside deployments)
+
+`POST /api/coder/claim/check` and `POST /api/coder/claim`, with `{
+deployment, token }` (`ClaimRequestSchema`; the token from the claim
+link's `key`, `coder-identity.md` §5). Both need a login (401
+`auth_required`) with a verified address (403 `email_not_allowed`), and are
+rate-limited per address (`claim`). A link that doesn't work (unknown,
+used, replaced, expired, or its coder has an account) gets 404
+`claim_invalid`. `check` gives the study's public title (`{ title }`) and
+changes nothing. `claim` makes the login the coder (409 `coder_exists`
+when it is a coder of the study already, or its address is another
+coder's) and gives `{ link }`: the secret of the study's link, to start
+coding there (null: the study has no open link).
 
 ### getNextUnits
 

@@ -95,7 +95,7 @@ study the user has a role in.
 | `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), sets, deployment, its status and pending changes, examples; coders by coder id and pseudo-ID, their sessions (their coder-level answers and `$session` values only with `results:read`); results metadata: agreement, progress per coder and per unit (`results/units`, `results/coders`), counts of answers per option (open values only with `results:read` too) |
 | `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export (its deployment comes paused without `studies:deploy`) |
 | `studies:write` | saving designs, adding units and sets, adding coders and changing their pseudo-IDs, study settings |
-| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` and a crowd's participant id (`participantParam`; [updateStudy](#updatestudy)) |
+| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls`, a crowd's participant id (`participantParam`) and a team's self sign-up (`selfSignUp`; [updateStudy](#updatestudy)) |
 | `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), sets made from it (`sets/:group/from-column`, `sets/:group/divide`, with `studies:write` too), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
 | `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
 | `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search); with `studies:write`, changing the name or email address of a coder who signs in ([updateCoder](#updatecoder)), naming coders by their address in a coder set ([importAssignments](#importassignments), [putSetGroupFromColumn](#putsetgroupfromcolumn)), and refusals that name another coder's name, address or participant id. Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
@@ -212,6 +212,7 @@ also has `requestId`):
 | [assignCoderUnits](#assigncoderunits) | `POST /study/:studyId/coders/assign` | WRITE | `CoderUnitsAssignSchema` | – |
 | [importAssignments](#importassignments) | `POST /study/:studyId/coders/assignments` | WRITE | `AssignmentsImportSchema` | – |
 | [updateCoder](#updatecoder) | `PATCH /study/:studyId/coders/:coder` | WRITE | `CoderPatchSchema` | `CoderResponseSchema` |
+| [makeClaimLink](#makeclaimlink) | `POST /study/:studyId/coders/:coder/claim-link` | WRITE | – | `ClaimLinkSchema` |
 | [listCoderUnits](#listcoderunits) | `GET /study/:studyId/coders/units` | READ | – | `CoderUnitsSchema` |
 | [deleteCoders](#deletecoders) | `POST /study/:studyId/coders/delete` | ADMIN | `DeleteCodersSchema` | `DeleteCodersResponseSchema` |
 | [listSessions](#listsessions) | `GET /study/:studyId/sessions` | READ | – | `{ sessions: CoderProgressSchema[], next? }` |
@@ -478,8 +479,8 @@ link, without signing in), fixed for the study's life
 [putDistribution](#putdistribution); left out: a team's units are
 assigned, a crowd gets all units; 400 for a way of the other kind) and
 `security` (optional; left out: neither part). A team has no
-`participantParam` (400). The response has `kind`, `maxCoders` and
-`participantParam`.
+`participantParam` and a crowd no `selfSignUp` (400). The response has `kind`, `maxCoders`,
+`participantParam` and `selfSignUp`.
 
 ### copyStudy
 
@@ -571,9 +572,14 @@ the body is refused (400); [copyStudy](#copystudy) makes a study of the
 other kind. These settings go with it (`docs/architecture.md` §6.1), and
 apply when saved:
 
-- `maxCoders`: the most coders the study takes (null: no maximum). Of a
-  team, the coders the researchers add (past it 403 `limit_reached`); of a
-  crowd, every coder (past it the link answers 403 `study_full`).
+- `maxCoders`: the most coders the study takes (null: no maximum), every
+  coder: past it, adding coders gets 403 `limit_reached`, and the link
+  answers 403 `study_full` to a new coder of a crowd or one signing up.
+- `selfSignUp` (`{ emailDomain }`, or null: off, the default), a team's only (400 for a
+  crowd): anyone signed in with a verified address can join on the link
+  as a new coder (`joinedBy: signed_up`); with `emailDomain` (`uni.nl`,
+  `*.uni.nl`), only addresses there (`docs/coder-identity.md` §5). It
+  needs `studies:deploy` for an API key.
 - `participantParam` (`{ param, pattern?, personalData? }`), a crowd's only (400 for a
   team): individual links, each with a participant id in that URL
   parameter (a link without it doesn't work); null: a single link, and
@@ -1202,17 +1208,20 @@ order they were made: `created`, then `coder`; `?limit=`, and
 
 - `coder` (their random id, local to the study, never changed),
   `joinedBy` (how they came in, never changed: `invited`, the researchers
-  added their email address; `participant_id`, a link with a participant
+  added their email address; `signed_up`, they joined on the link with
+  self sign-up; `participant_id`, a link with a participant
   id; `public`, a link without one), `blockedAt` (when the researchers blocked them, or null), `blockMessage`
   (what a blocked coder sees; null: the default text), `access` (whether
   they can go on, by their latest session: `open`, `finished`,
   `screened_out`, `blocked`, `paused` or `timed_out`), `pseudoId` (the participant id where it fits and the study doesn't mark participant ids personal data, else a readable id, e.g.
   "fast blue heron"), `urlDetails` (a crowd's coder's values of the URL parameters that the Study entry marks a coder detail, from their first link: those not marked personal data, all of them with `?details=true`) and `created`.
 - With `?details=true` also their personal data: `name` (of a coder who
-  signs in), `email` (the address they sign in with, or null),
-  `emailVerifiedAt` (when the coder first signed in with that address;
+  signs in), `email` (the address the researchers know them by, or null),
+  `emailVerifiedAt` (when the coder first signed in as this coder;
   null: not confirmed, also after the address
-  changed) and `participantId` (the id from the link, or null). Only for who
+  changed), `account` (of a coder who signs in: `registered`, linked to an
+  account; `address`, to an address whose owner hasn't logged in yet;
+  `none`, to no one: they need a claim link) and `participantId` (the id from the link, or null). Only for who
   may see personal data (a role in the study; through an API key only with
   the scope `coders:details`, never through MCP), else 403
   (`docs/coder-identity.md` §2).
@@ -1250,6 +1259,9 @@ coders (`codersPerStudy`, `signInCodersPerStudy`) and the study's
 address is required; a name is optional (1 to 64 characters, without
 spaces at its ends, control characters, `;` or `#`, 400 otherwise; not
 unique), and else taken from the coder's login at their first sign-in.
+Each coder is linked to the login of their address: its account, else a
+shadow user that the owner's first login takes over
+(`docs/coder-identity.md` §2).
 All or nothing: an email address that is given twice,
 or that a coder of the study has already (ignoring case), refuses the
 request with 409 `coder_exists`, naming them (another coder's only to who
@@ -1316,10 +1328,23 @@ name or address for a coder who came by the link, 409 `coder_exists` for another
 address or pseudo-ID (ignoring case; the address named only
 to who may see coders' details). A key changes a name or an address only
 with `coders:details` (403 `insufficient_scope`); a pseudo-ID with
-`studies:write`. Signing in uses the new
-address from then on; a session keeps the address it started with. A
-changed address isn't confirmed (`emailVerifiedAt: null`) until
-the coder signs in with it.
+`studies:write`. A new address links the coder to that address's login
+(as createCoders), and ends any claim link; a session keeps the address
+it started with. A changed address isn't confirmed (`emailVerifiedAt:
+null`) until the coder signs in.
+
+### makeClaimLink
+
+`POST /study/:studyId/coders/:coder/claim-link` → `ClaimLinkSchema` (`{
+token, expiresAt }`). WRITE, and only for who may see coders' details
+(a key with `coders:details` and `results:read`; never through MCP; 403
+`insufficient_scope`). A new claim link for a team's coder who isn't
+linked to an account (404 for an unknown coder, 400 for a crowd's, 409
+for one with an account): whoever signs in through
+`/code/<publicId>/join?key=<token>` becomes that coder
+(`docs/coder-identity.md` §5). The token is shown this once; only its
+hash is stored. It works once, until `expiresAt` (30 days), and replaces
+the coder's earlier link. Logged as a study change (`claim_link_made`).
 
 ### listSessions
 
@@ -1504,7 +1529,7 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    check the draft distribution against the study's kind
    (`distribution_invalid`), and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
-   `coders_without_email` for coders with a set but without an address,
+   and warn of `coders_without_account`, coders with a set but without a login,
    `groups_unknown` for a design that reads coders' groups in group sets
    the units don't have, `groups_in_team` for group sets in a team, `coder_details_in_team` for URL
    parameters that are coder details in a team;
@@ -1549,7 +1574,7 @@ database ids (`units.id`; at most 1000 units, `params.count` says how
 many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
-`undeclared_fields`, `field_type_unfit`, `no_coder_set`, `distribution_invalid`, `coders_without_email`,
+`undeclared_fields`, `field_type_unfit`, `no_coder_set`, `distribution_invalid`, `coders_without_account`,
 `groups_unknown`, `groups_in_team`, `coder_details_in_team`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `answers_shown`, `loop_removed`, `loop_reopens`, `redirect_unset`,

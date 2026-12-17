@@ -196,12 +196,12 @@ describe("coders", () => {
     ]);
   });
 
-  it("signing in needs an email address for every coder with units; a set per coder needs coder_set", async () => {
+  it("deploying warns of coders with units linked to no login; a text field is no column with a role", async () => {
     await addCoders(["anna", { name: "bob", email: "b@example.org" }, "carl"]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
-    // Coders made before an address was required: anna and carl have none
-    await db.execute(sql`UPDATE coders SET email = NULL WHERE name IN ('anna', 'carl')`);
+    // Coders from before an address was required: anna and carl have none, and no login
+    await db.execute(sql`UPDATE coders SET email = NULL, user_id = NULL WHERE name IN ('anna', 'carl')`);
     await setWho({ kind: "team" });
     await setDistribution({ mode: "own" });
     const design = await server.request("/api/study/1/design", {
@@ -224,11 +224,11 @@ describe("coders", () => {
       headers: adminHeaders,
       body: JSON.stringify({ designVersionId: id, units: true }),
     });
-    expect(deploy.status).toBe(400);
+    expect(deploy.status).toBe(200);
     expect(await deploy.json()).toMatchObject({
-      code: "deploy_invalid",
-      error: expect.stringContaining("1 coder has none."),
-      deployIssues: [expect.objectContaining({ code: "coders_without_email" })],
+      warnings: expect.arrayContaining([
+        expect.objectContaining({ code: "coders_without_account", params: { count: 1 } }),
+      ]),
     });
     // A text field isn't a column with a role
     expect(

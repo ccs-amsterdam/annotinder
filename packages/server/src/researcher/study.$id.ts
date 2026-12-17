@@ -10,13 +10,14 @@ import { and, eq } from "drizzle-orm";
 import { studies } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
 import { checkScope, checkSensitive, requireStudySensitive, requireStudyUser, studySecurity } from "./auth.js";
-import { teamParticipantId } from "./study.js";
+import { crowdSelfSignUp, teamParticipantId } from "./study.js";
 import { forgetDeletedStudy, toStudyResponse, type StudyRow } from "../shared/studies.js";
 import { HttpError } from "../shared/http.js";
 import { parseJson } from "../shared/request.js";
 import { securityLog } from "../shared/securityLog.js";
 import { recordedAddress } from "../shared/clientAddress.js";
 import { noteChange } from "../shared/studyChanges.js";
+import { deleteStudies } from "../shared/accounts.js";
 
 export function study(server: Server): Hono<Env> {
   const { db } = server;
@@ -32,11 +33,14 @@ export function study(server: Server): Hono<Env> {
 
   app.put("/study/:studyId", requireStudyUser(server, "ADMIN"), async (c) => {
     const body = await parseJson(c, StudyUpdateSchema);
-    // Where coders go at the end, with their $session values (who they are), and a crowd's participant id: as deploying, for an API key
-    if (body.redirectUrls || body.participantParam !== undefined) checkScope(c.get("researcher"), "studies:deploy");
+    // Where coders go at the end, with their $session values (who they are), a crowd's participant id and
+    // who may join a team: as deploying, for an API key
+    if (body.redirectUrls || body.participantParam !== undefined || body.selfSignUp !== undefined)
+      checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
     const [before] = await db.select().from(studies).where(eq(studies.id, studyId));
     if (before?.kind === "team" && body.participantParam) throw teamParticipantId();
+    if (before?.kind === "crowd" && body.selfSignUp) throw crowdSelfSignUp();
     // Turning the study's security down is sensitive, under the security it has (turning it up isn't)
     const current = await studySecurity(db, studyId);
     if (body.security && lowersSecurity(current, body.security))
@@ -61,8 +65,8 @@ export function study(server: Server): Hono<Env> {
   app.delete("/study/:studyId", requireStudyUser(server, "ADMIN"), requireStudySensitive(server), async (c) => {
     const studyId = c.get("studyId");
     const { confirm } = await parseJson(c, ConfirmDeletionSchema);
-    const named = and(eq(studies.id, studyId), eq(studies.name, confirm.trim()));
-    const [deleted] = await db.delete(studies).where(named).returning({ name: studies.name });
+    const named = and(eq(studies.id, studyId), eq(studies.name, confirm.trim()))!;
+    const [deleted] = await db.transaction((tx) => deleteStudies(tx, named));
     if (!deleted) throw new HttpError(400, "Type the study's name to confirm", "confirmation_mismatch");
     await forgetDeletedStudy(server, studyId);
     const address = recordedAddress(c, server.trustProxy);
@@ -73,7 +77,7 @@ export function study(server: Server): Hono<Env> {
   return app;
 }
 
-/** The study's settings to save (left out: kept); a team has no participant id. */
+/** The study's settings to save (left out: kept); a team has no participant id, a crowd no self sign-up. */
 function settingsOf(body: StudyWrite, kind: StudyKind | undefined) {
   const {
     name,
@@ -84,6 +88,7 @@ function settingsOf(body: StudyWrite, kind: StudyKind | undefined) {
     redirectUrls,
     maxCoders,
     participantParam,
+    selfSignUp,
     contactEmail,
     groupBalance,
     security,
@@ -97,6 +102,7 @@ function settingsOf(body: StudyWrite, kind: StudyKind | undefined) {
     ...(redirectUrls ? { redirectUrls } : {}),
     ...(maxCoders !== undefined ? { maxCoders } : {}),
     ...(participantParam !== undefined && kind === "crowd" ? { participantParam } : {}),
+    ...(selfSignUp !== undefined && kind === "team" ? { selfSignUp } : {}),
     ...(contactEmail !== undefined ? { contactEmail } : {}),
     ...(groupBalance !== undefined ? { groupBalance } : {}),
     ...(security ?? {}),

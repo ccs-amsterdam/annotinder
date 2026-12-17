@@ -51,7 +51,7 @@ import type {
 } from "./types.js";
 import { advisoryLock, inTurn, lockUnits } from "../db/locks.js";
 import { insertCodings, putAnnotation } from "../shared/annotations.js";
-import { addDevice, findOrCreateCoder, knownCoder, type Started } from "./startSession.js";
+import { addDevice, findOrCreateCoder, knownCoder, signUpOnLink, type Started } from "./startSession.js";
 import { identityValues } from "./sessionValues.js";
 import { coderIdentity } from "../shared/studyCoders.js";
 import { abandonedBefore, type DrawnCoder, type GroupedCoder, type Store } from "./store.js";
@@ -124,14 +124,14 @@ export class DbStore implements Store {
     // The login only where it matters (read before the transaction: it is another query).
     const login = (await request.login?.()) ?? null;
     if (known) {
-      // Following the login: a session of another address is left for the login's
-      const same = login && known.session.email?.toLowerCase() === login.email.toLowerCase();
-      if (!login || same) return resolved(known);
+      // Following the login: a session of another login's coder is left for the login's
+      if (!login || known.coder.userId === login.id) return resolved(known);
       request = { ...request, newSession: true };
     }
     // A researcher of the study on its link (read as the login: before the transaction)
     const researcher = (await request.researcher?.()) ?? false;
     await request.beforeNewSession?.();
+    if (login) await this.db.transaction((tx) => signUpOnLink(tx, this.studyId, request, login));
     return this.db.transaction(async (tx) => {
       // One at a time per device: of two first requests at once, the second finds the session the first made
       await advisoryLock(tx, `device:${request.coderKey}`);

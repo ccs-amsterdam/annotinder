@@ -135,18 +135,17 @@ describe("how researchers see a coder", () => {
   });
 });
 
-describe("what the invitation asks of the assigned coders", () => {
-  const anna = { coder: "a2b3c4d5", known: true, name: "anna", email: "anna@uni.nl" };
-  const bob = { coder: "b2c3d4e5", known: true, name: "bob", email: null };
-  // Named in coder_set, but no coder of the study: counted, no id
-  const carl = { coder: "carl@uni.nl", known: false, name: "carl@uni.nl", email: null };
-
-  it("coders with a set sign in: every assigned coder needs an email address; those without by their database id", () => {
-    const issues = coderSetChecks([anna, bob, carl]);
-    expect(issues).toEqual([
-      { code: "coders_without_email", severity: "error", params: { count: 2 }, coders: ["b2c3d4e5"] },
+describe("what the assigned coders need", () => {
+  it("a coder with units linked to no login codes once they used their claim link: a warning naming them", () => {
+    const issues = coderSetChecks([
+      { coder: "a2b3c4d5", linked: true },
+      { coder: "b2c3d4e5", linked: false },
+      { coder: "c2d3e4f5" },
     ]);
-    expect(coderSetChecks([anna])).toEqual([]);
+    expect(issues).toEqual([
+      { code: "coders_without_account", severity: "warning", params: { count: 1 }, coders: ["b2c3d4e5"] },
+    ]);
+    expect(coderSetChecks([{ coder: "a2b3c4d5", linked: true }])).toEqual([]);
   });
 });
 

@@ -212,10 +212,15 @@ function AccessCell({ coder }: { coder: CoderResponse }) {
 
 /**
  * A coder's email address, and whether it is confirmed: the coder signed in
- * with it (when: on hover).
+ * (when: on hover). A coder without one is linked to no account yet.
  */
 function EmailCell({ coder }: { coder: CoderResponse }) {
-  if (!coder.email) return <span className="text-muted-foreground">–</span>;
+  if (!coder.email)
+    return (
+      <span className="text-muted-foreground" title="They join with their claim link">
+        –{coder.account === "none" && <span className="ml-1.5 text-xs text-muted-foreground/70">not linked</span>}
+      </span>
+    );
   const at = coder.emailVerifiedAt;
   return (
     <span className="text-muted-foreground">
@@ -223,15 +228,12 @@ function EmailCell({ coder }: { coder: CoderResponse }) {
       {at ? (
         <span
           className="ml-1.5 text-xs whitespace-nowrap text-emerald-700 dark:text-emerald-400"
-          title={`Signed in with this address on ${new Date(at).toLocaleString()}`}
+          title={`First signed in on ${new Date(at).toLocaleString()}`}
         >
           confirmed
         </span>
       ) : (
-        <span
-          className="ml-1.5 text-xs whitespace-nowrap text-muted-foreground/70"
-          title="Not signed in with this address yet"
-        >
+        <span className="ml-1.5 text-xs whitespace-nowrap text-muted-foreground/70" title="Not signed in yet">
           not confirmed
         </span>
       )}

@@ -115,8 +115,10 @@ logged at start and shown as hardening warnings.
   manage the server.
 - `AUTH_INSECURE_DISABLE_EMAIL_VERIFICATION=true`: users log in although the
   provider doesn't confirm their address. They can still claim invitations to
-  that address and code as the coder with that address in a study where coders sign in, so with a provider
-  where people choose their own address, someone could take another's roles.
+  that address (also the coders linked to it), use claim links and sign up
+  for a team with self sign-up, so with a provider
+  where people choose their own address, someone could take another's roles
+  or coders.
   Domain roles and roles for everyone still need a verified address. Only for
   a provider that verifies but doesn't send the claim.
 
@@ -475,6 +477,7 @@ counted per address or per user, in windows of a fixed length
 | --- | --- | --- | --- |
 | New coder sessions: a device without a session in a study asking for one (also guessed links) | address | 10 minutes | 500 (`ANNOTINDER_NEW_SESSIONS_PER_ADDRESS`: a number, or `off`) |
 | Redeeming continue links | address | 1 minute | 30 |
+| Claim links: checking and using one (`/coder/claim`) | address | 1 minute | 30 |
 | The recruiter page (`/recruit`) | address | 1 minute | 60 |
 | Logging in: starting a login and coming back from the provider | address | 1 minute | 60 |
 | Researcher API (`/study`, `/me`, `/admin`; also a session's activity and logout, `/auth/activity`, `/auth/logout`), before the request is authenticated | address | 1 minute | 6000 |
@@ -568,6 +571,24 @@ coders' answers; who can get them, and when they are removed:
   opens no session, and the researchers decide on the request. Asking is
   counted per address as a new session is (§3); a guessed key finds
   nothing.
+- **A team's coders** are found by the login (`coders.user_id`), never by
+  the address it has now: a login's coder is the one the researchers'
+  address linked it to (as the address's shadow user, taken over only by a
+  login whose provider confirms that address), or the one it signed up as
+  or claimed. Self sign-up (`coder-identity.md` §5) makes only a new coder
+  of a team, only for a login with a confirmed address (at the study's
+  domain, where it has one), and never takes over an existing coder.
+- **Claim links** (`coder-identity.md` §5) make whoever uses one a team's
+  coder who has no account: 32 random bytes, of which only the SHA-256 is
+  stored (`coders.claim_key_hash`), shown once to who made it. Made only
+  with a WRITE role by who may see coders' details, never through MCP, and
+  logged (`claim_link_made`). One per coder, used once, for 30 days, and
+  dead once the coder has an account. Using one needs a login with a
+  confirmed address, and an explicit **Join** (opening the page claims
+  nothing); it is refused for a login that already is a coder of the study
+  or whose address is another coder's. Rate limited per address (§3); a
+  guessed token finds nothing (404 `claim_invalid`, the same for every
+  reason).
 - **Blocked coders** (`coders.blocked_at`) get 403 `coder_blocked` on
   every session request, whatever device, link or login they come with.
 - **The recruiter page** (of a crowd's study, `api/researcher.md`) is read

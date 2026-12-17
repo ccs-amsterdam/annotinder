@@ -8,6 +8,7 @@ import { DeploymentRuntime, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from 
 import { nothingHere } from "./session.js";
 import { DbStore } from "./dbStore.js";
 import { loginHasSession } from "../shared/studyCoders.js";
+import type { CoderLogin } from "./types.js";
 import type { Store } from "./store.js";
 import { PreviewStore, previewToken, verifyPreviewToken } from "./preview.js";
 
@@ -30,10 +31,10 @@ export interface Proof {
   continueToken?: string;
   deletionKey?: string;
   /**
-   * The request's login, read only when nothing else shows it belongs: the
-   * address of a coder with a session in the study (`loginHasSession`).
+   * The request's login, read only when nothing else shows it belongs: a
+   * coder's with a session in the study (`loginHasSession`).
    */
-  login?: () => Promise<{ email: string; name?: string | null } | null>;
+  login?: () => Promise<CoderLogin | null>;
 }
 
 interface Loaded {
@@ -111,7 +112,7 @@ export class Deployments {
     }
     const login = await proof.login?.();
     if (!login) return false;
-    return loginHasSession(this.db, studyId, login.email);
+    return loginHasSession(this.db, studyId, login.id);
   }
 
   private async studyId(publicId: string): Promise<number | null> {

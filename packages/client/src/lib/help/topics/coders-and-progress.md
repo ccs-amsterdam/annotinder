@@ -74,7 +74,8 @@ many, with a link to it.
 ## Who the coders are
 
 You choose it when you make the study, and it stays (to change it, copy
-the study): **A team**, people you add by email address who sign in, or
+the study): **A team**, people you add by email address who sign in
+(or who join with the link, with **Anyone with the link can join**), or
 **A crowd**, who come by a link. **Settings**, under **Coders**, shows
 it, with the most coders and a **Contact email address**: coders see it
 when their link was used on another device, and when the study is closed
@@ -196,8 +197,27 @@ change too, or make from the name or address (`k***s@uni.nl`: how many
 first and last characters, whether the domain stays). The pseudo-ID works
 as a real, unique id: it names the coder in downloads and analyses, so
 changing it can break analyses made with the old one. The coder
-[signs in](links.md#login) with their **email address**. You can change
-it any time.
+[signs in](links.md#login) with the account of their **email address**.
+You can change the address any time: the coder then signs in with the
+account of the new one.
+
+### Claim links
+
+A coder without an address (or whose address isn't theirs) can't sign in.
+**Copy claim link…** in the coder's menu gives a link that makes whoever
+signs in through it this coder, with their account's address. It works
+once, for 30 days; a new link replaces the old one. Send it to that
+person only. The **Email** column shows _not linked_ for a coder without
+an address. Deploying warns of coders with units who aren't linked yet.
+
+### Anyone with the link can join
+
+In **Settings**, under **Coders**, a team can let anyone who signs in on
+the study's link join as a new coder (_Signed up_), optionally only with
+an address at one domain (`uni.nl`, or `*.uni.nl` with its subdomains).
+They count toward the most coders. With **Automatically divide units**
+they start at once; with **I assign them** they see _"You've joined. The
+researchers haven't given you units yet."_ until you give them units.
 
 Names, email addresses and participant ids marked personal data are
 personal data: you see them here, and a download holds them only if you choose so. Coder ids and
@@ -256,8 +276,8 @@ units, the page says to upload them on the **Units** page first.
 | Column          | Shows                                                                                                                           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | **Coder**       | the coder id, and their name, email address, participant id or pseudo-ID                                                        |
-| **Email**       | the address they sign in with; confirmed?                                                                                       |
-| **Joined**      | how they came in: _Added by you_, _Participant id_ or _Public link_                                                             |
+| **Email**       | their address; confirmed?                                                                                                       |
+| **Joined**      | how they came in: _Added by you_, _Signed up_, _Participant id_ or _Public link_                                                |
 | **Pseudo-ID**   | their pseudo-ID                                                                                                                 |
 | **Coded**       | the units they coded; with a set, done / assigned                                                                               |
 | **Uncoded**     | a team, **I assign them**: the units of their set they haven't coded, with **−** and **+** (see [above](#assigning-units))      |
@@ -271,8 +291,8 @@ draft gives some coder other units than they have now.
 _Time's up_: the [time to finish](coder-experience.md#time-to-finish) is
 over before they completed the study; their answers stay.
 
-Next to an address, **confirmed** means the coder signed in with it (hover
-for when): the address is right. **Not confirmed**: they haven't yet, or
+Next to an address, **confirmed** means the coder signed in (hover
+for when): the address reaches them. **Not confirmed**: they haven't yet, or
 you changed it since.
 
 Click a column's name to sort by it (again: the other way round). The table
@@ -286,6 +306,8 @@ go to the row and press Shift+F10 or the menu key.
   crowd's coder: their pseudo-ID; it also shows their participant id and
   [details from the link](session-parameters.md#coder-details));
 - **Sessions…**: [their sessions](#sessions) (off before their first);
+- **Copy claim link…** (a team's coder without an account): see
+  [Claim links](#claim-links);
 - **Give units to other coders…** (coders who sign in): move
   the units of their set they haven't coded to the other coders (those
   with the fewest left first), to one coder or to a new coder; or copy

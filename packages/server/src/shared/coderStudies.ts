@@ -1,5 +1,6 @@
-import { and, desc, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
-import type { CoderStudy } from "@annotinder/contracts";
+import { and, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { SIGNS_IN, type CoderStudy } from "@annotinder/contracts";
+import { anyOf } from "../db/sql.js";
 import { rows, type Db } from "../db/index.js";
 import {
   annotationValues as a,
@@ -34,15 +35,16 @@ export async function coderStudies(db: Db, where: SQL | undefined): Promise<Code
 }
 
 /**
- * The sessions of the coders with this address (coders who sign in) who
- * aren't blocked: the session of a coder who joined by the link is never
- * found by a login.
+ * The sessions of this login's coders (coders who sign in) who aren't
+ * blocked: the session of a coder who joined by the link is never found by
+ * a login.
  */
-export function signedInSessionsOf(email: string): SQL {
+export function signedInSessionsOf(userId: number): SQL {
   const mine = and(
     eq(coders.studyId, coderSessions.studyId),
     eq(coders.coder, coderSessions.coder),
-    sql`lower(${coders.email}) = lower(${email})`,
+    eq(coders.userId, userId),
+    inArray(coders.joinedBy, [...SIGNS_IN]),
     isNull(coders.blockedAt),
   );
   return sql`EXISTS (SELECT 1 FROM ${coders} WHERE ${mine})`;
@@ -75,14 +77,14 @@ export function coderStudiesQuery(db: Db, where: SQL | undefined) {
 }
 
 /**
- * The team studies where this address is a coder's who may start and has
+ * The team studies where this login is a coder who may start and has
  * no session yet, for the coder home: where the researchers assign units
  * (and the design has unit blocks), only once the coder has units in the
  * deployed `coder_set`. Not a blocked coder.
  * With the study's link, to start there. Only studies that are deployed, not
  * suspended, and have a link that takes new coders.
  */
-export async function unopenedStudies(db: Db, email: string): Promise<CoderStudy[]> {
+export async function unopenedStudies(db: Db, userId: number): Promise<CoderStudy[]> {
   const found = await rows<{ publicId: string; title: string | null; secret: string }>(
     db,
     sql`SELECT s.public_id AS "publicId", dv.public->>'title' AS title, l.secret
@@ -93,7 +95,7 @@ export async function unopenedStudies(db: Db, email: string): Promise<CoderStudy
         JOIN LATERAL (
           SELECT secret FROM links WHERE study_id = s.id AND retired_at IS NULL AND revoked_at IS NULL ORDER BY id LIMIT 1
         ) l ON true
-        WHERE lower(c.email) = lower(${email}) AND c.joined_by = 'invited' AND c.blocked_at IS NULL
+        WHERE c.user_id = ${userId} AND ${anyOf(sql`c.joined_by`, SIGNS_IN)} AND c.blocked_at IS NULL
           AND (d.distribution->>'mode' <> 'own'
             OR NOT jsonb_path_exists(dv.items, 'lax $.**.type ? (@ == "unit_loop")')
             OR EXISTS (

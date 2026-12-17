@@ -16,7 +16,7 @@ const PAGE: Partial<Record<DeployIssue["code"], FixPage>> = {
   undeclared_fields: "Design",
   no_coder_set: "Coders",
   distribution_invalid: "Coders",
-  coders_without_email: "Coders",
+  coders_without_account: "Coders",
   groups_unknown: "Coders",
   groups_in_team: "Units",
   redirect_unset: "Settings",

@@ -54,6 +54,7 @@ const stubClient: ResearcherApi = {
   updateCoders: () => new Promise(() => {}),
   assignCoderUnits: () => new Promise(() => {}),
   updateCoder: () => new Promise(() => {}),
+  makeClaimLink: () => new Promise(() => {}),
   listSessions: () => new Promise(() => {}),
   deleteCoders: () => new Promise(() => {}),
   postponeDeletion: () => new Promise(() => {}),

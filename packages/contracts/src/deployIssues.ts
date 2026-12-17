@@ -38,8 +38,8 @@ const PARAMS = {
   no_coder_set: {},
   /** The study's way of getting units doesn't fit who its coders are (the Coders page). */
   distribution_invalid: { problems: Names },
-  /** A team's coders sign in, and these coders have no email address. */
-  coders_without_email: { count: Count },
+  /** A team's coders sign in, and these coders with units are linked to no login yet (their claim link). */
+  coders_without_account: { count: Count },
   /** The design reads coders' groups (`$coder.groups.<set>`) in group sets the units don't have. */
   groups_unknown: { sets: Names },
   /** A team has group sets, or a design that reads coders' groups: a team's coders have no groups. */
@@ -84,7 +84,6 @@ const ERRORS: ReadonlySet<DeployIssueCode> = new Set<DeployIssueCode>([
   "undeclared_fields",
   "no_coder_set",
   "distribution_invalid",
-  "coders_without_email",
   "groups_unknown",
   "groups_in_team",
   "coder_details_in_team",
@@ -172,9 +171,9 @@ export function deployIssueText(issue: DeployIssue): string {
       return "Each coder codes their own units, but the units have no coder_set column yet, which says who codes which units: make one.";
     case "distribution_invalid":
       return `How coders get units (the Coders page): ${issue.params.problems.join("; ")}.`;
-    case "coders_without_email": {
+    case "coders_without_account": {
       const n = issue.params.count;
-      return `Coders sign in with their email address, but ${plural(n, "coder has", "coders have")} none. Give them an email address (Coders).`;
+      return `${plural(n, "coder isn't", "coders aren't")} linked to an account yet: they can code once they've used their claim link (Coders, Copy claim link).`;
     }
     case "groups_unknown":
       return `The design reads coders' groups in ${quoted(issue.params.sets)} ($coder.groups), but the units have no such group set: assign groups on the Coders page, or change the design.`;

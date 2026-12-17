@@ -1,5 +1,5 @@
-import type { Limits } from "@annotinder/contracts";
-import { and, eq } from "drizzle-orm";
+import { SIGNS_IN, type Limits } from "@annotinder/contracts";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { coders, studies, units as unitsTable } from "../db/schema/index.js";
 import { effectiveLimits, getSettings, usage } from "./accounts.js";
@@ -83,7 +83,7 @@ export async function checkNewCoders(
     if (study.maxCoders != null && all + added > study.maxCoders) throw refuse(study.maxCoders, "coders", all);
     return;
   }
-  const team = await db.$count(coders, and(eq(coders.studyId, studyId), eq(coders.joinedBy, "invited")));
+  const team = await db.$count(coders, and(eq(coders.studyId, studyId), inArray(coders.joinedBy, [...SIGNS_IN])));
   for (const most of [limits.signInCodersPerStudy, study.maxCoders])
     if (most != null && team + added > most) throw refuse(most, "coders who sign in", team);
 }

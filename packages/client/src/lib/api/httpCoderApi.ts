@@ -3,6 +3,10 @@ import {
   type SubmitUnitResponse,
   type AnswerTiming,
   coderEndpoints,
+  coderAccountEndpoints,
+  type ClaimCheck,
+  type Claimed,
+  type ClaimRequest,
   type EndSessionResponse,
   type EndUnit,
   type SessionResponse,
@@ -177,6 +181,26 @@ export async function requestDeletion(baseUrl: string, key: string): Promise<voi
     body: JSON.stringify({ key }),
   });
   if (!res.ok) throw await toError(res, path);
+}
+
+/**
+ * A claim link (docs/coder-identity.md §5), for the signed-in person: the
+ * study it joins (`checkClaim`), or becoming its coder (`claim`).
+ */
+export async function claimRequest<E extends "checkClaim" | "claim">(
+  apiUrl: string,
+  endpoint: E,
+  body: ClaimRequest,
+): Promise<E extends "claim" ? Claimed : ClaimCheck> {
+  const { path } = coderAccountEndpoints[endpoint];
+  const res = await fetch(`${apiUrl}${path}`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", ...CLIENT_HEADERS },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await toError(res, path);
+  return (await res.json()) as E extends "claim" ? Claimed : ClaimCheck;
 }
 
 /** Talks to a real server implementing the `@annotinder/contracts` endpoint registry over HTTP. */

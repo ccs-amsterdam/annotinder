@@ -8,6 +8,7 @@ describe("who a study's coders are", () => {
 
   it("knows that only a team's coders sign in", () => {
     expect(signsIn("invited")).toBe(true);
+    expect(signsIn("signed_up")).toBe(true);
     expect(signsIn("participant_id")).toBe(false);
     expect(signsIn("public")).toBe(false);
   });

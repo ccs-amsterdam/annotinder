@@ -126,6 +126,7 @@ export const STUDY_CHANGES = [
   "coders_added",
   "coder_changed",
   "coders_deleted",
+  "claim_link_made",
   "deletion_postponed",
   "link_revoked",
   "link_reopened",

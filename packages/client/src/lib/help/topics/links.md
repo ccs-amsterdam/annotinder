@@ -120,7 +120,9 @@ sign in.
 **At most … coders** (in **Settings**, under **Coders**) is the most
 coders a crowd's study takes: the sample size. After that the link says
 _"This study is full"_ to new coders, and started coders continue. For a
-team it is the most coders who sign in: adding more is refused. A change
+team it is the most coders who sign in, added by you or joined with the
+link: adding more is refused, and the link says _"This study is full"_ to
+someone joining. A change
 applies when you save it.
 
 ## The list of links
@@ -143,10 +145,11 @@ e.g. when it was shared too widely; coders who started keep working.
 Whether coders sign in follows from who they are:
 
 - A team's coders sign in with the server's login
-  (_"This study asks you to sign in"_, with **Sign in**). Their address
-  must be the email address of one of the study's coders; others see
-  _"This email address has no access to this study"_. You enter the
-  addresses on **Coders**. They continue on another device by signing in
+  (_"This study asks you to sign in"_, with **Sign in**). Their account
+  must be one of the study's coders': the account of an address you
+  entered on **Coders**, or one that used a coder's claim link. Others see
+  _"This email address has no access to this study"_, unless the study
+  lets anyone with the link join. They continue on another device by signing in
   there, not with a continue link;
 - A crowd's coders never sign in. They
   continue on another device with the continue link (QR code or link)

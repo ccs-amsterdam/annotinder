@@ -22,6 +22,7 @@ export const study = (extra: Partial<StudyResponse> = {}): StudyResponse => ({
   archived: false,
   kind: "team",
   maxCoders: null,
+  selfSignUp: null,
   participantParam: null,
   contactEmail: null,
   groupBalance: "each",

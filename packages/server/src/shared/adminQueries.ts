@@ -1,12 +1,13 @@
 import type { Context } from "hono";
 import type { AccountRole, AdminUser } from "@annotinder/contracts";
-import { and, desc, eq, exists, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, isNotNull, isNull, not, notExists, or, sql, type SQL } from "drizzle-orm";
 import type { Env } from "../context.js";
 import type { Db } from "../db/index.js";
 import {
   adminLog,
   annotationValues,
   coderSessions,
+  coders,
   identities,
   roles,
   studies,
@@ -103,6 +104,20 @@ export function selectStudies(db: Db) {
     .from(studies)
     .leftJoin(users, eq(users.id, studies.ownerId))
     .$dynamic();
+}
+
+/**
+ * The users the admin lists: not a shadow user that only links a team's
+ * coders (docs/coder-identity.md §2), which is no invitation of theirs and
+ * holds addresses only the study's researchers see.
+ */
+export function listedUsers(db: Db): SQL {
+  const own = (table: typeof roles | typeof coders) =>
+    db
+      .select({ one: sql`1` })
+      .from(table)
+      .where(eq(table.userId, users.id));
+  return or(isNotNull(users.registeredAt), exists(own(roles)), notExists(own(coders)))!;
 }
 
 /** The users that `q` finds: by email address or name. */

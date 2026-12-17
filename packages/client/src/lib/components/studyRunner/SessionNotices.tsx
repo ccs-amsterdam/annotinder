@@ -44,6 +44,7 @@ const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
   anonymous_start: AnonymousStartNotice,
   auth_required: LoginNotice,
   email_not_allowed: EmailNotAllowedNotice,
+  no_units_yet: NoUnitsYetNotice,
   link_not_found: LinkNotice,
   coder_session_limit: LinkNotice,
   link_revoked: LinkNotice,
@@ -114,6 +115,18 @@ function EmailNotAllowedNotice() {
       <p>If you were given it with another email address, sign in with that account.</p>
       <Button type="button" variant="outline" className="mt-2" onClick={() => void logInWithAnotherAccount()}>
         Sign in with another account
+      </Button>
+    </SessionNotice>
+  );
+}
+
+/** A team's coder (just signed up, or added) whose units the researchers give, before they gave any. */
+function NoUnitsYetNotice({ onRetry }: SessionErrorProps) {
+  return (
+    <SessionNotice title="You've joined">
+      <p>The researchers haven&apos;t given you units yet. Come back to this link later.</p>
+      <Button type="button" variant="outline" className="mt-2" onClick={onRetry}>
+        Check again
       </Button>
     </SessionNotice>
   );

@@ -23,6 +23,7 @@ import type {
 } from "@annotinder/contracts";
 import type { CoderAssignments } from "../../runtime/types.js";
 import { bigId, timestamptz } from "./columns.js";
+import { users } from "./accounts.js";
 import { designVersions, links, studies } from "./studies.js";
 import { units, unitVersions } from "./units.js";
 
@@ -32,20 +33,25 @@ import { units, unitVersions } from "./units.js";
  * The study's coders (docs/coder-identity.md §2), by their id (`coder`):
  * random, per study, never changed, and saying nothing about the person.
  * joined_by: how the coder came in, never changed (contracts studyKind.ts):
- * `invited` (a team's coder: the researchers added their address), who
- * signs in; `participant_id` or `public` (a crowd's coder, made when a
- * session starts on the link). blocked_at:
+ * `invited` (a team's coder: the researchers added their address) or
+ * `signed_up` (a team's coder who joined on the link), who sign in;
+ * `participant_id` or `public` (a crowd's coder, made when a session starts
+ * on the link). user_id: the login of a team's coder: the account they
+ * sign in with, or the shadow user of their address (claimed at its owner's
+ * first login, as roles are); none: they join with a claim link
+ * (claim_key_hash: its token's hash, until claim_expires_at). blocked_at:
  * the researchers blocked the coder, who can't continue; block_message:
  * what they are told then (null: contracts `DEFAULT_BLOCK_MESSAGE`). pseudo_id:
  * what researchers see and download (the participant id where there is one,
  * else three random words), changeable, unique per study. Personal data:
- * name (of a coder who signs in, optional, needn't be unique), email (the
- * address a coder signs in with, one coder's per study), participant_id
+ * name (of a coder who signs in, optional, needn't be unique), email (a
+ * team's coder's address, as the researchers know them; one coder's per
+ * study), participant_id
  * (the id from the link, unique per study) and url_details (a crowd's
  * coder's details from the link, by URL parameter name: those the design
  * marks personal data). email_verified_at: when the coder
- * first signed in with that address (cleared when the researchers change
- * it). max_units: the coder's own most units per part where units are
+ * first signed in as this coder (cleared when the researchers change the
+ * address). max_units: the coder's own most units per part where units are
  * divided automatically (null: the distribution's `unitsPerCoder.max`).
  * Lists go by created, then coder.
  */
@@ -63,6 +69,9 @@ export const coders = pgTable(
     name: text(),
     email: text(),
     emailVerifiedAt: timestamptz(),
+    userId: integer().references(() => users.id, { onDelete: "set null" }),
+    claimKeyHash: text().unique("coders_claim_key_hash_key"),
+    claimExpiresAt: timestamptz(),
     participantId: text(),
     urlDetails: jsonb().$type<Record<string, string>>().notNull().default({}),
     maxUnits: integer(),
@@ -71,20 +80,22 @@ export const coders = pgTable(
   (t) => [
     primaryKey({ name: "coders_pkey", columns: [t.studyId, t.coder] }),
     uniqueIndex("coders_email_lower").on(t.studyId, sql`lower(${t.email})`),
-    // A signed-in coder's studies, by their address (the coder home)
-    index("coders_email")
-      .on(sql`lower(${t.email})`)
-      .where(sql`${t.email} IS NOT NULL`),
+    // One coder per login in a study
+    uniqueIndex("coders_study_user").on(t.studyId, t.userId),
+    // A signed-in coder's studies (the coder home)
+    index("coders_user")
+      .on(t.userId)
+      .where(sql`${t.userId} IS NOT NULL`),
     uniqueIndex("coders_participant_id_lower").on(t.studyId, sql`lower(${t.participantId})`),
     uniqueIndex("coders_pseudo_id_lower").on(t.studyId, sql`lower(${t.pseudoId})`),
     index("coders_created").on(t.studyId, t.created, t.coder),
     check("coders_max_units_check", sql`${t.maxUnits} > 0`),
-    check("coders_joined_by_check", sql`${t.joinedBy} IN ('invited', 'participant_id', 'public')`),
-    // A coder who signs in has no participant id; one who joined by a link no name and no email address
-    check("coders_sign_in_check", sql`${t.joinedBy} <> 'invited' OR ${t.participantId} IS NULL`),
+    check("coders_joined_by_check", sql`${t.joinedBy} IN ('invited', 'signed_up', 'participant_id', 'public')`),
+    // A coder who signs in has no participant id; one who joined by a link no name, email address or login
+    check("coders_sign_in_check", sql`${t.joinedBy} NOT IN ('invited', 'signed_up') OR ${t.participantId} IS NULL`),
     check(
       "coders_link_check",
-      sql`${t.joinedBy} NOT IN ('participant_id', 'public') OR (${t.name} IS NULL AND ${t.email} IS NULL)`,
+      sql`${t.joinedBy} NOT IN ('participant_id', 'public') OR (${t.name} IS NULL AND ${t.email} IS NULL AND ${t.userId} IS NULL AND ${t.claimKeyHash} IS NULL)`,
     ),
   ],
 );

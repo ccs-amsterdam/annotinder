@@ -1,12 +1,12 @@
-import { Ban, CircleCheck, History, Pencil, Trash2, UserRoundPlus } from "lucide-react";
+import { Ban, CircleCheck, History, Link, Pencil, Trash2, UserRoundPlus } from "lucide-react";
 import { signsIn, type CoderResponse } from "@annotinder/contracts";
 import { listActions, type ListAction } from "../../lists/listAction";
 
 // What researchers do with coders (docs/client.md, "Lists"): one coder from
 // their row's menu, or the selected coders from the bar above the table.
 
-/** The dialogs about one coder (`sessions`: the list of their sessions). */
-export type OneCoderDialog = "edit" | "give" | "sessions";
+/** The dialogs about one coder (`sessions`: the list of their sessions; `claim`: their claim link). */
+export type OneCoderDialog = "edit" | "give" | "sessions" | "claim";
 /** The dialogs about one or more coders (`maxUnits`: a team's "Set a custom max"). */
 export type CodersDialog = "block" | "delete" | "maxUnits";
 
@@ -19,7 +19,9 @@ interface Handlers {
 
 /**
  * A coder's menu: changing their name, email address (coders who sign in)
- * or pseudo-ID, their sessions (none yet: off), giving the units of their set to other coders (`units`:
+ * or pseudo-ID, their sessions (none yet: off), a claim link (a team's
+ * coder not linked to an account, as far as the researcher sees),
+ * giving the units of their set to other coders (`units`:
  * their units in the draft's set), the page's own (`more`), blocking or
  * unblocking them, and deleting them.
  */
@@ -31,6 +33,11 @@ export function coderActions(coder: CoderResponse, units: number, on: Handlers, 
       icon: History,
       disabled: coder.sessions === 0,
       onSelect: () => on.onOne("sessions", coder),
+    },
+    (coder.account === "address" || coder.account === "none") && {
+      label: "Copy claim link…",
+      icon: Link,
+      onSelect: () => on.onOne("claim", coder),
     },
     signsIn(coder.joinedBy) && {
       label: "Give units to other coders…",

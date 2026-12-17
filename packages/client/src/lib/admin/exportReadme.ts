@@ -48,7 +48,8 @@ annotations.csv  A row per unit and coder: the unit's id (unit_id), the unit
                  }
 sessions.csv     A row per coder session (session_id): the coder (their coder
                  id), email (where the coder signed in), joined_by (invited:
-                 a team's coder, added by the researchers; participant_id:
+                 a team's coder, added by the researchers; signed_up: a
+                 team's coder who joined on the study's link; participant_id:
                  by a link with a participant id; public: by a link
                  without one), coder_blocked (true: the
                  researchers blocked the coder), link,

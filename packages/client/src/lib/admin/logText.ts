@@ -112,6 +112,8 @@ export function changeText({ what, details }: StudyChange): string {
       return `Added ${count(n("count"), "coder")}`;
     case "coder_changed":
       return "Changed a coder";
+    case "claim_link_made":
+      return "Made a claim link";
     case "coders_deleted":
       return `Deleted the data of ${count(n("count"), "coder")}`;
     case "deletion_postponed":

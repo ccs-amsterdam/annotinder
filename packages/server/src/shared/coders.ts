@@ -4,6 +4,7 @@ import {
   finishDeadline,
   own,
   reopenOf,
+  signsIn,
   type CoderAccess,
   type DeletionRequest,
   type SessionEnd,
@@ -24,17 +25,17 @@ export type CoderStanding = Pick<
   "joinedBy" | "blockedAt" | "blockMessage" | "email" | "maxUnits"
 >;
 
-/** What a team's coder without an email address is told: they sign in with one. */
+/** What a team's coder without an email address is told: they join with a claim link. */
 const NO_EMAIL_MESSAGE =
-  "You sign in to this study with your email address, which the researchers haven't set yet: ask them to add it";
+  "You sign in to this study with an account the researchers haven't linked yet: ask them for your claim link";
 
 /**
  * A coder as the runtime sees it: no identifying data, except the email the
- * coder linked themselves. A team's coder without an email address can't
- * continue (as if blocked) until the researchers set one.
+ * coder signed in with. A team's coder without an email address (linked to
+ * no login) can't continue (as if blocked) until they used their claim link.
  */
 export function toCoder(row: SessionRow, who: CoderStanding): Coder {
-  const noEmail = who.joinedBy === "invited" && who.email === null;
+  const noEmail = signsIn(who.joinedBy) && who.email === null;
   return {
     sessionId: row.id,
     joinedBy: who.joinedBy,

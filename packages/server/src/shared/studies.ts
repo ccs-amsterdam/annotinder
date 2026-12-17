@@ -18,6 +18,7 @@ export function toStudyResponse(row: StudyRow): StudyResponse {
     kind: row.kind,
     maxCoders: row.maxCoders,
     participantParam: row.participantParam,
+    selfSignUp: row.selfSignUp,
     contactEmail: row.contactEmail,
     groupBalance: row.groupBalance,
     created: row.created,

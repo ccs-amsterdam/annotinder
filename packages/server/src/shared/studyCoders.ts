@@ -8,8 +8,10 @@ import {
   duplicateCoders,
   listedCoders,
   nameOfLogin,
+  SIGNS_IN,
   signsIn,
   unknownCoders,
+  type CoderAccount,
   type CoderPatch,
   type CoderResponse,
   type CodersCreate,
@@ -19,11 +21,13 @@ import {
   type SessionEnd,
   type UnassignedUnits,
 } from "@annotinder/contracts";
-import { and, asc, eq, inArray, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
 import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
-import { coderSessions, coders, deployments, unitLeases } from "../db/schema/index.js";
+import { coderSessions, coders, deployments, studies, unitLeases } from "../db/schema/index.js";
+import type { CoderLogin } from "../runtime/types.js";
+import { dropUnusedShadowUsers, emailAtDomain, usersForEmails } from "./accounts.js";
 import { HttpError } from "./http.js";
 import { accessOf, accessRules, type AccessRules } from "./coders.js";
 import { checkNewCoders } from "./limits.js";
@@ -32,8 +36,9 @@ import { randomCoderIds, randomPseudoId } from "./pseudoIds.js";
 import { whoCodes } from "./studies.js";
 
 // The study's coders (`coders`, docs/coder-identity.md §2): the researchers
-// add a team's coders, who sign in, here; a crowd's are made when someone
-// opens the link (`linkCoder`). A coder is known by a random id that never
+// add a team's coders, who sign in, here, and anyone may join a team with
+// self sign-up (`signUpCoder`); a crowd's are made when someone opens the
+// link (`linkCoder`). A team's coder is linked to a login (`user_id`). A coder is known by a random id that never
 // changes, and remembers how they joined (`joined_by`); their name and email
 // address are personal data, and can change. A participant id doesn't
 // change; it is pseudonymous unless the study marks it personal data
@@ -44,13 +49,13 @@ export type StudyCoder = typeof coders.$inferSelect;
 
 /** What a new coder has besides its id and pseudo-ID. */
 type NewCoder = Pick<StudyCoder, "joinedBy"> &
-  Partial<Pick<StudyCoder, "name" | "email" | "participantId" | "urlDetails">>;
+  Partial<Pick<StudyCoder, "name" | "email" | "userId" | "participantId" | "urlDetails">>;
 
 /** The ways of joining by the link, without sign-in (contracts `signsIn`). */
 const BY_LINK: JoinedBy[] = ["participant_id", "public"];
 
 /** The coders who sign in (`coders.joined_by`): a team's. */
-export const signsInWhere = eq(coders.joinedBy, "invited");
+export const signsInWhere = inArray(coders.joinedBy, [...SIGNS_IN]);
 
 const lower = (text: string) => text.toLowerCase();
 
@@ -63,13 +68,13 @@ export async function findCoder(db: Db, studyId: number, coder: string): Promise
   return found;
 }
 
-/** The study's coders who sign in, with their names and email addresses, in the order they were made. */
+/** The study's coders who sign in, with their names, email addresses and logins, in the order they were made. */
 export function signInCoders(
   db: Db,
   studyId: number,
-): Promise<{ coder: string; name: string | null; email: string | null }[]> {
+): Promise<{ coder: string; name: string | null; email: string | null; userId: number | null }[]> {
   return db
-    .select({ coder: coders.coder, name: coders.name, email: coders.email })
+    .select({ coder: coders.coder, name: coders.name, email: coders.email, userId: coders.userId })
     .from(coders)
     .where(and(eq(coders.studyId, studyId), signsInWhere))
     .orderBy(asc(coders.created), asc(coders.coder));
@@ -93,8 +98,8 @@ export async function coderIdsOf(
   return (value) => ids.get(value) ?? ids.get(value.toLowerCase());
 }
 
-/** One at a time per study: creating coders and changing their names or addresses check what is there, then write. */
-const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
+/** One at a time per study: creating coders and changing their names, addresses or logins check what is there, then write. */
+export const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
 
 /** How often a coder whose id or pseudo-ID was taken is tried again with new ones. */
 const INSERT_TRIES = 8;
@@ -185,7 +190,8 @@ async function refuseTakenDetails(db: Db, studyId: number, rows: NewCoder[]): Pr
 
 /**
  * Adds coders to a team by email address (`joined_by: invited`), with a
- * name or without. Refused as a whole for a crowd (400), when an address
+ * name or without, each linked to the login of their address
+ * (`usersForEmails`). Refused as a whole for a crowd (400), when an address
  * is given twice or is another coder's already (ignoring case): 409, naming
  * them; or past the study's limits on coders (403 `limit_reached`).
  * Returns the new coders' ids, in the order given.
@@ -201,6 +207,7 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
     duplicateCoders(emails, present(existing.map((c) => c.email))),
   );
   await checkNewCoders(db, studyId, { added: body.coders.length, code: "limit_reached" });
+  const logins = await usersForEmails(db, emails.map(lower));
   const created = await insertCoders(
     db,
     studyId,
@@ -208,9 +215,23 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
       joinedBy: "invited" as const,
       name: c.name ?? null,
       email: lower(c.email),
+      userId: logins.get(lower(c.email))!,
     })),
   );
   return created.map((c) => c.coder);
+}
+
+/** Links the study's coders who sign in and have an address but no login to the login of their address (an imported study). */
+export async function linkCodersByEmail(db: Db, studyId: number): Promise<void> {
+  const unlinked = and(eq(coders.studyId, studyId), signsInWhere, isNull(coders.userId), isNotNull(coders.email));
+  const found = await db.select({ coder: coders.coder, email: coders.email }).from(coders).where(unlinked);
+  const logins = await usersForEmails(db, [...new Set(found.map((c) => lower(c.email!)))]);
+  const emails = sql.param([...logins.keys()]);
+  const ids = sql.param([...logins.values()]);
+  await db.execute(
+    sql`UPDATE ${coders} SET "user_id" = l.id FROM (SELECT unnest(${emails}::text[]) AS email, unnest(${ids}::int[]) AS id) l
+        WHERE ${unlinked} AND lower(${coders.email}) = l.email`,
+  );
 }
 
 /** 400 for a crowd: its coders come by the link, and the researchers add none. */
@@ -245,9 +266,10 @@ function refuseTakenByOthers(what: string, found: string[]): void {
 const capitalised = (text: string) => text[0]!.toUpperCase() + text.slice(1);
 
 /**
- * Changes a coder: the name or email address of one who signs in (what
- * they sign in with from now on, not confirmed until they do; sessions keep
- * the address they signed in with), or any coder's pseudo-ID. 404 for an
+ * Changes a coder: the name or email address of one who signs in (a new
+ * address names another person: the coder is linked to its login, not
+ * confirmed until they sign in, and their claim link stops working;
+ * sessions keep the address they signed in with), or any coder's pseudo-ID. 404 for an
  * unknown coder, 400 for the name or address of a coder who joined by the
  * link, 409 for another coder's address or pseudo-ID (ignoring case).
  * Names needn't be unique.
@@ -263,20 +285,24 @@ export async function updateCoder(db: Db, studyId: number, coder: string, patch:
     );
   await refuseTaken(db, studyId, coder, "email address", patch.email);
   await refuseTaken(db, studyId, coder, "pseudo-ID", patch.pseudoId);
+  const email = patch.email !== undefined && lower(patch.email) !== found.email ? lower(patch.email) : undefined;
+  const changes = {
+    ...(patch.name !== undefined ? { name: patch.name } : {}),
+    ...(email !== undefined ? await newAddress(db, email) : {}),
+    ...(patch.pseudoId !== undefined ? { pseudoId: patch.pseudoId } : {}),
+  };
+  if (Object.keys(changes).length === 0) return;
   await db
     .update(coders)
-    .set({
-      ...(patch.name !== undefined ? { name: patch.name } : {}),
-      ...(patch.email !== undefined ? newEmail(found, patch.email) : {}),
-      ...(patch.pseudoId !== undefined ? { pseudoId: patch.pseudoId } : {}),
-    })
+    .set(changes)
     .where(and(eq(coders.studyId, studyId), eq(coders.coder, coder)));
+  if (email !== undefined) await dropUnusedShadowUsers(db, [found.userId]);
 }
 
-/** A coder's new email address (in lower case); a changed one isn't confirmed (`email_verified_at`). */
-function newEmail(found: StudyCoder, given: string): { email: string; emailVerifiedAt?: null } {
-  const email = lower(given);
-  return email === found.email ? { email } : { email, emailVerifiedAt: null };
+/** What a coder's new (lowercase) address changes: their login is that of the address, not confirmed, without a claim link. */
+async function newAddress(db: Db, email: string) {
+  const logins = await usersForEmails(db, [email]);
+  return { email, userId: logins.get(email)!, emailVerifiedAt: null, claimKeyHash: null, claimExpiresAt: null };
 }
 
 const COLUMN = { "email address": coders.email, "pseudo-ID": coders.pseudoId } as const;
@@ -315,38 +341,55 @@ export async function checkCoderSet(db: Db, studyId: number, ids: string[]): Pro
   );
 }
 
-/** The coder who signs in with this address, if any. */
-export async function coderOfEmail(db: Db, studyId: number, email: string): Promise<StudyCoder | null> {
+/** The study's coder who signs in with this login, if any. */
+export async function coderOfUser(db: Db, studyId: number, userId: number): Promise<StudyCoder | null> {
   const [found] = await db
     .select()
     .from(coders)
-    .where(and(eq(coders.studyId, studyId), signsInWhere, sql`lower(${coders.email}) = ${lower(email)}`));
+    .where(and(eq(coders.studyId, studyId), signsInWhere, eq(coders.userId, userId)));
   return found ?? null;
 }
 
 /**
- * Records that a coder signed in with their address
- * (`email_verified_at`): the first time only, and only while it is still
- * their address. A coder without a name gets the login's (`nameOfLogin`).
+ * Records that a coder signed in as this coder (`email_verified_at`): the
+ * first time only. A coder without a name gets the login's (`nameOfLogin`).
  */
-export async function confirmCoderEmail(
+export async function confirmCoder(
   db: Db,
   studyId: number,
   coder: string,
-  login: { email: string; name?: string | null },
+  login: { name: string | null },
 ): Promise<void> {
   const name = nameOfLogin(login.name);
   await db
     .update(coders)
     .set({ emailVerifiedAt: sql`now()`, ...(name ? { name: sql`coalesce(${coders.name}, ${name})` } : {}) })
-    .where(
-      and(
-        eq(coders.studyId, studyId),
-        eq(coders.coder, coder),
-        sql`lower(${coders.email}) = ${lower(login.email)}`,
-        isNull(coders.emailVerifiedAt),
-      ),
-    );
+    .where(and(eq(coders.studyId, studyId), eq(coders.coder, coder), isNull(coders.emailVerifiedAt)));
+}
+
+/**
+ * Makes the login a coder of the team (`joined_by: signed_up`) when the
+ * study's self sign-up takes them (docs/coder-identity.md §5): it is on,
+ * their (verified) address is at its domain and no coder's of the study
+ * yet, and the study takes more coders (403 `study_full` otherwise, as
+ * `checkNewCoders` counts). Returns the coder, or null when sign-up
+ * doesn't take them. Never a crowd's coder, and never one that exists.
+ */
+export async function signUpCoder(db: Db, studyId: number, login: CoderLogin): Promise<StudyCoder | null> {
+  await lockCoders(db, studyId);
+  const [study] = await db
+    .select({ selfSignUp: studies.selfSignUp })
+    .from(studies)
+    .where(and(eq(studies.id, studyId), eq(studies.kind, "team")));
+  const domain = study?.selfSignUp?.emailDomain;
+  if (!study?.selfSignUp || (domain && !emailAtDomain(login.email, domain))) return null;
+  const email = lower(login.email);
+  const taken = await db.$count(coders, and(eq(coders.studyId, studyId), sql`lower(${coders.email}) = ${email}`));
+  if (taken > 0 || (await coderOfUser(db, studyId, login.id))) return null;
+  await checkNewCoders(db, studyId, { added: 1, code: "study_full" });
+  const name = nameOfLogin(login.name);
+  const [made] = await insertCoders(db, studyId, [{ joinedBy: "signed_up", email, name, userId: login.id }]);
+  return made!;
 }
 
 /**
@@ -410,23 +453,16 @@ export async function forgetLinkCoders(db: Db, studyId: number, ids: readonly st
 }
 
 /**
- * Whether a login's address has a session in the study as a coder who signs
- * in: the address the session started with, or the coder's address now (the
- * researchers changed it since). The sessions of coders who joined by the
- * link are never found by a login.
+ * Whether a login is a coder of the study who signs in and has a session
+ * there. The sessions of coders who joined by the link are never found by a
+ * login.
  */
-export async function loginHasSession(db: Db, studyId: number, email: string): Promise<boolean> {
+export async function loginHasSession(db: Db, studyId: number, userId: number): Promise<boolean> {
   const found = await db
     .select({ id: coderSessions.id })
     .from(coderSessions)
     .innerJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
-    .where(
-      and(
-        eq(coderSessions.studyId, studyId),
-        signsInWhere,
-        or(sql`lower(${coderSessions.email}) = ${lower(email)}`, sql`lower(${coders.email}) = ${lower(email)}`),
-      ),
-    )
+    .where(and(eq(coderSessions.studyId, studyId), signsInWhere, eq(coders.userId, userId)))
     .limit(1);
   return found.length > 0;
 }
@@ -496,6 +532,7 @@ interface CoderListRow {
   name: string | null;
   email: string | null;
   emailVerifiedAt: Date | null;
+  account: CoderAccount | null;
   participantId: string | null;
   urlDetails: Record<string, string>;
   maxUnits: number | null;
@@ -582,12 +619,16 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
     )
     SELECT c.coder, c.joined_by AS "joinedBy", c.blocked_at AS "blockedAt", c.block_message AS "blockMessage",
       c.pseudo_id AS "pseudoId", c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
+      CASE WHEN ${anyOf(sql`c.joined_by`, SIGNS_IN)} THEN
+        CASE WHEN u.registered_at IS NOT NULL THEN 'registered' WHEN u.id IS NOT NULL THEN 'address' ELSE 'none' END
+      END AS account,
       c.participant_id AS "participantId", c.url_details AS "urlDetails", c.max_units AS "maxUnits", c.created,
       a.live, a.draft, a.differs, d.n AS done, r.n AS remaining, s.n AS sessions, v.at AS "lastActive",
       greatest(v.at, l.created) AS "lastSession",
       l.ended, l.deletion_request AS "deletionRequest", l.created AS "started",
       l.first_completed AS "firstCompleted", l.coder IS NOT NULL AS "hasSession", l.session
     FROM coders c
+    LEFT JOIN users u ON u.id = c.user_id
     LEFT JOIN assigned a ON a.coder = c.coder
     LEFT JOIN remaining r ON r.coder = c.coder
     LEFT JOIN done d ON d.coder = c.coder
@@ -648,7 +689,15 @@ function toCoderResponse(c: CoderListRow, rules: AccessRules, shown: ReadonlySet
     blockMessage: c.blockMessage,
     access: accessOf(rules, c.blockedAt !== null, c.hasSession ? { ...c, created: c.started ?? c.created } : null),
     pseudoId: c.pseudoId,
-    ...(details ? { name: c.name, email: c.email, emailVerifiedAt: verifiedAt, participantId: c.participantId } : {}),
+    ...(details
+      ? {
+          name: c.name,
+          email: c.email,
+          emailVerifiedAt: verifiedAt,
+          account: c.account,
+          participantId: c.participantId,
+        }
+      : {}),
     created: new Date(c.created),
     assigned: withSet ? (c.live ?? 0) : null,
     assignedDraft: withSet ? (c.draft ?? 0) : null,

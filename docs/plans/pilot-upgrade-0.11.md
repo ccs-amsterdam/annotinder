@@ -34,7 +34,7 @@ Nobody chooses anything at the update.
 | A crowd whose participant id was required | **Individual links with a participant id**, the same parameter and pattern |
 | A crowd whose participant id was optional | **A single link**. Coders who came with an id keep it |
 | A crowd's maximum of coders | The study's **At most … coders** |
-| An expert coder | A team coder, with their name and email address |
+| An expert coder | A team coder, with their name and email address, linked to the account of that address (the most recently active), else to an invitation that the address's first login takes over |
 | A crowd's coder | A crowd coder, with their participant id if they came with one |
 | Personal coder links | Gone. A deployed study without a link gets one |
 | A loop that divided units | **Automatically divide units**, with its numbers (the first such loop's, for the whole study). "Cover all units first" is a window of all units, "finish units first" a batch of 1 |
@@ -57,12 +57,14 @@ ones.
 
 - **Personal links stop working.** Coders open the study's link (on
   **Links**) or find the study on their **Code** page.
-- **Every coder signs in**, with the same login as researchers use, and a
-  confirmed email address that matches the one on the study's **Coders**
-  page. That address picks up the coder's work, on any device.
+- **Every coder signs in**, with the same login as researchers use: the
+  account of the email address on the study's **Coders** page (its first
+  login needs a confirmed address). That account picks up the coder's
+  work, on any device, also after its address changes at the provider.
 - **A coder without an email address can't go on**, also on the device
   they were coding on, until the researchers add the address on the
-  **Coders** page.
+  **Coders** page or send them a claim link (**Copy claim link…** in the
+  coder's menu). Deploying warns of such coders.
 - **A coder with an email address who is coding on a device goes on there**
   without signing in, until the browser's cookie is gone.
 - **Coders need an account at the login provider.** Coders who can't log in
@@ -194,7 +196,8 @@ above, and the log of a test run on your own test machine.
    `docker compose pull && docker compose up -d`.
 4. **Check** with the smoke test (`scripts/smoke-test.sh`), and open a team
    and a crowd study.
-5. **Teams:** their researchers add missing email addresses, then send
+5. **Teams:** their researchers add missing email addresses (or send
+   those coders a claim link), then send
    their coders the study's link (on **Links**).
 
 ## Going back

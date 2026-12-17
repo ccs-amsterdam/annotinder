@@ -54,6 +54,7 @@ const START: SampleState = {
     archived: false,
     kind: "team",
     maxCoders: null,
+    selfSignUp: null,
     participantParam: null,
     contactEmail: null,
     groupBalance: "each",
