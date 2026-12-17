@@ -9,8 +9,8 @@ import { MEDIA_KINDS, isMediaKind, mediaKindOfUrl, mediaUrl } from "./media.js";
  * upload (`fieldsOfUnits`) and checks later uploads against them
  * (`checkUnitData`); deleting all units resets them. Values are stored typed,
  * so `{{$unit.count > 40}}` compares numbers. `null` is an empty value of
- * any type. Sets are not fields: they are made from a field's values and
- * kept apart (sets.ts).
+ * any type. Set columns are not fields (sets.ts): no value is a JSON
+ * object, so a CSV cell that is one belongs to a set column.
  *
  * A `list` field holds a list per unit (`ListItem`s: words, or options with
  * a label and optionally a value and colour), e.g. the topics a unit can be
@@ -195,7 +195,8 @@ function readsBackAsNumber(text: string): boolean {
  * value is a number that reads back as written (`007` stays text), boolean
  * if every one is true/false, list if every one is a JSON list, image,
  * audio or video if every one is an https link to such a file (by its
- * extension), else text (dates too, and JSON objects).
+ * extension), else text (dates too). A column of JSON objects is a set
+ * column, not a field (sets.ts `parseSetCell`).
  */
 export function inferFieldType(values: string[]): UnitFieldType {
   const filled = values.map((v) => v.trim()).filter((v) => v !== "");

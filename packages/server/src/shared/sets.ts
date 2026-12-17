@@ -9,7 +9,9 @@ import {
   setKey,
   setsFromColumn,
   TEST_SET,
+  usedUnitFields,
   type SetGroupResponse,
+  type TopLevelItem,
   type UnitSet,
 } from "@annotinder/contracts";
 import { and, asc, eq, or, sql } from "drizzle-orm";
@@ -22,7 +24,7 @@ import { firstDuplicate } from "./lists.js";
 import { checkCoderSet } from "./studyCoders.js";
 import { getDistribution } from "./distribution.js";
 import { whoCodes } from "./studies.js";
-import { draftUnits, getUnitFields, unitIds } from "./units.js";
+import { draftUnits, dropDraftFields, getUnitFields, setUnitFields, unitIds } from "./units.js";
 import { lockUnits } from "../db/locks.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 
@@ -141,8 +143,10 @@ export async function deleteSetGroup(db: Db, studyId: number, group: string): Pr
 
 /**
  * Makes or replaces a set column of the draft from a unit field: each of
- * its values a set (contracts `setsFromColumn`). The field stays as it is.
- * A coder set's values name coders by id or email address (`coderIdOf`).
+ * its values a set (contracts `setsFromColumn`), and the field leaves the
+ * units' data and the unit fields. 409 while the deployed or latest design
+ * uses the field. A coder set's values name coders by id or email address
+ * (`coderIdOf`).
  */
 export async function putSetGroupFromColumn(
   db: Db,
@@ -151,8 +155,10 @@ export async function putSetGroupFromColumn(
   column: string,
   coderIdOf: (value: string) => string | undefined,
 ): Promise<void> {
-  if (!(await getUnitFields(db, studyId)).some((f) => f.name === column))
-    throw new HttpError(400, `The units have no field '${column}'`);
+  const fields = await getUnitFields(db, studyId);
+  if (!fields.some((f) => f.name === column)) throw new HttpError(400, `The units have no field '${column}'`);
+  if ((await currentDesigns(db, studyId)).some((items) => usedUnitFields(items).includes(column)))
+    throw new HttpError(409, `The design uses ${column}: remove it from the design first`, "column_in_use");
   const values = (await draftUnits(db, studyId)).map((u) => ({
     unitId: u.id,
     externalId: u.externalId,
@@ -161,6 +167,12 @@ export async function putSetGroupFromColumn(
   const sets = setsFromColumn(values);
   if ("error" in sets) throw new HttpError(400, `${column}: ${sets.error}`);
   await putSetGroup(db, studyId, group, group === CODER_SET ? byCoder(sets, coderIdOf) : sets);
+  await dropDraftFields(db, studyId, [column]);
+  await setUnitFields(
+    db,
+    studyId,
+    fields.filter((f) => f.name !== column),
+  );
 }
 
 /** A coder set's sets by coder id: values that name one coder (`anna@uni.nl`, `Anna@uni.nl`, her id) are one set. */
@@ -204,6 +216,12 @@ export async function groupInUse(db: Db, studyId: number, group: string): Promis
     const distribution = await getDistribution(db, studyId);
     return distribution.draft.mode === "own" || distribution.deployed?.mode === "own";
   }
+  const items = await currentDesigns(db, studyId);
+  return items.some((i) => [...designSetColumns(i), ...designGroupSets(i)].includes(group));
+}
+
+/** The items of the deployed design and of the latest version (the draft, or the deployed one). */
+async function currentDesigns(db: Db, studyId: number): Promise<TopLevelItem[][]> {
   const deployed = db
     .select({ id: deployments.designVersionId })
     .from(deployments)
@@ -218,8 +236,5 @@ export async function groupInUse(db: Db, studyId: number, group: string): Promis
     .where(
       and(eq(designVersions.studyId, studyId), or(eq(designVersions.id, deployed), eq(designVersions.id, latest))),
     );
-  return rows.some((row) => {
-    const items = designVersionItems(row);
-    return [...designSetColumns(items), ...designGroupSets(items)].includes(group);
-  });
+  return rows.map(designVersionItems);
 }

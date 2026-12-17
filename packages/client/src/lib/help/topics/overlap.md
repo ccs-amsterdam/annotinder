@@ -15,9 +15,9 @@ in the column the coder set is made from).
 ## Setting it up
 
 1. Mark the units: **Create special set…** → **Test set** on **Units**
-   (or **Assign test units** on **Coders**); or write `overlap` in a
-   column of your CSV and make the test set from it
-   ([Sets from a column](sets.md#sets-from-a-column)); or **Kind…** in a
+   (or **Assign test units** on **Coders**); or upload a `test_set`
+   column with `{"overlap": null}` for those units
+   ([Set columns](uploading-units.md#set-columns)); or **Kind…** in a
    unit's menu on **Units**.
 2. Select the unit block: **Units everyone codes** shows the count;
    choose where they go.

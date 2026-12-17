@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { pageOfRows } from "../shared/paging.js";
 import {
+  CODER_SET,
   DEFAULT_LIST_LIMIT,
   ListQuerySchema,
   UnitsCreateBodySchema,
@@ -28,6 +29,9 @@ import {
 } from "../shared/units.js";
 import { parseJson, parseQuery } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
+import { putUploadedSets } from "../shared/uploadSets.js";
+import { coderIdsOf } from "../shared/studyCoders.js";
+import { maySeeCoderDetails } from "./coders.js";
 
 /**
  * The unit fields after an upload: the declared ones and the columns it
@@ -84,7 +88,8 @@ export function units(server: Server): Hono<Env> {
   // New columns are added to the draft design's fields (units already stored
   // have no value for them); every declared field must be given (null for
   // empty). The first upload (no units yet) takes its types from the values,
-  // and drops declared fields it lacks that the design doesn't use.
+  // and drops declared fields it lacks that the design doesn't use. A unit's
+  // set cells (`sets`) replace its sets in those set columns of the draft.
   app.post("/study/:studyId/units", requireStudyUser(server, "WRITE"), async (c) => {
     const body = await parseJson(c, UnitsCreateBodySchema);
     const studyId = c.get("studyId");
@@ -123,9 +128,14 @@ export function units(server: Server): Hono<Env> {
       }
     }
 
+    const coderIdOf = units.some((u) => u.sets?.[CODER_SET])
+      ? await coderIdsOf(db, studyId, maySeeCoderDetails(c))
+      : () => undefined;
     const created = await db.transaction(async (tx) => {
       if (JSON.stringify(fields) !== JSON.stringify(declared)) await setUnitFields(tx, studyId, fields);
       const ids = await saveUnits(tx, studyId, units);
+      const cells = units.map((u) => ({ unitId: ids.get(u.externalId)!, externalId: u.externalId, sets: u.sets }));
+      await putUploadedSets(tx, studyId, cells, coderIdOf);
       const rows = await draftUnits(tx, studyId, { ids: [...ids.values()] });
       const byId = new Map(rows.map((r) => [r.id, r]));
       return units.map((u) => toUnitResponse(byId.get(ids.get(u.externalId)!)!));

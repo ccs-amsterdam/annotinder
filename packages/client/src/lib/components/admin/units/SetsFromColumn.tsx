@@ -14,9 +14,9 @@ import { NEW_GROUP_SET, groupSetNameProblem } from "../../../admin/divideUnits";
 /**
  * Makes a set column from a unit field: each value of the field becomes a
  * set (`post`; `["pre", "post"]`; `{"pre": 1, "post": 4}` with positions),
- * replacing what the set column had. The field stays as it is. A coder set
- * names coders by email address or id: those the study doesn't have can be
- * added here.
+ * replacing what the set column had. The field leaves the units' data (not
+ * while the design uses it). A coder set names coders by email address or
+ * id: those the study doesn't have can be added here.
  */
 export function SetsFromColumn({
   client,
@@ -95,8 +95,7 @@ export function SetsFromColumn({
       <p className="text-muted-foreground">
         Each value of <span className="font-mono">{field}</span> becomes a set: <code>post</code>, or several in JSON:{" "}
         <code>[&quot;pre&quot;, &quot;post&quot;]</code>, or with the unit&apos;s position in each:{" "}
-        <code>{'{"pre": 1, "post": 4}'}</code>. The column stays as it is; changing the sets later doesn&apos;t change
-        it.
+        <code>{'{"pre": 1, "post": 4}'}</code>. The column then leaves the units&apos; data: it is a set column.
       </p>
       {existing && existing.sets.length > 0 && (
         <p className="text-amber-600 dark:text-amber-400">

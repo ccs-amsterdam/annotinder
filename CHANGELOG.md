@@ -153,18 +153,22 @@ under one version.
 
 #### Units and sets
 
-- **Every column of an uploaded file is data**, whatever its name
-  (`coder_set`, `answer_<question>` and the like are ordinary names).
-  Uploading picks the id column from a list, with **Make random ids**,
-  and per column a field the study has or a new one, with its type. A
-  column is suggested as a number only if every value reads back as
-  written (`007` stays text); a cell that starts with `[` or `{` is JSON.
+- **Set columns are not unit data.** A column of JSON objects in an
+  uploaded file is a set column (type **set column**): `{"pre": 1}` (a
+  position), `{"overlap": null}`, empty for none, named `coder_set`,
+  `part_set`, `test_set` or a group set the study has. It sets the
+  uploaded units' sets there. Every other column is data, whatever its
+  name (`coder_set`, `answer_<question>` and the like are ordinary
+  names). Uploading picks the id column from a list, with **Make random
+  ids**, and per column a field the study has or a new one, with its
+  type. A column is suggested as a number only if every value reads back
+  as written (`007` stays text); a cell that starts with `[` is a list.
 - **Sets are made from a column** on **Units** (**Create special set…**
   → **From a column**): each value names a unit's sets (`x`,
-  `["x","y"]`, `{"x": 1}` with a position). Then the sets stand on their
-  own: changing one never changes the data, and the design reads no
-  sets. After an upload with a column named like a set, the page offers
-  this.
+  `["x","y"]`, `{"x": 1}` with a position), and the column leaves the
+  units' data: it is a set column (not while the design uses it). The
+  design reads no sets. After an upload with a column of other values
+  named like a set, the page offers this.
 - **The Units page filters the units** by their columns (a value, a text
   in it, a range of numbers), next to the sets.
 - **One dialog divides units**: **Distribute units over coders** (a
@@ -185,9 +189,10 @@ under one version.
 - **A deploy warns when a unit field's type doesn't fit its use**: options
   from a field that isn't a list, spans in one that isn't text, `::image`
   (`::audio`, `::video`) on one that isn't that kind or text.
-- The data download (format 3) has `sets.csv` (a row per unit per set);
-  set columns leave `units.csv`. `annotations.csv` has `unit_assigned`: whether the
-  coder would get the unit now.
+- The data download (format 3) has the deployed set columns in
+  `units.csv`, as set cells: uploaded again, they make the same sets.
+  `annotations.csv` has `unit_assigned`: whether the coder would get the
+  unit now.
 
 #### The coders
 
@@ -373,8 +378,12 @@ under one version.
 - **Sets are no unit fields**: the field types `set`, `test_set` and
   `group` are gone (designs drop such fields on upgrade), and a field may
   have any name: `answer_` and `feedback_` are no longer reserved.
-  `POST /study/:id/sets/:group/from-column` makes a set column from a
-  field. A unit version holds only the fields the deployed design uses.
+  A unit's `sets` in `POST /study/:id/units` (`UnitCreate.sets`, set
+  cells per set column) sets its sets; `POST
+  /study/:id/sets/:group/from-column` makes a set column from a field and
+  takes the field out of the data (409 `column_in_use` while the design
+  uses it). A unit version holds only the fields the deployed design uses.
+  The results export's `sets.jsonl` holds the deployed sets.
 - **Dividing units**: `POST /study/:id/sets/:group/divide`
   (`DivideUnitsSchema`) divides units over a column's sets or the coder
   set's coders; `GET /study/:id/units/page` takes `filter` (JSON,

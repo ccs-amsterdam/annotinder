@@ -14,9 +14,10 @@ for reliability.
    coders are: they sign in, and you add them yourself.
 2. **I assign them**: on **Coders**, **How are units assigned to
    coders?** starts at **I assign them** for a team.
-3. **The coder set**: names the coder(s) of each unit. Made from a column
-   of your units (a column of email addresses, see
-   [Sets from a column](sets.md#sets-from-a-column)), or on **Coders** (see
+3. **The coder set**: names the coder(s) of each unit. Uploaded with
+   your units (a `coder_set` column such as `{"anna@uni.nl": null}`, see
+   [Set columns](uploading-units.md#set-columns)), made from a column of
+   email addresses ([Sets from a column](sets.md#sets-from-a-column)), or on **Coders** (see
    [Assigning units](coders-and-progress.md#assigning-units)):
    - **Add coders**: an email address per line, optionally with a name
      (`anna@uni.nl, Anna`); coders sign in with that address. Without a

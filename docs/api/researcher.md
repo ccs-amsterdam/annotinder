@@ -1024,6 +1024,19 @@ columns): a change to another column makes no new version, and a deploy
 of a design that starts using a column makes new versions of the units
 with a value in it.
 
+A unit's `sets` (optional, `{ "<set column>": <set cell> }`) sets its sets
+in those set columns of the draft: a set cell is an object of set names
+and the unit's position in each or null (`{"pre": 1}`, `{"overlap": null}`;
+`{}`: in none). It replaces the unit's sets in that column; other units
+keep theirs. Positions are kept as given, so batches of one file keep
+one order; a set whose units have positions for some only is a 400. A
+team takes its role columns, a crowd `part_set`, `test_set` and the group
+sets it has (400 `unknown_set_column`, naming them); `test_set` one test
+set per unit; `coder_set` names coders by id or email address (as
+[putSetGroupFromColumn](#putsetgroupfromcolumn); 400 `unknown_coders`) and
+only while the researchers assign the units (409 `not_assigning`). Not
+unit data, and no unit field.
+
 ### deleteUnit
 
 `DELETE /study/:studyId/units/:id` → 204. Takes the unit out of the draft
@@ -1041,9 +1054,11 @@ of units (tables `unit_sets`, `unit_set_members`). The endpoints call a
 column a *group* and its values *sets*. Values are at most 128 characters,
 without `;` or `#`. A unit can have several values of a `*_set` column, and
 one `test_set` type at most. Sets are not part of the unit's data
-(changing them is no new unit version), and no unit field: a field may
-have a set column's name and is data like any other. They are drafts: coders and links get them when they are
-deployed with `units: true`.
+(changing them is no new unit version), and no unit field. They are
+uploaded with the units ([createUnits](#createunits) `sets`), made from a
+field ([putSetGroupFromColumn](#putsetgroupfromcolumn)) or written whole.
+They are drafts: coders and links get them when they are deployed with
+`units: true`.
 
 ### listSetGroups
 
@@ -1073,7 +1088,9 @@ of a set's units have one). Empty: no set. For `coder_set` a name is a
 coder id or the email address of a coder who signs in (ignoring case; for
 a key only with `coders:details`, else an address names no coder); the
 rest as [putSetGroup](#putsetgroup), also `unknown_coders` (in `details.coders`).
-The field stays as it is.
+The field then leaves the units' data and the unit fields. 409
+`column_in_use` while the deployed or latest design uses the field; a
+deploy makes no unit version for removing a field the design doesn't use.
 
 ### deleteSetGroup
 
@@ -1753,7 +1770,7 @@ haven't started: `coder`, `joinedBy`, `blockedAt`, `pseudoId`, `urlDetails`, `cr
 `email`, `participantId` and `personalUrlDetails` (the coder details marked personal data) for who may see personal data: a role in the
 study, through an API key with `coders:details`; otherwise a separate export without them, where `deletions.jsonl`
 has no participant ids and `sessions.jsonl` no `email` either), `design_versions.jsonl` (`DesignVersion` plus its
-`number`), `deployments.jsonl`, `sets.jsonl`, `devices.jsonl`,
+`number`), `deployments.jsonl`, `sets.jsonl` (the deployed sets, `SetGroupResponse`), `devices.jsonl`,
 `deletions.jsonl`, `stops.jsonl` (`UnitStop`: the units a stop item of
 the deployed design holds for, with `loop`, `reason` and, for a stop per
 group, `group`), `unassigned.jsonl` (`{ sessionId, unitId }`: the units with

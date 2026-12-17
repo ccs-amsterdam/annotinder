@@ -322,7 +322,7 @@ async function* exportZip(
   yield* zip.file("coders.jsonl", await coderRows(tx, studyId, details));
   yield* zip.file("design_versions.jsonl", await designVersionRows(tx, studyId));
   yield* zip.file("deployments.jsonl", await deploymentVersions(tx, studyId));
-  yield* zip.file("sets.jsonl", await listSetGroups(tx, studyId));
+  yield* zip.file("sets.jsonl", await listSetGroups(tx, studyId, true));
   yield* zip.file("devices.jsonl", await deviceRows(tx, studyId));
   yield* zip.file("deletions.jsonl", await deletionRows(tx, studyId, details));
   yield* zip.file("stops.jsonl", await stoppedUnits(tx, studyId));

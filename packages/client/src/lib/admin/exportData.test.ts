@@ -6,7 +6,6 @@ import {
   coderListTable,
   codersTable,
   resetAnswersTable,
-  setsTable,
   timingsTable,
   toCsv,
   unitsTable,
@@ -485,7 +484,7 @@ describe("data download", () => {
     ]);
   });
 
-  it("lists the sets long: a row per unit per set, with its position in an ordered set", () => {
+  it("gives units the deployed set columns as set cells, as an upload reads them", () => {
     const versions = [1, 2, 3].map((unitId) => ({
       id: unitId + 10,
       unitId,
@@ -495,18 +494,21 @@ describe("data download", () => {
     }));
     const groups = [
       { name: "coder_set", sets: [{ name: "k7m2q9xt", unitIds: [1, 2], ordered: false }] },
-      // A unit the export doesn't have (never deployed) is left out
       { name: "part_set", sets: [{ name: "pre", unitIds: [3, 1, 99], ordered: true }] },
+      // A column without sets is left out
+      { name: "test_set", sets: [] },
     ];
-    expect(setsTable(groups, versions)).toEqual({
-      headers: ["unit_id", "set_column", "set", "position"],
-      rows: [
-        ["u1", "coder_set", "k7m2q9xt", ""],
-        ["u2", "coder_set", "k7m2q9xt", ""],
-        ["u3", "part_set", "pre", "1"],
-        ["u1", "part_set", "pre", "2"],
-      ],
-    });
+    const answers = [1, 2, 3].map((unitId) => ({
+      ...row(unitId, 1, "q", { done: true, skip: false }),
+      unitVersionId: unitId + 10,
+    }));
+    const table = unitsTable(versions, answers, [], groups);
+    expect(table.headers.slice(-2)).toEqual(["coder_set", "part_set"]);
+    expect(table.rows.map((r) => r.slice(-2))).toEqual([
+      ['{"k7m2q9xt":null}', '{"pre":2}'],
+      ['{"k7m2q9xt":null}', ""],
+      ["", '{"pre":1}'],
+    ]);
   });
 
   it("says per unit and coder whether the coder would get the unit now", () => {

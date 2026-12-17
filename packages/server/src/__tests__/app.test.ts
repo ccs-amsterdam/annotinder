@@ -7,6 +7,7 @@ import { HttpError } from "../shared/http.js";
 import {
   DESIGN_FORMAT_VERSION,
   ServerInfoSchema,
+  setCells,
   splitDesignItems,
   type DesignItem,
   type VariableValue,
@@ -563,13 +564,13 @@ describe("units: fields and pages", () => {
     expect(fields).toEqual([{ name: "n", type: "number" }]);
   });
 
-  it("makes a set column from a unit field: each value a set; the field stays as it is", async () => {
+  it("makes a set column from a unit field: each value a set; the field leaves the units' data", async () => {
     const study = await createStudy();
     const units = await json(
       await upload(study.id, [
-        { externalId: "u1", data: { part: "pre" } },
-        { externalId: "u2", data: { part: '["pre", "post"]' } },
-        { externalId: "u3", data: { part: "post" } },
+        { externalId: "u1", data: { text: "a", part: "pre" } },
+        { externalId: "u2", data: { text: "b", part: '["pre", "post"]' } },
+        { externalId: "u3", data: { text: "c", part: '{"post": null}' } },
       ]),
     );
     const [u1, u2, u3] = units.map((u: { id: number }) => u.id);
@@ -589,8 +590,61 @@ describe("units: fields and pages", () => {
       ],
     });
     const fields = await json(await app.request(`/api/study/${study.id}/units/fields`, { headers: adminHeaders }));
-    expect(fields).toEqual([{ name: "part", type: "text" }]);
-    expect((await from("part_set", "nope")).status).toBe(400);
+    expect(fields).toEqual([{ name: "text", type: "text" }]);
+    const unit = await json(await app.request(`/api/study/${study.id}/units/${u1}`, { headers: adminHeaders }));
+    expect(unit.data).toEqual({ text: "a" });
+    expect((await from("part_set", "part")).status).toBe(400);
+  });
+
+  it("refuses to make sets from a field the design uses, and makes no unit version for one it doesn't", async () => {
+    const study = await createStudy();
+    await upload(study.id, [
+      { externalId: "u1", data: { text: "a", part: "pre", shown: "x" } },
+      { externalId: "u2", data: { text: "b", part: "post", shown: "y" } },
+    ]);
+    const loop = {
+      type: "unit_loop",
+      id: "loop_1",
+      children: [
+        { type: "layout", template: "{{$unit.text}}" },
+        { type: "question", name: "q", variable: { type: "confirm", question: "?" } },
+      ],
+    };
+    const version = await json(
+      await app.request(`/api/study/${study.id}/design`, {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({ items: [loop] }),
+      }),
+    );
+    const deploy = () =>
+      app.request(`/api/study/${study.id}/deployment`, {
+        method: "PUT",
+        headers: adminHeaders,
+        body: JSON.stringify({ designVersionId: version.id, units: true }),
+      });
+    expect((await deploy()).status).toBe(200);
+    const from = (column: string) =>
+      app.request(`/api/study/${study.id}/sets/part_set/from-column`, {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({ column }),
+      });
+    const used = await from("text");
+    expect(used.status).toBe(409);
+    expect((await json(used)).error).toMatch(/The design uses text: remove it from the design first/);
+
+    const versions = () => query(db, "SELECT id FROM unit_versions WHERE study_id = $1 ORDER BY id", [study.id]);
+    const before = await versions();
+    expect((await from("part")).status).toBe(200);
+    const pending = await json(
+      await app.request(`/api/study/${study.id}/deployment/pending`, { headers: adminHeaders }),
+    );
+    expect(pending.units).toMatchObject({ added: 0, changed: 0, removed: 0, sets: true });
+    expect((await deploy()).status).toBe(200);
+    expect(await versions()).toEqual(before);
+    const live = await json(await app.request(`/api/study/${study.id}/sets?live=true`, { headers: adminHeaders }));
+    expect(live.map((g: { name: string }) => g.name)).toEqual(["part_set"]);
   });
 
   it("makes a coder set from a field of email addresses, naming the coders the study doesn't have", async () => {
@@ -636,6 +690,131 @@ describe("units: fields and pages", () => {
     });
     expect(res.status).toBe(400);
     expect((await json(res)).error).toMatch(/only a crowd has group sets/);
+  });
+});
+
+describe("units: set columns in an upload", () => {
+  const upload = (studyId: number, units: object[]) =>
+    app.request(`/api/study/${studyId}/units`, {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({ units, overwrite: true }),
+    });
+  const sets = async (studyId: number) =>
+    json(await app.request(`/api/study/${studyId}/sets`, { headers: adminHeaders }));
+
+  it("writes each unit's cells into the draft's sets, not into its data, keeping the positions of every batch", async () => {
+    const study = await createStudy();
+    const first = await upload(study.id, [
+      { externalId: "u1", data: { text: "a" }, sets: { part_set: { a: 3 }, test_set: { check: null } } },
+      { externalId: "u2", data: { text: "b" }, sets: { part_set: { a: 1, b: null } } },
+    ]);
+    expect(first.status).toBe(201);
+    const [u1, u2] = (await json(first)).map((u: { id: number; data: object }) => {
+      expect(u.data).toEqual({ text: expect.any(String) });
+      return u.id;
+    });
+    const second = await upload(study.id, [{ externalId: "u3", data: { text: "c" }, sets: { part_set: { a: 2 } } }]);
+    const [u3] = (await json(second)).map((u: { id: number }) => u.id);
+    expect(await sets(study.id)).toEqual([
+      {
+        name: "part_set",
+        sets: [
+          { name: "a", unitIds: [u2, u3, u1], ordered: true },
+          { name: "b", unitIds: [u2], ordered: false },
+        ],
+      },
+      { name: "test_set", sets: [{ name: "check", unitIds: [u1], ordered: false }] },
+    ]);
+    // An empty cell: in no set of that column; other columns and units stay
+    await upload(study.id, [{ externalId: "u2", data: { text: "b" }, sets: { part_set: {} } }]);
+    expect((await sets(study.id))[0].sets).toEqual([
+      { name: "a", unitIds: [u3, u1], ordered: true },
+      { name: "b", unitIds: [], ordered: false },
+    ]);
+    const fields = await json(await app.request(`/api/study/${study.id}/units/fields`, { headers: adminHeaders }));
+    expect(fields).toEqual([{ name: "text", type: "text" }]);
+  });
+
+  it("gives a fresh study the same sets from the cells of a study's sets (units.csv's set columns)", async () => {
+    const original = await createStudy("Original");
+    const units = ["u1", "u2", "u3"].map((externalId) => ({ externalId, data: { text: externalId } }));
+    const ids = (await json(await upload(original.id, units))).map((u: { id: number }) => u.id);
+    const written = [
+      { name: "a", unitIds: [ids[2], ids[0]], ordered: true },
+      { name: "b", unitIds: [ids[0], ids[1]], ordered: false },
+    ];
+    await app.request(`/api/study/${original.id}/sets/part_set`, {
+      method: "PUT",
+      headers: adminHeaders,
+      body: JSON.stringify({ sets: written }),
+    });
+    const cells = setCells((await sets(original.id))[0].sets);
+    const copy = await createStudy("Copy");
+    const copied = await json(
+      await upload(
+        copy.id,
+        units.map((u, i) => ({ ...u, sets: { part_set: cells.get(ids[i]) ?? {} } })),
+      ),
+    );
+    const byOriginal = new Map(ids.map((id: number, i: number) => [id, copied[i].id]));
+    expect((await sets(copy.id))[0].sets).toEqual(
+      written.map((set) => ({ ...set, unitIds: set.unitIds.map((id) => byOriginal.get(id)) })),
+    );
+  });
+
+  it("takes only the set columns the study can have, with fitting sets; nothing is saved otherwise", async () => {
+    const crowd = await createStudy();
+    const refused = async (units: object[], status = 400) => {
+      const res = await upload(crowd.id, units);
+      expect(res.status).toBe(status);
+      return (await json(res)).error as string;
+    };
+    const unit = (sets: object) => [{ externalId: "u1", data: { text: "a" }, sets }];
+    expect(await refused(unit({ coder_set: { x: null } }))).toMatch(/can have part_set, test_set\./);
+    expect(await refused(unit({ arm: { a: null } }))).toMatch(/added on the Coders page first/);
+    expect(await refused(unit({ test_set: { bogus: null } }))).toMatch(/not a test set/);
+    expect(await refused(unit({ test_set: { check: null, practice: null } }))).toMatch(/one test set at most/);
+    expect(await refused(unit({ part_set: { "a;b": null } }))).toBeTruthy();
+    expect(await json(await app.request(`/api/study/${crowd.id}/units`, { headers: adminHeaders }))).toMatchObject({
+      units: [],
+    });
+    await upload(crowd.id, unit({ part_set: { a: 1 } }));
+    const mixed = await refused([{ externalId: "u2", data: { text: "b" }, sets: { part_set: { a: null } } }]);
+    expect(mixed).toMatch(/all or none/);
+    // A group set the crowd has
+    await app.request(`/api/study/${crowd.id}/sets/arm`, {
+      method: "PUT",
+      headers: adminHeaders,
+      body: JSON.stringify({ sets: [{ name: "a", unitIds: [] }] }),
+    });
+    expect((await upload(crowd.id, unit({ arm: { a: null } }))).status).toBe(201);
+  });
+
+  it("names a team's coders by id or address, only while the researchers assign the units", async () => {
+    const team = await createStudy("Team", "team");
+    const added = await app.request(`/api/study/${team.id}/coders`, {
+      method: "POST",
+      headers: adminHeaders,
+      body: JSON.stringify({ coders: [{ email: "anna@uni.nl" }] }),
+    });
+    const [anna] = (await json(added)).coders;
+    const unit = (who: string) => [{ externalId: "u1", data: { text: "a" }, sets: { coder_set: { [who]: null } } }];
+    const unknown = await upload(team.id, unit("carl@uni.nl"));
+    expect(unknown.status).toBe(400);
+    expect(await json(unknown)).toMatchObject({ code: "unknown_coders", coders: ["carl@uni.nl"] });
+    expect((await upload(team.id, unit("Anna@uni.nl"))).status).toBe(201);
+    expect((await sets(team.id))[0].sets).toEqual([
+      { name: anna.coder, unitIds: [expect.any(Number)], ordered: false },
+    ]);
+    await app.request(`/api/study/${team.id}/distribution`, {
+      method: "PUT",
+      headers: adminHeaders,
+      body: JSON.stringify({ distribution: { mode: "divided", divide: { codersPerUnit: { min: 1 } } } }),
+    });
+    const divided = await upload(team.id, unit(anna.coder));
+    expect(divided.status).toBe(409);
+    expect(await json(divided)).toMatchObject({ code: "not_assigning" });
   });
 });
 

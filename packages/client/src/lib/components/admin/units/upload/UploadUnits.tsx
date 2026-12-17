@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { TEST_SET, isMediaKind, type SetGroupResponse, type UnitField } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../../api/httpResearcherApi";
-import { useCreateUnitsMutation, usePutSetGroupMutation, useUnitsQuery } from "../../../../admin/queries";
+import { useCreateUnitsMutation, usePutSetGroupMutation, useStudyKind, useUnitsQuery } from "../../../../admin/queries";
+import { setColumnChoices } from "../../../../admin/setsFromColumn";
 import type { CsvUnits } from "../../../../admin/csv";
 import { setLikeFields, uploadFailureText, uploadUnits, type JoinMode } from "../../../../admin/uploadUnits";
 import { Button } from "@/components/ui/button";
@@ -14,9 +15,9 @@ import { JoinSets, ReplaceExisting } from "./UploadChoices";
  * then per column whether and as which field it is uploaded, and its type.
  * Columns named like a field of the study are linked to it (and keep its
  * type); "Use column names" gives every other column its own (valid) name.
- * Values are checked against the types before anything is uploaded. Every
- * column is data: `onDone` gets the uploaded fields named like a set
- * column, to make sets from.
+ * A column of JSON objects is a set column, not data. Values are checked
+ * against the types before anything is uploaded. `onDone` gets the
+ * uploaded fields named like a set column, to make sets from.
  */
 export function UploadUnits({
   client,
@@ -31,6 +32,8 @@ export function UploadUnits({
   onDone: (setLike: string[]) => void;
 }) {
   const createUnits = useCreateUnitsMutation(client);
+  const crowd = useStudyKind(client) === "crowd";
+  const setColumns = useMemo(() => setColumnChoices(groups, crowd), [groups, crowd]);
   const putGroup = usePutSetGroupMutation(client);
   const existingUnits = useUnitsQuery(client).data ?? [];
   // Per set column: what to do with the new units
@@ -47,8 +50,10 @@ export function UploadUnits({
   const replaced = result ? result.units.filter((u) => byId.has(u.externalId)) : [];
   const coded = replaced.filter((u) => byId.get(u.externalId)!.coded);
   const added = result ? result.units.filter((u) => !byId.has(u.externalId)) : [];
-  // Set columns the new units could join (not test_set: test units are chosen)
-  const joinable = groups.filter((g) => g.name !== TEST_SET && g.sets.length > 0);
+  // Set columns the new units could join (not test_set: test units are chosen; not those the file sets)
+  const joinable = groups.filter(
+    (g) => g.name !== TEST_SET && g.sets.length > 0 && !result?.setColumns.includes(g.name),
+  );
 
   async function upload() {
     if (!result) return;
@@ -86,7 +91,7 @@ export function UploadUnits({
 
   return (
     <Section onCancel={() => onDone([])}>
-      <CsvUnitsForm studyFields={studyFields} onResult={setResult} />
+      <CsvUnitsForm studyFields={studyFields} setColumns={setColumns} onResult={setResult} />
       {result && (
         <ReplaceExisting
           replaced={replaced.length}

@@ -351,9 +351,10 @@ export const researcherEndpoints = {
     response: SetGroupResponseSchema,
   },
   /**
-   * Makes or replaces a set column from a unit field: each of its values a set (contracts `setsFromColumn`);
-   * the field stays as it is. `coder_set`'s values name coders by id or email address (400
-   * `unknown_coders`, with `coders`, for those the study doesn't have).
+   * Makes or replaces a set column from a unit field: each of its values a set (contracts `setsFromColumn`),
+   * and the field leaves the units' data (409 while the deployed or draft design uses it). `coder_set`'s
+   * values name coders by id or email address (400 `unknown_coders`, with `coders`, for those the study
+   * doesn't have).
    */
   putSetGroupFromColumn: {
     method: "POST",

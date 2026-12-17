@@ -360,5 +360,16 @@ describe("naming coders by their address", () => {
     const named = await fromColumn(detailed);
     expect(named.status, await named.clone().text()).toBe(200);
     expect(await named.json()).toMatchObject({ sets: [{ name: anna!.coder }] });
+
+    const uploadAs = (headers: Record<string, string>) =>
+      app.request(
+        `/api/study/${studyId}/units`,
+        json(headers, "POST", {
+          overwrite: true,
+          units: [{ externalId: "u0", data: { text: "One" }, sets: { coder_set: { "anna@uni.nl": null } } }],
+        }),
+      );
+    expect(await (await uploadAs(plain)).json()).toMatchObject({ code: "unknown_coders", coders: ["anna@uni.nl"] });
+    expect((await uploadAs(detailed)).status).toBe(201);
   });
 });

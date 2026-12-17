@@ -38,17 +38,17 @@ export interface CsvMapping {
 
 /**
  * The state of a CSV upload's form: the file, which column is the units'
- * id, and as which field and type the other columns are uploaded. The id
- * column is not also a field.
+ * id, and as which field (or set column, of `setColumns`) and type the
+ * other columns are uploaded. The id column is not also a field.
  */
-export function useCsvMapping(studyFields: UnitField[]): CsvMapping {
+export function useCsvMapping(studyFields: UnitField[], setColumns: readonly string[]): CsvMapping {
   const [csv, setCsv] = useState<CsvFile | null>(null);
   const [idColumn, setIdColumn] = useState(0);
   const [mapping, setMapping] = useState<ColumnMapping[]>([]);
   const [fileError, setFileError] = useState<string | null>(null);
   const result = useMemo(
-    () => (csv ? csvUpload(csv, idColumn, mapping, studyFields) : null),
-    [csv, idColumn, mapping, studyFields],
+    () => (csv ? csvUpload(csv, idColumn, mapping, studyFields, setColumns) : null),
+    [csv, idColumn, mapping, studyFields, setColumns],
   );
 
   const setColumn = (column: number, next: Partial<ColumnMapping>) =>
@@ -74,7 +74,7 @@ export function useCsvMapping(studyFields: UnitField[]): CsvMapping {
     fileError,
     idColumn,
     mapping,
-    problems: csv ? mappingProblems(csv.rows, mapping, studyFields) : [],
+    problems: csv ? mappingProblems(csv.rows, mapping, studyFields, setColumns) : [],
     result,
     openFile,
     closeFile: () => setCsv(null),

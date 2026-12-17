@@ -2,6 +2,7 @@ import { z } from "zod";
 import { IdSchema, UnitDataSchema } from "./common.js";
 import { VariableValueSchema } from "./variableValue.js";
 import { UnitFieldSchema } from "./unitFields.js";
+import { SetCellSchema } from "./sets.js";
 
 /** Full unit as returned by the server. */
 export const UnitResponseSchema = z.object({
@@ -37,6 +38,12 @@ export type UnitMeta = z.infer<typeof UnitMetaSchema>;
 export const UnitCreateSchema = z.object({
   externalId: z.string().min(1),
   data: UnitDataSchema,
+  /**
+   * The unit's cells in set columns (a role column, or a crowd's group set
+   * it has): each replaces the unit's sets in that column of the draft.
+   * Not unit data.
+   */
+  sets: z.record(z.string(), SetCellSchema).optional(),
 });
 export type UnitCreate = z.infer<typeof UnitCreateSchema>;
 

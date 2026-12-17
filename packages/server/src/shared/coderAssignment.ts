@@ -8,7 +8,7 @@ import {
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { lockUnits } from "../db/locks.js";
-import { draftDistribution, putDistribution } from "./distribution.js";
+import { draftDistribution, putDistribution, requireAssigning } from "./distribution.js";
 import { HttpError } from "./http.js";
 import { coderUnits } from "./progress.js";
 import { columnSets, listSetGroups, putSetGroup, testUnitIds } from "./sets.js";
@@ -60,10 +60,7 @@ async function putCoderSets(db: Db, studyId: number, sets: readonly CoderSet[]):
 
 /** The draft distribution's coders per unit; 409 unless the draft says the researchers assign the units. */
 async function assigningPerUnit(db: Db, studyId: number): Promise<number> {
-  const distribution = await draftDistribution(db, studyId);
-  if (distribution.mode !== "own")
-    throw new HttpError(409, "Units are divided automatically: choose “I assign them” first", "not_assigning");
-  return ownCodersPerUnit(distribution);
+  return ownCodersPerUnit(await requireAssigning(db, studyId));
 }
 
 /** 404 for coders that aren't the study's coders who sign in. */

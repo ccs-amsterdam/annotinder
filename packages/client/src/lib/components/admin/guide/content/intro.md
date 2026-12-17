@@ -90,7 +90,8 @@ Who codes which unit can also come with the units, as a column: here **coder**, 
 
 - On the **Units** page, choose **Create special set…** → **From a column**, into the coder set, and **Make the sets**.
 - A value is an email address of a coder, or several in JSON: `["anna@uni.example", "bob@uni.example"]`.
-- The column stays as it is: changing the sets later doesn't change it. More in [Sets](sets.md).
+- The column then leaves the units' data: it is the coder set.
+- Or upload a `coder_set` column of JSON objects, such as `{"anna@uni.example": null}`: it is the coder set right away. More in [Sets](sets.md).
 
 ## Deploy {#deploy}
 
@@ -142,8 +143,7 @@ The **Results** page shows how far coders are, and their answers.
 - **annotations.csv**: a row per unit and coder, a column per question.
 - **sessions.csv**: a row per coder session, with how it ended.
 - **coders.csv**: the coders, also those who haven't started.
-- **units.csv**: the units as coders saw them.
-- **sets.csv**: which units are in which set, such as each coder's.
+- **units.csv**: the units as coders saw them, with their sets, such as each unit's coders.
 - **variables.csv**: each question's options and labels.
 - **timings.csv** and **devices.csv**: how long coders took, and on what device.
 - **README.txt**: what the columns mean.

@@ -85,9 +85,12 @@ ones.
 
 - **Gold units are called check units**, in the editor, the Units page
   and the results. Nothing to do.
-- **Uploading a file with a column named like a set** (`coder_set`,
-  `part_set`, `test_set`) adds it as data. The Units page then offers to
-  make sets from it (**Create special set…** → **From a column**).
+- **Uploading a set column**: a column of JSON objects (`{"pre": 1}`,
+  `{"overlap": null}`) named `coder_set`, `part_set`, `test_set` or a
+  group set sets the units' sets, and is not data. A column of other
+  values named like a set is data; the Units page offers to make sets
+  from it (**Create special set…** → **From a column**), which takes it
+  out of the data.
 - **A unit's kind is kept with each answer** (`unit_kind` in
   `annotations.csv`). For answers given before the update it is the kind
   the unit had at the update.
@@ -104,8 +107,9 @@ ones.
   (`answer`); `test_set` takes `check`. A script that sends a design with
   `gold` gets it converted; one that reads `gold` back finds `check`.
 - Sets are not unit fields: the field types `set`, `test_set` and `group`
-  are gone. Sets are made from a column (`POST /study/:id/sets/:group/from-column`)
-  or by dividing units (`POST /study/:id/sets/:group/divide`).
+  are gone. Sets are uploaded with the units (`sets` per unit), made from
+  a column (`POST /study/:id/sets/:group/from-column`, which takes it out
+  of the data) or by dividing units (`POST /study/:id/sets/:group/divide`).
 - `CHANGELOG.md` lists every change; `docs/api/` has the details.
 
 ## Before the update: look at the pilot's data

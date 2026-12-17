@@ -199,8 +199,8 @@ never which unit ids or which people.
 | Links | made by the first deploy (one per study), with their secrets and uses | no (server only) |
 
 **Role columns** (contracts `sets.ts`). Three set columns have a fixed name
-and meaning. They stand apart from the units' data: every unit field is
-data, whatever its name, and a set column is made from a field or on the
+and meaning. A set column is not unit data: it is uploaded as set cells
+(JSON objects), made from a field (which then leaves the data) or on the
 Units page (§6.4):
 
 | Column | Values | Used by |
@@ -319,9 +319,9 @@ warns); who the coders are still applies, e.g. a survey of a team.
 **A crowd's group sets** (contracts `groups.ts`; server `runtime/groups.ts`)
 divide the units into groups, to analyse or control for the units a coder
 gets. A group set is a set column of the units without a role (any field
-name): each value is a group, a unit can be in several groups, and a unit
-without a value is for every group. The researcher makes them from a
-column of the units (§6.4) or divides the units (§6.4, "Dividing units"). Only a crowd has group sets (`PUT` of a team's 400; a
+name): each set is a group, a unit can be in several groups, and a unit in
+none is for every group. The researcher makes them from a column of the
+units (§6.4) or divides the units (§6.4, "Dividing units"). Only a crowd has group sets (`PUT` of a team's 400; a
 deploy error `groups_in_team`).
 
 - A coder gets a group in each group set at their first unit block, so
@@ -587,10 +587,29 @@ set) is stored as a set group (`unit_sets`, `unit_set_members`, draft and
 reads it as one. Changing sets makes no new unit version. A set column is
 written whole (`PUT /study/:studyId/sets/:group`, `group` one of
 `coder_set`, `part_set`, `test_set`, or a crowd's group set by its name),
-or made from a unit field (`POST /study/:studyId/sets/:group/from-column`,
-`setsFromColumn`): each value names the unit's sets, `x`, `["x","y"]`, or
-`{"x": 3}` (with a position); `test_set` one of `overlap`, `practice`,
-`check`. The field stays data; the set never writes back to it.
+or per unit:
+
+- **Uploaded** with the units (`UnitCreate.sets`, server
+  `shared/uploadSets.ts`): each unit's **set cell**, a JSON object of set
+  names and the unit's position in each or null (`{"pre": 1}`,
+  `{"overlap": null}`, `{}`: in none; contracts `SetCellSchema`), replaces
+  the unit's sets in that column; the column's other units keep theirs.
+  Positions are stored as given, so an upload in batches keeps one order.
+  A team can upload its role columns, a crowd `part_set`, `test_set` and
+  the group sets it has (400 `unknown_set_column` otherwise); `coder_set`
+  only while the researchers assign the units (409 `not_assigning`). No
+  unit field holds a JSON object, so a CSV column of them is a set column
+  (the client's upload types it `set`). The data download's `units.csv`
+  has the deployed set columns as set cells: uploaded again, they make
+  the same sets.
+- **Made from a unit field** (`POST /study/:studyId/sets/:group/from-column`,
+  `setsFromColumn`): each value names the unit's sets, `x`, `["x","y"]`,
+  or `{"x": 3}` (with a position); `test_set` one of `overlap`,
+  `practice`, `check`. The field then leaves the units' data and the unit
+  fields: it is a set column only. Refused while the deployed or latest
+  design uses the field (409 `column_in_use`). A version holds only the
+  fields the deployed design uses (§8.4), so removing an unused field
+  makes no unit version.
 
 `coder_set` names coders of the study who sign in only: a coder set naming
 anyone else is refused, listing them (400 `unknown_coders`,

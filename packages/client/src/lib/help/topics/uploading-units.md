@@ -106,15 +106,23 @@ with a label and optionally a value and colour
 (`[{"label": "EU", "value": "eu", "color": "blue"}]`). JSON lists are
 recognized by themselves; choose `list` for a column of words with `;`.
 
-### Columns named like sets
+### Set columns
 
-Every column is data, whatever its name: `coder_set`, `part_set` and
-`test_set` are ordinary names. Sets (who codes which units, parts of the
-study, test units, a crowd's group sets) are made from the data
-afterwards, on the **Units** page: see
-[Sets from a column](sets.md#sets-from-a-column). After an upload with a
-column named like a set (`coder_set`, `part_set`, `test_set`, or a group
-set the study has), the **Units** page offers **Make sets from …** for it.
+A column of JSON objects is a **set column**, not data: each cell gives
+the unit's sets there, with its position in each or `null`
+(`{"pre": 1}`, `{"overlap": null}`, `{"a": null, "b": 2}`; empty or `{}`:
+in no set). Its type is **set column**, and its name one of the study's
+set columns: `coder_set` (a team that assigns its units), `part_set`,
+`test_set`, or a group set the study has (a crowd adds group sets on
+**Coders** first). It replaces the sets of the uploaded units in that
+column; other units keep theirs. A `units.csv` from the data download has
+its set columns so, and uploads again with the same sets. See
+[Sets](sets.md).
+
+A column of other values named like a set (`coder_set`, `part_set`, …)
+is data. After the upload **Units** offers **Make sets from …** for it,
+which turns it into a set column (see
+[Sets from a column](sets.md#sets-from-a-column)).
 
 ## Uploading more units later
 

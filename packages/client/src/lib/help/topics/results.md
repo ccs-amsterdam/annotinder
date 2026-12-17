@@ -23,8 +23,7 @@ _Include_ or _Leave out_, and for a participant id also _Hash_ (see
 | `annotations.csv`     | unit and coder                   | answers to annotation questions                         |
 | `sessions.csv`        | coder session                    | who, how far, and answers to survey questions           |
 | `coders.csv`          | coder                            | the study's coders: id, pseudo-ID, and what you chose  |
-| `units.csv`           | unit version                     | the units as coders saw them                            |
-| `sets.csv`            | unit and set                     | the study's sets: coder set, parts, test units, groups  |
+| `units.csv`           | unit version                     | the units as coders saw them, with their sets           |
 | `variables.csv`       | design version, question, option | the codebook: values and labels                         |
 | `designs/v<n>.json`   | design version                   | the whole design, with the AnnoTinder release it ran on |
 | `devices.csv`         | device                           | kind, browser, operating system                         |
@@ -180,12 +179,11 @@ through an API key only with **Read unit data** (`units:read`). Without
 it, `units.csv` has only the id columns (`unit_version_id`, `unit_id`,
 `hash`, `deployed`), so answers still join to their units.
 
-## sets.csv
-
-The study's [sets](sets.md), long: a row per unit per set, with
-`unit_id`, `set_column` (`coder_set`, `part_set`, `test_set` or a group
-set), `set` (for the coder set: the coder id) and `position` (the unit's
-place in an ordered set; empty otherwise). Join `units.csv` on `unit_id`.
+After the fields come the deployed [set columns](sets.md) (`coder_set`,
+`part_set`, `test_set`, group sets): per unit its sets there, with its
+place in an ordered set, e.g. `{"pre": 1}`, `{"overlap": null}` (no
+order), empty for none. A coder set names coders by coder id. Uploaded to
+a study, these columns give the same sets.
 
 `unit_assigned` in `annotations.csv` says whether the coder would get the
 unit now, the way the study gives out units: the unit is still in the

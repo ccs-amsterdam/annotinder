@@ -3,9 +3,9 @@ import { ResearcherApiError } from "../api/httpResearcherApi";
 import { groupSetNames } from "./setKinds";
 
 // Making a set column from a unit field (the Units page): each value of
-// the field a set (contracts `setsFromColumn`); the field stays as it is.
+// the field a set (contracts `setsFromColumn`); the field leaves the data.
 
-/** The set columns a field can be made into: those with a role and, in a crowd, its group sets. */
+/** The set columns a field can be made into, or an upload fill: those with a role and, in a crowd, its group sets. */
 export function setColumnChoices(groups: readonly SetGroupResponse[], crowd: boolean): string[] {
   // A crowd has no coder set; only a crowd has group sets
   return crowd ? [...ROLE_COLUMNS.filter((c) => c !== CODER_SET), ...groupSetNames(groups)] : [...ROLE_COLUMNS];

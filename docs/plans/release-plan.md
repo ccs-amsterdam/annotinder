@@ -12,10 +12,10 @@ in [pilot-upgrade-0.11.md](pilot-upgrade-0.11.md).
   security per study; the Coders page per kind (I assign them or divide
   automatically for a team; groups, the way units are divided and the
   links for a crowd); pseudo-IDs; coder details from the link.
-- **Units as data**: every uploaded column is data; sets made from a
-  column or by dividing units on the Units page (a filter, one dialog,
-  order and stratify); import assignments; `sets.csv` and `unit_assigned`
-  in the download; Random groups in a unit block; stop items for whom; a
+- **Units as data**: set columns uploaded as JSON objects, not data;
+  sets made from a column or by dividing units on the Units page (a
+  filter, one dialog, order and stratify); import assignments; set
+  columns in `units.csv` and `unit_assigned` in the download; Random groups in a unit block; stop items for whom; a
   coder's units in the order of their part, then groups, then coder set.
 - **Check units** (was gold): the kind recorded with each answer,
   right answers in a column of any name, practice messages as templates,

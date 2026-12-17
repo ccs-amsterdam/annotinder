@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { setCells, type AnnotationRow } from "@annotinder/contracts";
 import { assignAllColumns, columnTypes, csvToUnits, initialMapping, parseCsv } from "./csv";
+import { toCsv, unitsTable } from "./exportData";
 
 describe("parseCsv", () => {
   it("parses a simple CSV", () => {
@@ -203,6 +205,78 @@ describe("csvToUnits", () => {
       [{ column: 1, field: "t", type: "text" }],
     );
     expect(result.errors).toEqual(["Some rows have no id", "The id '1' occurs more than once in id"]);
+  });
+});
+
+describe("set columns", () => {
+  const headers = ["id", "text", "part_set", "arm"];
+  const rows = [
+    ["1", "a", '{"pre": 2}', '{"x": null}'],
+    ["2", "b", '{"pre": 1, "post": null}', ""],
+    ["3", "c", "", "{}"],
+  ];
+
+  it("takes a column of JSON objects as a set column: not data, each unit's cell in `sets`", () => {
+    const mapping = initialMapping(headers, rows, []);
+    expect(mapping.map((m) => [m.field, m.type])).toEqual([
+      ["", "number"],
+      ["", "text"],
+      ["part_set", "set"],
+      ["arm", "set"],
+    ]);
+    const chosen = assignAllColumns(headers, rows, mapping, [], 0);
+    const result = csvToUnits(headers, rows, 0, chosen, [], ["part_set", "test_set", "arm"]);
+    expect(result.errors).toEqual([]);
+    expect(result.fields).toEqual([{ name: "text", type: "text" }]);
+    expect(result.setColumns).toEqual(["part_set", "arm"]);
+    expect(result.units).toEqual([
+      { externalId: "1", data: { text: "a" }, sets: { part_set: { pre: 2 }, arm: { x: null } } },
+      { externalId: "2", data: { text: "b" }, sets: { part_set: { pre: 1, post: null }, arm: {} } },
+      { externalId: "3", data: { text: "c" }, sets: { part_set: {}, arm: {} } },
+    ]);
+  });
+
+  it("refuses a set column the study can't have, and objects that aren't set cells", () => {
+    const mapping = initialMapping(headers, rows, []);
+    expect(csvToUnits(headers, rows, 0, mapping, [], ["part_set", "test_set"]).errors).toEqual([
+      "arm: Not a set column of this study (part_set, test_set)",
+    ]);
+    const bad = [["1", "a", '{"pre": 0}', "{}"]];
+    expect(csvToUnits(headers, bad, 0, mapping, [], ["part_set", "arm"]).errors).toEqual([
+      `part_set: 1 value isn't a set cell ({"name": position or null}) ('{"pre": 0}')`,
+    ]);
+  });
+
+  it("reads back units.csv's set columns as the same sets", () => {
+    const groups = [
+      { name: "part_set", sets: [{ name: "pre", unitIds: [3, 1], ordered: true }] },
+      {
+        name: "coder_set",
+        sets: [
+          { name: "k7m2q9xt", unitIds: [1, 2], ordered: false },
+          { name: "p3x8", unitIds: [2], ordered: false },
+        ],
+      },
+    ];
+    const versions = [1, 2, 3].map((unitId) => ({
+      id: unitId + 10,
+      unitId,
+      externalId: `u${unitId}`,
+      hash: "h",
+      created: new Date(0),
+      data: { text: `t${unitId}` },
+    }));
+    const answers = versions.map((v) => ({ unitVersionId: v.id }) as AnnotationRow);
+    const csv = parseCsv(toCsv(unitsTable(versions, answers, [], groups)));
+    const idColumn = csv.headers.indexOf("unit_id");
+    const mapping = initialMapping(csv.headers, csv.rows, []);
+    const result = csvToUnits(csv.headers, csv.rows, idColumn, mapping, [], ["coder_set", "part_set"]);
+    expect(result.errors).toEqual([]);
+    for (const { name, sets } of groups) {
+      const cells = setCells(sets);
+      for (const unit of result.units)
+        expect(unit.sets?.[name]).toEqual(cells.get(Number(unit.externalId.slice(1))) ?? {});
+    }
   });
 });
 

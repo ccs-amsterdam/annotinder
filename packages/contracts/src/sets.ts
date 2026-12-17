@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { IdSchema, type ListItem, type UnitDataValue } from "./common.js";
 
-// A study's sets (docs/architecture.md §6), apart from the units' data: the
-// sets with a role (`coder_set`: who codes which units, `part_set`: parts
-// of the study, `test_set`: test units) and a crowd's group sets
-// (groups.ts), each stored as its sets (per set its units). A set is made
-// from the data (a column's values, `setsFromColumn`; a selection of units)
-// and then stands on its own: changing it never changes the data, and the
-// design never reads it.
+// A study's sets (docs/architecture.md §6.4), apart from the units' data:
+// the sets with a role (`coder_set`: who codes which units, `part_set`:
+// parts of the study, `test_set`: test units) and a crowd's group sets
+// (groups.ts), each stored as its sets (per set its units). A set column is
+// not a unit field: in a CSV its cells are set cells (`SetCell`), and a
+// field made into sets leaves the data (`setsFromColumn`). The design never
+// reads a set column.
 
 /** Who codes which units: the ids of the study's coders with a set. */
 export const CODER_SET = "coder_set";
@@ -91,9 +91,9 @@ export interface SetEntry {
 /**
  * The sets a unit's value in a column names: a text (`post`; a number or
  * true/false as written), a list field's items, or JSON in a text: `"post"`,
- * `["pre", "post"]` (several, no order) or `{"pre": 1, "post": 4}` (with the
- * unit's position in each). Empty: in no set. An error for a value that
- * can't name sets.
+ * `["pre", "post"]` (several, no order) or `{"pre": 1, "post": null}` (with
+ * the unit's position in each, or null). Empty: in no set. An error for a
+ * value that can't name sets.
  */
 export function setEntriesOf(value: UnitDataValue): SetEntry[] | { error: string } {
   if (value === null) return [];
@@ -122,9 +122,11 @@ function jsonEntries(json: unknown): SetEntry[] | { error: string } {
   }
   if (json && typeof json === "object") {
     const entries = Object.entries(json);
-    const bad = entries.find(([, p]) => !Number.isInteger(p) || (p as number) < 1);
+    const bad = entries.find(([, p]) => p !== null && (!Number.isInteger(p) || (p as number) < 1));
     if (bad) return { error: `${JSON.stringify(json)}: a position is a whole number from 1 (${bad[0]})` };
-    return checkedEntries(entries.map(([set, position]) => ({ set: set.trim(), position: position as number })));
+    return checkedEntries(
+      entries.map(([set, position]) => (position === null ? { set: set.trim() } : { set: set.trim(), position })),
+    );
   }
   return { error: `${JSON.stringify(json)}: not a set's name` };
 }
@@ -167,6 +169,34 @@ export function setsFromColumn(
     made.push({ name, unitIds: sorted.map((m) => m.unitId), ordered: placed > 0 });
   }
   return made;
+}
+
+/**
+ * A unit's cell in a set column (an upload's `UnitCreate.sets`, units.csv):
+ * per set it is in, its position there (from 1) or null. `{}`: in no set.
+ */
+export const SetCellSchema = z.record(SetNameSchema, z.number().int().min(1).nullable());
+export type SetCell = z.infer<typeof SetCellSchema>;
+
+/** A CSV cell as a set cell: empty, or a JSON object (`{"pre": 1}`); undefined if it isn't one. */
+export function parseSetCell(raw: string): SetCell | undefined {
+  const text = raw.trim();
+  if (text === "") return {};
+  if (!text.startsWith("{")) return undefined;
+  try {
+    const parsed = SetCellSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Each unit's cell in a column: its sets, with its position in an ordered set. Units in none are left out. */
+export function setCells(sets: readonly UnitSet[]): Map<number, SetCell> {
+  const cells = new Map<number, SetCell>();
+  for (const set of sets)
+    set.unitIds.forEach((id, i) => cells.set(id, { ...cells.get(id), [set.name]: set.ordered ? i + 1 : null }));
+  return cells;
 }
 
 /** Body of `POST /study/:studyId/sets/:column/from-column`: the unit field whose values become the sets. */

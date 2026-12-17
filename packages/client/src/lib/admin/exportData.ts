@@ -7,7 +7,9 @@ import {
   optionLabel,
   specialLabel,
   unitLoops,
+  setCells,
   type SetGroupResponse,
+  type UnitDataValue,
   type AnnotationRow,
   type CoderDeletion,
   type Device,
@@ -29,8 +31,8 @@ import { optionsOf } from "../design/variableOptions";
 // - annotations: a row per unit and coder, a column per question;
 // - sessions: a row per coder session, with its coder-level answers;
 // - coders: a row per coder of the study;
-// - units: the unit versions answers were given on (what coders saw);
-// - sets: the study's sets, long: a row per unit per set;
+// - units: the unit versions answers were given on (what coders saw), with
+//   the deployed set columns;
 // - variables: per design version, question and option its label;
 // - devices, timings, display changes, deleted coders, and optionally
 //   reset answers.
@@ -277,60 +279,51 @@ export function codersTable(
 /**
  * The unit versions answers were given on: a row per version (a unit
  * replaced after it was coded has several), with the fields as shown (none
- * in an export made without the units' data), and the reasons of the stop
- * items that hold for the unit (`stopped`, when any do). Join the annotations on
- * `unit_version_id`.
+ * in an export made without the units' data), each set column (`groups`:
+ * the deployed ones) as set cells (`{"pre": 1}`, as uploaded), and the
+ * reasons of the stop items that hold for the unit (`stopped`, when any
+ * do). Join the annotations on `unit_version_id`.
  */
 export function unitsTable(
   versions: ExportedUnitVersion[],
   annotations: AnnotationRow[],
   stops: UnitStop[] = [],
+  groups: SetGroupResponse[] = [],
 ): Table {
   const used = new Set(annotations.map((a) => a.unitVersionId));
   const coded = versions.filter((v) => used.has(v.id));
   const fields = [...new Set(coded.flatMap((v) => Object.keys(v.data ?? {})))];
+  const columns = groups.filter((g) => g.sets.length > 0).map((g) => ({ name: g.name, cells: setCells(g.sets) }));
   const stopped = stoppedReasons(stops);
   return {
-    headers: ["unit_version_id", "unit_id", "hash", "deployed", ...fields, ...(stops.length > 0 ? ["stopped"] : [])],
+    headers: [
+      "unit_version_id",
+      "unit_id",
+      "hash",
+      "deployed",
+      ...fields,
+      ...columns.map((c) => c.name),
+      ...(stops.length > 0 ? ["stopped"] : []),
+    ],
     rows: coded.map((v) => [
       String(v.id),
       v.externalId,
       v.hash,
       time(v.created),
-      // A list as JSON (as uploaded), so it reads back the same
-      ...fields.map((f) => {
-        const value = v.data?.[f];
-        return value === null || value === undefined
-          ? ""
-          : typeof value === "object"
-            ? JSON.stringify(value)
-            : String(value);
+      ...fields.map((f) => fieldCell(v.data?.[f])),
+      ...columns.map((c) => {
+        const cell = c.cells.get(v.unitId);
+        return cell ? JSON.stringify(cell) : "";
       }),
       ...(stops.length > 0 ? [stopped.get(v.unitId) ?? ""] : []),
     ]),
   };
 }
 
-/**
- * The study's sets, long: a row per unit per set, with the set column it
- * is in (`coder_set`, `part_set`, `test_set`, a group set) and the unit's
- * position in an ordered set. Units by their id (`units`: the export's
- * unit versions); units the export doesn't have are left out.
- */
-export function setsTable(groups: SetGroupResponse[], units: ExportedUnitVersion[]): Table {
-  const externalIds = new Map(units.map((u) => [u.unitId, u.externalId]));
-  return {
-    headers: ["unit_id", "set_column", "set", "position"],
-    rows: groups.flatMap((group) =>
-      group.sets.flatMap((set) =>
-        set.unitIds.flatMap((unitId, i) => {
-          const externalId = externalIds.get(unitId);
-          if (externalId === undefined) return [];
-          return [[externalId, group.name, set.name, set.ordered ? String(i + 1) : ""]];
-        }),
-      ),
-    ),
-  };
+/** A field's value as a cell: a list as JSON (as uploaded), so it reads back the same. */
+function fieldCell(value: UnitDataValue | undefined): string {
+  if (value === null || value === undefined) return "";
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 
 /** Per unit, the reasons it stopped: "done", with a group "done (arm=a)"; several joined with "; ". */

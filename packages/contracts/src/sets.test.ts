@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addToSets, roleColumnProblem, setEntriesOf, setsFromColumn, unitAssigned } from "./sets.js";
+import {
+  addToSets,
+  parseSetCell,
+  roleColumnProblem,
+  setCells,
+  setEntriesOf,
+  setsFromColumn,
+  unitAssigned,
+} from "./sets.js";
 
 describe("setsFromColumn", () => {
   const unit = (unitId: number, value: unknown) => ({ unitId, externalId: `u${unitId}`, value: value as never });
@@ -106,5 +114,31 @@ describe("unitAssigned", () => {
     const loss = { coder: "c1", groups: { framing: "loss" } };
     expect([1, 2, 3].map((id) => assigned(id, loss))).toEqual([false, true, true]);
     expect([1, 2, 3].map((id) => assigned(id, { coder: "c2", groups: {} }))).toEqual([true, true, true]);
+  });
+});
+
+describe("set cells", () => {
+  it("reads an empty cell or a JSON object of names and positions", () => {
+    expect(parseSetCell("")).toEqual({});
+    expect(parseSetCell(" {} ")).toEqual({});
+    expect(parseSetCell('{"experiment": null}')).toEqual({ experiment: null });
+    expect(parseSetCell('{"a": null, "b": 2}')).toEqual({ a: null, b: 2 });
+  });
+
+  it("is no set cell for other text, a list or bad names and positions", () => {
+    for (const raw of ["post", '["a"]', '{"a": 0}', '{"a": "1"}', '{"a;b": null}', "{not json"])
+      expect(parseSetCell(raw)).toBeUndefined();
+  });
+
+  it("gives each unit's cell, with positions in ordered sets", () => {
+    const cells = setCells([
+      { name: "a", unitIds: [2, 1], ordered: true },
+      { name: "b", unitIds: [1], ordered: false },
+    ]);
+    expect(Object.fromEntries(cells)).toEqual({ 1: { a: 2, b: null }, 2: { a: 1 } });
+  });
+
+  it("reads a cell's null as no position", () => {
+    expect(setEntriesOf('{"a": null, "b": 2}')).toEqual([{ set: "a" }, { set: "b", position: 2 }]);
   });
 });

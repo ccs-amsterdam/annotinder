@@ -12,18 +12,20 @@ import { useCsvMapping, type CsvMapping } from "./useCsvMapping";
 
 /**
  * The CSV part of an upload: the file, the id column, and per column
- * whether and as which field it is uploaded, with the checks and a
- * preview. `onResult`: the units it makes (with `errors` that block them),
- * or null without a file. Every column is data, whatever its name.
+ * whether and as which field or set column (of `setColumns`) it is
+ * uploaded, with the checks and a preview. `onResult`: the units it makes
+ * (with `errors` that block them), or null without a file.
  */
 export function CsvUnitsForm({
   studyFields,
+  setColumns,
   onResult,
 }: {
   studyFields: UnitField[];
+  setColumns: readonly string[];
   onResult: (result: CsvUnits | null) => void;
 }) {
-  const csv = useCsvMapping(studyFields);
+  const csv = useCsvMapping(studyFields, setColumns);
   const { result } = csv;
   useEffect(() => onResult(result), [result, onResult]);
 
@@ -44,7 +46,7 @@ export function CsvUnitsForm({
     <>
       <ChosenFile file={csv.csv} onClose={csv.closeFile} />
       <IdColumnChoice csv={csv} />
-      <ColumnsToUpload csv={csv} studyFields={studyFields} />
+      <ColumnsToUpload csv={csv} studyFields={studyFields} setColumns={setColumns} />
       {result.errors.length > 0 ? <UploadErrors errors={result.errors} /> : <UploadPreview result={result} />}
     </>
   );
@@ -76,8 +78,21 @@ function ChosenFile({ file, onClose }: { file: CsvFile; onClose: () => void }) {
 }
 
 /** The columns with how each is uploaded, and what the names mean. */
-function ColumnsToUpload({ csv, studyFields }: { csv: CsvMapping; studyFields: UnitField[] }) {
-  const mapped = new Set(csv.mapping.map((m) => m.field).filter(Boolean));
+function ColumnsToUpload({
+  csv,
+  studyFields,
+  setColumns,
+}: {
+  csv: CsvMapping;
+  studyFields: UnitField[];
+  setColumns: readonly string[];
+}) {
+  const mapped = new Set(
+    csv.mapping
+      .filter((m) => m.type !== "set")
+      .map((m) => m.field)
+      .filter(Boolean),
+  );
   const unmappedFields = studyFields.filter((f) => !mapped.has(f.name));
   return (
     <div className="flex flex-col gap-2">
@@ -97,6 +112,11 @@ function ColumnsToUpload({ csv, studyFields }: { csv: CsvMapping; studyFields: U
           <option key={f.name} value={f.name} />
         ))}
       </datalist>
+      <datalist id="set-column-names">
+        {setColumns.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
       <ColumnsTable csv={csv} studyFields={studyFields} />
       {unmappedFields.length > 0 && (
         <p className="text-xs text-amber-600 dark:text-amber-400">
@@ -105,8 +125,9 @@ function ColumnsToUpload({ csv, studyFields }: { csv: CsvMapping; studyFields: U
       )}
       <p className="text-[11px] text-muted-foreground">
         Field names: letters, digits and _, so a design can show them as <code>$unit.name</code>. A column named like a
-        field of this study is uploaded as that field, with its type. Every column is data, whatever its name: sets (who
-        codes which units, parts, groups) are made from a column afterwards, on the Units page.
+        field of this study is uploaded as that field, with its type. A column of JSON objects, such as{" "}
+        <code>{'{"pre": 1}'}</code>, is a set column ({setColumns.join(", ")}): it sets each unit&apos;s sets there and
+        is not unit data.
       </p>
     </div>
   );
@@ -125,7 +146,7 @@ function UploadErrors({ errors }: { errors: string[] }) {
   );
 }
 
-/** The fields the units will have, and the first units. */
+/** The fields the units will have, the set columns, and the first units. */
 function UploadPreview({ result }: { result: CsvUnits }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -135,6 +156,12 @@ function UploadPreview({ result }: { result: CsvUnits }) {
           <FieldBadge key={f.name} field={f} />
         ))}
       </div>
+      {result.setColumns.length > 0 && (
+        <p className="text-sm">
+          <span className="text-muted-foreground">Set columns:</span>{" "}
+          <span className="font-mono">{result.setColumns.join(", ")}</span>
+        </p>
+      )}
       <PreviewRows fields={result.fields} units={result.units.slice(0, 5)} />
     </div>
   );

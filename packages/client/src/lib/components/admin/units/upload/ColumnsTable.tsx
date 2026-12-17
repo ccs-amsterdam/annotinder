@@ -1,6 +1,6 @@
-import { UNIT_FIELD_TYPES, type UnitField, type UnitFieldType } from "@annotinder/contracts";
+import type { UnitField } from "@annotinder/contracts";
 import { AlertCircle, Check } from "lucide-react";
-import type { ColumnMapping } from "../../../../admin/csv";
+import { COLUMN_TYPES, type ColumnMapping, type ColumnType } from "../../../../admin/csv";
 import { Input } from "@/components/ui/input";
 import type { CsvMapping } from "./useCsvMapping";
 import { selectClass } from "@/components/ui/select-class";
@@ -36,7 +36,7 @@ export function IdColumnChoice({ csv }: { csv: CsvMapping }) {
   );
 }
 
-/** The file's columns: per column a few values, as which field it is uploaded, and its type. */
+/** The file's columns: per column a few values, as which field (or set column) it is uploaded, and its type. */
 export function ColumnsTable({ csv, studyFields }: { csv: CsvMapping; studyFields: UnitField[] }) {
   const file = csv.csv;
   if (!file) return null;
@@ -47,7 +47,7 @@ export function ColumnsTable({ csv, studyFields }: { csv: CsvMapping; studyField
           <tr className="border-b bg-muted/50 text-left text-muted-foreground">
             <th className="p-1.5 font-medium">Column</th>
             <th className="p-1.5 font-medium">Values</th>
-            <th className="p-1.5 font-medium">Upload as field</th>
+            <th className="p-1.5 font-medium">Upload as</th>
             <th className="p-1.5 font-medium">Type</th>
             <th className="p-1.5 font-medium" />
           </tr>
@@ -59,7 +59,7 @@ export function ColumnsTable({ csv, studyFields }: { csv: CsvMapping; studyField
               header={file.headers[m.column]}
               samples={file.rows.slice(0, 3).map((r) => r[m.column] ?? "")}
               mapping={m}
-              existing={studyFields.find((f) => f.name === m.field)}
+              existing={m.type === "set" ? undefined : studyFields.find((f) => f.name === m.field)}
               isId={m.column === csv.idColumn}
               problem={csv.problems[i]}
               onChange={(next) => csv.setColumn(m.column, next)}
@@ -101,7 +101,7 @@ function ColumnRow(props: ColumnRowProps) {
   );
 }
 
-/** What the column is uploaded as: the units' id, or a field by its name (one of the study's, or a new one). */
+/** What the column is uploaded as: the units' id, a field by its name (one of the study's, or a new one), or a set column. */
 function UploadAs({ header, mapping, isId, onChange }: ColumnRowProps) {
   if (isId)
     return (
@@ -111,7 +111,7 @@ function UploadAs({ header, mapping, isId, onChange }: ColumnRowProps) {
     );
   return (
     <Input
-      list="unit-field-names"
+      list={mapping.type === "set" ? "set-column-names" : "unit-field-names"}
       aria-label={`Field of ${header}`}
       className="h-8 w-44 text-xs"
       placeholder="not uploaded"
@@ -137,11 +137,11 @@ function ColumnType({ header, mapping, existing, onChange }: ColumnRowProps) {
       aria-label={`Type of ${header}`}
       className={selectClass}
       value={mapping.type}
-      onChange={(e) => onChange({ type: e.target.value as UnitFieldType })}
+      onChange={(e) => onChange({ type: e.target.value as ColumnType })}
     >
-      {UNIT_FIELD_TYPES.map((t) => (
+      {COLUMN_TYPES.map((t) => (
         <option key={t} value={t}>
-          {fieldTypeLabel(t)}
+          {t === "set" ? "set column" : fieldTypeLabel(t)}
         </option>
       ))}
     </select>

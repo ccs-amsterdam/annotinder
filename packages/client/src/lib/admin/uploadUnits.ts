@@ -59,15 +59,20 @@ export function withRandomIds(csv: CsvFile): CsvFile {
   return { ...csv, headers: [header, ...csv.headers], rows: csv.rows.map((row, i) => [ids[i], ...row]) };
 }
 
-/** What a CSV makes with its columns uploaded so: the units, and the errors that block the upload. `idColumn` -1: none chosen. */
+/**
+ * What a CSV makes with its columns uploaded so: the units, and the errors
+ * that block the upload. `idColumn` -1: none chosen; `setColumns`: the set
+ * columns the study can have.
+ */
 export function csvUpload(
   csv: CsvFile,
   idColumn: number,
   mapping: ColumnMapping[],
   studyFields: UnitField[],
+  setColumns: readonly string[] = [],
 ): CsvUnits {
-  if (idColumn < 0) return { fields: [], uploaded: [], units: [], errors: [NO_ID_COLUMN] };
-  return csvToUnits(csv.headers, csv.rows, idColumn, mapping, studyFields);
+  if (idColumn < 0) return { fields: [], uploaded: [], setColumns: [], units: [], errors: [NO_ID_COLUMN] };
+  return csvToUnits(csv.headers, csv.rows, idColumn, mapping, studyFields, setColumns);
 }
 
 /** The most units per `POST /units`. */

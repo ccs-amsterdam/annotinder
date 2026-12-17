@@ -122,7 +122,10 @@ the same JSON as the editor's JSON view.
 The rules of [uploading a CSV](uploading-units.md) apply: the first upload
 sets the fields and types; later uploads give every field a value (`null`
 for empty). Existing ids need `"overwrite": true`, coded ones also
-`"overwriteCoded": true`. Units and sets are drafts until deployed.
+`"overwriteCoded": true`. A unit's `"sets"` gives its sets per set column,
+as a CSV's set column does: `"sets": { "part_set": { "pre": 1 } }` (see
+[Set columns](uploading-units.md#set-columns)). Units and sets are drafts
+until deployed.
 
 In R, with httr2:
 
@@ -162,8 +165,8 @@ with `POST /study/<id>/coders` and
 `coder` id; a coder set that names anyone else is refused.
 `POST /study/<id>/sets/<column>/from-column` makes the sets from a field of
 the units instead, each value a set (as
-[Sets from a column](sets.md#sets-from-a-column)); a coder set's values may be
-email addresses. Every other
+[Sets from a column](sets.md#sets-from-a-column)); the field then leaves the
+units' data. A coder set's values may be email addresses. Every other
 endpoint names coders by that id too: `GET /study/<id>/coders?details=true`
 gives their names (and addresses and participant ids) to join on.
 

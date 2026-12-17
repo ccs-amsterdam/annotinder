@@ -29,6 +29,14 @@ export async function draftDistribution(db: Db, studyId: number): Promise<Distri
   return study.distribution ?? defaultDistribution(study.kind);
 }
 
+/** The draft distribution; 409 unless it says the researchers assign the units (mode `own`). */
+export async function requireAssigning(db: Db, studyId: number): Promise<Distribution> {
+  const distribution = await draftDistribution(db, studyId);
+  if (distribution.mode !== "own")
+    throw new HttpError(409, "Units are divided automatically: choose “I assign them” first", "not_assigning");
+  return distribution;
+}
+
 /** The deployed distribution (null: not deployed). */
 async function deployedDistribution(db: Db, studyId: number): Promise<Distribution | null> {
   const [deployed] = await db

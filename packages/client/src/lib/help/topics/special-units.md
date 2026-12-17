@@ -27,8 +27,8 @@ practice and check units are under their kind.
 
 ## Write them in your units
 
-A column with each unit's test set (`overlap`, `practice`, `check`; made
-into the test set with [Sets from a column](sets.md#sets-from-a-column)),
+A `test_set` column with each unit's test set (`{"practice": null}`; see
+[Set columns](uploading-units.md#set-columns)),
 plus a column with the right answers of each checked question, of any
 name. The unit block names the column per question (see
 [Practice units](#practice-units) and [Check units](#check-units)). A

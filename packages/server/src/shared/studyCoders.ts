@@ -75,6 +75,24 @@ export function signInCoders(
     .orderBy(asc(coders.created), asc(coders.coder));
 }
 
+/**
+ * The id of the study's coder who signs in that a value names: by id, or
+ * by email address (ignoring case) only for who may see coders' details
+ * (`byEmail`): a coder set would tell others which coder has an address.
+ */
+export async function coderIdsOf(
+  db: Db,
+  studyId: number,
+  byEmail: boolean,
+): Promise<(value: string) => string | undefined> {
+  const ids = new Map<string, string>();
+  for (const c of await signInCoders(db, studyId)) {
+    ids.set(c.coder, c.coder);
+    if (byEmail && c.email) ids.set(c.email.toLowerCase(), c.coder);
+  }
+  return (value) => ids.get(value) ?? ids.get(value.toLowerCase());
+}
+
 /** One at a time per study: creating coders and changing their names or addresses check what is there, then write. */
 const lockCoders = (db: Db, studyId: number) => advisoryLock(db, `coders:${studyId}`);
 

@@ -345,10 +345,11 @@ export function useCreateUnitsMutation(client: ResearcherApi) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: UnitsCreateBody) => client.createUnits(body),
-    // New fields go into the design: possibly a new draft design version
+    // New fields go into the design: possibly a new draft design version; set columns into the sets
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: keys.units(client.studyId) }),
+        queryClient.invalidateQueries({ queryKey: keys.sets(client.studyId) }),
         queryClient.invalidateQueries({ queryKey: keys.coders(client.studyId) }),
         queryClient.invalidateQueries({ queryKey: keys.designVersions(client.studyId) }),
         queryClient.invalidateQueries({ queryKey: keys.pending(client.studyId) }),
@@ -411,9 +412,16 @@ export function usePutSetGroupMutation(
 export function usePutSetGroupFromColumnMutation(
   client: ResearcherApi,
 ): UseMutationResult<SetGroupResponse, Error, { group: string; column: string }> {
-  return useSetGroupMutation(client, ({ group, column }: { group: string; column: string }) =>
-    client.putSetGroupFromColumn(group, column),
-  );
+  const queryClient = useQueryClient();
+  return useSetGroupMutation(client, async ({ group, column }: { group: string; column: string }) => {
+    const made = await client.putSetGroupFromColumn(group, column);
+    // The column leaves the units' data and fields (and the design's draft)
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: keys.units(client.studyId) }),
+      queryClient.invalidateQueries({ queryKey: keys.designVersions(client.studyId) }),
+    ]);
+    return made;
+  });
 }
 
 /** Divides units over a column's sets or the coder set's coders (the Units page's one dialog). */

@@ -2,13 +2,13 @@
 title: Coder, group and part sets
 section: Units and distribution
 order: 2
-summary: The study's sets - who codes each unit (coder_set), parts of the study (part_set), test units (test_set) and a crowd's unit groups (group sets) - made from a column of the units or in AnnoTinder.
+summary: The study's sets - who codes each unit (coder_set), parts of the study (part_set), test units (test_set) and a crowd's unit groups (group sets) - uploaded, made from a column of the units or in AnnoTinder.
 ---
 
 A study's **sets** say which units go where: who codes each unit, the
 parts of the study, the test units, and in a crowd its
-[unit groups](coders-and-progress.md#unit-groups). They are kept apart
-from the units' data: made from it, then on their own.
+[unit groups](coders-and-progress.md#unit-groups). A set column is not
+part of the units' data, and the design doesn't read it.
 
 | Set column  | Label     | Says                                                    | Used by                                                                                 |
 | ----------- | --------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -22,14 +22,20 @@ a unit in none of its groups is for every group.
 Without them every coder gets all units. Each value of a set column is a
 **set**: its units.
 
+## Uploading them
+
+Upload a set column with the units: a column of JSON objects such as
+`{"pre": 1}` or `{"overlap": null}` (see
+[Uploading units](uploading-units.md#set-columns)). The data download's
+`units.csv` has the set columns so.
+
 ## Sets from a column
 
-Every column you upload is data, also one named `coder_set` (see
-[Uploading units](uploading-units.md)). To make sets from a column:
-**Create special set…** on **Units** → **From a column**, choose the
-column and the set column it makes (a crowd can name a new group set),
-then **Make the sets**. After an upload with a column named like a set
-column, **Units** offers **Make sets from …** for it.
+To make sets from a column of the units' data: **Create special set…** on
+**Units** → **From a column**, choose the column and the set column it
+makes (a crowd can name a new group set), then **Make the sets**. After an
+upload with a column named like a set column, **Units** offers **Make sets
+from …** for it.
 
 Each value becomes a set. A cell can hold several sets, in JSON:
 
@@ -46,10 +52,10 @@ units. `test_set` takes one of `overlap`, `practice` or `check` per unit.
 Set names can't contain `;` or `#`. Making the sets again replaces what the
 set column had.
 
-The sets stand on their own: changing a set never changes the column, and
-the column never changes the sets. If they no longer match, that is your
-choice. A design never reads sets: what should change how a unit is shown
-belongs in the units' data.
+The column then leaves the units' data: it is a set column only, and
+changing its sets changes the column. A design never reads sets, so a
+column the design uses can't be made into sets: remove it from the design
+first. What should change how a unit is shown belongs in the units' data.
 
 For a coder set, each value is looked up as an email address of your
 coders who sign in (ignoring capitals), then as a coder id (as in a
@@ -101,8 +107,8 @@ overwrites it, after asking.
 
 New units are in no set. The upload asks per set column: leave them out,
 spread them over its sets, or make new sets (not for a coder set: new
-coders are added on **Coders**). Test units stay as they are. Or make the
-sets from a column again.
+coders are added on **Coders**). Test units stay as they are. Or upload
+set columns with them.
 
 Coders with a set keep their session: once you deploy the units, they pick up
 their new units on their next visit, and are told how many (the message is

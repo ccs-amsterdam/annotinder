@@ -10,7 +10,7 @@ import type { Db } from "../db/index.js";
 import type { Server, Env } from "../context.js";
 import { requireStudyUser } from "./auth.js";
 import { deleteSetGroup, groupInUse, listSetGroups, putSetGroup, putSetGroupFromColumn } from "../shared/sets.js";
-import { signInCoders } from "../shared/studyCoders.js";
+import { coderIdsOf } from "../shared/studyCoders.js";
 import { parseJson } from "../shared/request.js";
 import { changeTestUnits } from "../shared/coderAssignment.js";
 import { divideUnitsInto } from "../shared/divideUnits.js";
@@ -39,12 +39,12 @@ export function sets(server: Server): Hono<Env> {
     return c.json(stored);
   });
 
-  // Each value of a unit field a set; the field stays as it is
+  // Each value of a unit field a set; the field leaves the units' data
   app.post("/study/:studyId/sets/:group/from-column", requireStudyUser(server, "WRITE", UNIT_DATA_WRITE), async (c) => {
     const { column } = await parseJson(c, SetsFromColumnSchema);
     const studyId = c.get("studyId");
     const group = c.req.param("group")!;
-    const coderIdOf = await coderIds(db, studyId, maySeeCoderDetails(c));
+    const coderIdOf = await coderIdsOf(db, studyId, maySeeCoderDetails(c));
     await db.transaction((tx) =>
       whenTestUnits(tx, studyId, group, () => putSetGroupFromColumn(tx, studyId, group, column, coderIdOf)),
     );
@@ -79,18 +79,3 @@ export function sets(server: Server): Hono<Env> {
 /** A change to a column: through `changeTestUnits` for `test_set` (former test units keep their coders). */
 const whenTestUnits = <T>(db: Db, studyId: number, group: string, change: () => Promise<T>) =>
   group === TEST_SET ? changeTestUnits(db, studyId, change) : change();
-
-/**
- * The id of the study's coder who signs in that a value names: by id, or
- * by email address (ignoring case) only for who may see coders' details
- * (`byEmail`): the coder set would tell others which coder has an address.
- */
-async function coderIds(db: Db, studyId: number, byEmail: boolean): Promise<(value: string) => string | undefined> {
-  const coders = await signInCoders(db, studyId);
-  const ids = new Map<string, string>();
-  for (const c of coders) {
-    ids.set(c.coder, c.coder);
-    if (byEmail && c.email) ids.set(c.email.toLowerCase(), c.coder);
-  }
-  return (value) => ids.get(value) ?? ids.get(value.toLowerCase());
-}

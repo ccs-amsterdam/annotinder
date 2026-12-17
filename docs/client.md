@@ -1265,8 +1265,10 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `admin/csv.ts`, the mapping in `admin/uploadUnits.ts`): pick the id column
   (`idColumnOf` picks `id`, `externalid` or `external_id`; **Make random ids**
   adds an `id` column of random ids), which columns to upload as which field,
-  and their types (inferred and checked, `inferFieldType`). Every column is
-  data, whatever its name.
+  and their types (inferred and checked, `inferFieldType`). A column of
+  JSON objects is a set column (type `set`, `admin/csv.ts`): its cells
+  (contracts `parseSetCell`) go in the units' `sets`, never in their data,
+  and it must be a set column the study can have (`setColumnChoices`).
   The parser reads commas, or semicolons when the first line has semicolons
   and no comma, and says what the researcher should know about how the file
   was read (`hints`: read as semicolons, a quote never closed, rows with
@@ -1277,8 +1279,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   the sets from it (`setLikeFields`, `units/SetColumnsOffer.tsx`).
   **Create special set…** → **From a column** (`units/SetsFromColumn.tsx`,
   `admin/setsFromColumn.ts`) makes a set column from a field: the server
-  reads each value as sets (`setEntriesOf` in contracts `sets.ts`) and
-  replaces the set column; a coder set's values are coder ids or email
+  reads each value as sets (`setEntriesOf` in contracts `sets.ts`),
+  replaces the set column and takes the field out of the units' data (not
+  while the design uses it); a coder set's values are coder ids or email
   addresses of coders who sign in. Values that name nobody come back as
   `unknown_coders`, and the form offers to add them
   (`units/AddUnknownCoders.tsx`: by address, checked as Add coders checks
@@ -1533,10 +1536,10 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   - `coders.csv`: the study's coders, also ones who haven't started (coder id,
     kind, pseudo-ID, and the details chosen: name, email address,
     participant id or its hash, `participant_id_hash`);
-  - `units.csv`: the unit versions answered (`architecture.md` §8.4);
-  - `sets.csv`: a row per unit per set (`unit_id`, `set_column`, `set`,
-    `position`); `annotations.csv`'s `unit_assigned` is false for the rows
-    in the export's `unassigned.jsonl`;
+  - `units.csv`: the unit versions answered (`architecture.md` §8.4), with
+    the deployed set columns as set cells (`{"pre": 1}`), so the file
+    uploads again with the same sets; `annotations.csv`'s `unit_assigned`
+    is false for the rows in the export's `unassigned.jsonl`;
   - `variables.csv`: labels per design version, question and option;
   - `devices.csv`, `timings.csv`, `deleted_coders.csv` (`coder-identity.md`
     §4, §10, §8), `display_changes.csv`, `README.txt`, optionally

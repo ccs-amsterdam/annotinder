@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
 import { lockUnits } from "../db/locks.js";
 import { units } from "../db/schema/index.js";
-import { draftDistribution } from "./distribution.js";
+import { requireAssigning } from "./distribution.js";
 import { HttpError } from "./http.js";
 import { putSetGroup } from "./sets.js";
 import { signInCoders } from "./studyCoders.js";
@@ -65,8 +65,7 @@ function coderSet(coder: string, rows: { unitId: number; order?: number }[]): Un
 
 /** Replaces the draft's coder set with the rows' assignments. Run it in a transaction. */
 export async function importAssignments(db: Db, studyId: number, rows: readonly AssignmentRow[]): Promise<void> {
-  if ((await draftDistribution(db, studyId)).mode !== "own")
-    throw new HttpError(409, "Units are divided automatically: choose “I assign them” first", "not_assigning");
+  await requireAssigning(db, studyId);
   await lockUnits(db, studyId, "write");
   const assigned = await assignedOf(db, studyId, rows);
   await putSetGroup(

@@ -78,15 +78,14 @@ units.csv        The units as deployed, a row per version: a unit replaced
                  A version holds the fields the deployed design used (what
                  coders saw, and right answers). Join annotations on
                  unit_version_id.
+                 Then the deployed set columns (coder_set, part_set,
+                 test_set, a group set): per unit its sets there, as
+                 {"set": position} (null: an unordered set), e.g.
+                 {"pre": 1} or {"overlap": null}; empty: in none. Upload
+                 the file to a study and these columns set the same sets.
                  stopped: the reasons of the "Stop this unit" items that
                  hold for the unit (with their group, if they count per
                  group).
-sets.csv         The study's sets, a row per unit per set: the unit's id
-                 (unit_id), the set column (set_column: coder_set, part_set,
-                 test_set or a group set), the set (a coder set's: the
-                 coder id; test_set's: overlap, practice or check), and the
-                 unit's position in the set if the set is ordered
-                 (position). Join units on unit_id.
 variables.csv    Per design version (design_version), question and option: the
                  unit loop it is in (loop: the loop's id, the same in every
                  design version; loop_label; empty outside loops), the question text,
