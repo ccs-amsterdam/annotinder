@@ -12,7 +12,7 @@ balanced; a URL parameter of the link can set it instead.
 
 ## Adding Random groups
 
-1. In a coder block: **+** → **Random groups**.
+1. In a coder block, a row's menu (**⋯**): **New item** → a place → **Random groups**.
 2. **Item Name**, e.g. `framing` (used as `$var.framing`).
 3. **Assigned**: **Balanced** (equal groups) or **At random**
    (independent, as most experiments assume; optionally weighted).

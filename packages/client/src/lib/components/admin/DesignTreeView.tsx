@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type MouseEvent } from "react";
 import { useFlip } from "../../hooks/useFlip";
-import { AlertCircle, ArrowDown, ArrowUp, CornerDownLeft, Flag, Move, Trash2 } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, Flag, Trash2 } from "lucide-react";
 import { sessionItem, type DesignIssue, type DesignItem, type TopLevelItem } from "@annotinder/contracts";
 import {
-  addPositions,
   canMoveAllTo,
+  dropInto,
   dropPosition,
   isInSelection,
   levelMoves,
@@ -12,22 +12,24 @@ import {
   topmostSelected,
   type TreePosition,
 } from "../../design/itemEdit";
-import { findItem, flattenTree, isBlock, isElse, issueIsAbout } from "../../codebook/tree";
+import { flattenTree, isBlock, isElse, issueIsAbout } from "../../codebook/tree";
 import type { StudyUnits } from "../../design/unitKinds";
-import { Button } from "@/components/ui/button";
 import { DesignTreeProvider, useDesignTree, type DesignTreeState } from "./designTree/context";
 import { MainLine } from "./designTree/TreeList";
 import { Knot, TreeRow } from "./designTree/TreeRow";
 import { ITEM_TYPES } from "./designTree/itemTypes";
+import { AddItemMenu } from "./designTree/AddItemMenu";
+import { MENU_GROUPS, useStartMenuEntries } from "./designTree/rowMenuEntries";
 import { kindBrief } from "../../admin/studyKind";
 import { useStudyWho } from "./session/studyWho";
 import { useSessionTab } from "./session/sessionTab";
-import { rowTitle } from "./designTree/rowLabels";
 import { useBlockFolds } from "./designTree/useBlockFolds";
-import { getItemKey, STUDY_END_KEY, type ItemType } from "./designTree/utils";
+import { getItemKey, insertableTypesAt, STUDY_END_KEY, type ItemType } from "./designTree/utils";
 import type { ListAction } from "../lists/listAction";
 import { useDragMove } from "../lists/moving";
+import { RowMenu } from "../lists/RowMenu";
 import { SelectionBar } from "../lists/SelectionBar";
+import { useRowMenu } from "../lists/useRowMenu";
 import { useSelection } from "../lists/useSelection";
 import { cn } from "cn";
 
@@ -61,27 +63,29 @@ const DRAG_TYPE = "application/x-annotinder-item";
  * blocks), each a card on the main line that folds to one line with its
  * summary; a study opens with them folded (`useBlockFolds`).
  *
- * - Adding: "Add a block" between blocks and at the end; in a block, each
- *   row's + (on hover) adds below it what fits there. Where "below" is
- *   ambiguous (the last item of a branch: inside or after it) its menu
- *   asks where first.
  * - An item's menu (its ⋯, a right-click, Shift+F10): Move up and Move
- *   down at its own level, Move… and Delete…. Its drag handle drops it in
- *   another item's place. An item moves within its block or into another
- *   block of the same kind; blocks move whole (`canMoveItemTo`).
- * - Selecting items (a container brings its children): Delete… in the bar
- *   above the tree for all of them.
- * - Move… : each row's + becomes "move below this item" (asking where if
- *   ambiguous, like adding), on rows where the item may go, and for a
- *   block "Move here" between the blocks; nothing else in the tree changes.
+ *   down at its own level; New block (a block's) or New item, above, below
+ *   or inside it, each a submenu of the types that fit there
+ *   (`rowMenuEntries.ts`); Delete…. Its drag handle drops it in another
+ *   item's place, or inside a container (onto a block, an "otherwise" row
+ *   or the lower half of a branch's row: at its end, the row marked;
+ *   `dropPosition`). An item moves within its block or into another block
+ *   of the same kind; blocks move whole (`canMoveItemTo`).
+ * - The Start row: "Create block" (at the end), and its menu New block at
+ *   the start or the end.
+ * - Selecting items, without checkboxes (`useSelection`'s `byClick`):
+ *   Ctrl- or Cmd-click adds one, Shift-click a range, Space on a focused
+ *   row; a selected row is marked, a container brings its children. A plain
+ *   click on an item, a click on the tree's empty space and Esc end it.
+ *   Delete… in the bar above the tree for all of them.
  *
  * Components (in ./designTree):
- * - TreeList     the main line, a block's card, a branch's list of items
- * - AddBlockRow  "Add a block" (or "Move here") between the blocks
- * - TreeItemRow  an item row: item, checkbox, drag handle, +, menu; a block's folds
- * - TreeRow      shared fixed-height row layout: the lines (rails), insertion line
- * - itemTypes    how each item type looks (classes to tune)
- * - AddItemMenu  "+" button: where (if ambiguous), then item type; or where to move
+ * - TreeList        the main line, a block's card, a branch's list of items
+ * - TreeItemRow     an item row: item, drag handle, menu; a block's folds
+ * - rowMenuEntries  what a row's menu (and the Start row's) offers
+ * - TreeRow         shared fixed-height row layout: the lines (rails), insertion line
+ * - itemTypes       how each item type looks (classes to tune)
+ * - AddItemMenu     the "Create block" button: the block's type
  */
 export function DesignTreeView({
   items,
@@ -104,34 +108,36 @@ export function DesignTreeView({
         .map(getItemKey),
     [items],
   );
-  const selection = useSelection(keys);
+  const selection = useSelection(keys, { byClick: true });
   const folds = useBlockFolds(items, studyId, selected);
-  // The item being moved (picked in its menu), while it still exists (undo can remove it)
-  const [movingKey, setMoving] = useState<string | null>(null);
-  const moving = movingKey !== null && findItem(items, movingKey) ? movingKey : null;
   const [addPreview, setPreview] = useState<TreePosition[]>([]);
   // Moved items glide to their new place
   const list = useRef<HTMLDivElement>(null);
   useFlip(list);
-  useStopMovingOnEscape(moving !== null, () => setMoving(null));
 
   // Selected items not inside another selected one
   const ticked = topmostSelected(items, new Set(selection.selected));
-  const moved = moving ? [moving] : [];
   const canMove = (sources: string[], position: TreePosition) =>
     canMoveAllTo(items, sources, position) && moveChanges(items, sources, position);
   const drag = useDragMove<string>(
     DRAG_TYPE,
-    (from, onto) => onMove([from], dropPosition(items, from, onto)),
-    (from, onto) => canMove([from], dropPosition(items, from, onto)),
+    (from, onto, half) => onMove([from], dropPosition(items, from, onto, half)),
+    (from, onto, half) => canMove([from], dropPosition(items, from, onto, half)),
   );
 
   const actions = (key: string): ListAction[] => {
     const { up, down } = levelMoves(items, key);
+    const group = MENU_GROUPS.move;
     return [
-      { label: "Move up", icon: ArrowUp, disabled: !up, onSelect: () => up && onMove([key], up) },
-      { label: "Move down", icon: ArrowDown, disabled: !down, onSelect: () => down && onMove([key], down) },
-      { label: "Move…", icon: Move, onSelect: () => setMoving(key) },
+      { group, inline: true, label: "Move up", icon: ArrowUp, disabled: !up, onSelect: () => up && onMove([key], up) },
+      {
+        group,
+        inline: true,
+        label: "Move down",
+        icon: ArrowDown,
+        disabled: !down,
+        onSelect: () => down && onMove([key], down),
+      },
       { label: "Delete…", icon: Trash2, destructive: true, onSelect: () => onDelete([key]) },
     ];
   };
@@ -150,24 +156,15 @@ export function DesignTreeView({
     actions,
     drag,
 
-    addPositions: (key) => addPositions(items, key),
     addElse: onAddElse,
     addAt: (position, type) => {
       setPreview([]);
       onAdd(position, type);
     },
 
-    moving: moving !== null,
-    isMoving: (key) => moving !== null && isInSelection(items, new Set(moved), key),
-    canMoveTo: (position) => canMove(moved, position),
-    moveTo: (position) => {
-      onMove(moved, position);
-      setPreview([]);
-      setMoving(null);
-    },
-
     // While dragging: where the item would go
-    preview: drag.dragging && drag.over ? [dropPosition(items, drag.dragging, drag.over)] : addPreview,
+    preview: drag.dragging && drag.over ? [dropPosition(items, drag.dragging, drag.over, drag.half)] : addPreview,
+    dropInto: drag.dragging && drag.over ? dropInto(items, drag.dragging, drag.over, drag.half) : null,
     setPreview,
 
     folds,
@@ -179,17 +176,14 @@ export function DesignTreeView({
 
   return (
     <DesignTreeProvider value={state}>
-      {/* One bar, always there, so the tree doesn't move: empty; with items selected, their actions; while moving, where to */}
+      {/* The bar always takes its room, so the tree doesn't move when a selection begins or ends */}
       {!readOnly && (
-        <div className="sticky top-0 z-30 flex min-h-9 flex-col justify-center bg-card px-1 pb-1 text-xs text-muted-foreground">
-          {moving ? (
-            <MovingBar items={items} moving={moving} onCancel={() => setMoving(null)} />
-          ) : (
-            <SelectionBar count={ticked.length} actions={selectedActions} onClear={selection.clear} />
-          )}
+        <div className="sticky top-0 z-30 bg-card px-1 pb-1 text-muted-foreground">
+          <SelectionBar count={ticked.length} actions={selectedActions} onClear={selection.clear} />
         </div>
       )}
-      <div ref={list} className="flex flex-col px-1.5 pt-1 pb-3">
+      {/* A click on the tree's empty space (not on a row) ends a selection */}
+      <div ref={list} className="flex flex-col px-1.5 pt-1 pb-3" onClick={(e) => clearOnEmptySpace(e, selection.clear)}>
         <StartRow items={items} selected={selected} onSelect={onSelect} />
         {!items.some(isBlock) && !readOnly && (
           <p className="px-3 py-2 text-sm text-muted-foreground">
@@ -204,47 +198,18 @@ export function DesignTreeView({
   );
 }
 
-/** While an item is moved: where to click, and Cancel. */
-function MovingBar({ items, moving, onCancel }: { items: TopLevelItem[]; moving: string; onCancel: () => void }) {
-  const item = findItem(items, moving);
-  const block = item !== null && isBlock(item);
-  const title = item ? `“${rowTitle(item)}”` : "the item";
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="font-medium text-primary">
-        {block ? (
-          <>Click Move here between the blocks to move {title}</>
-        ) : (
-          <>
-            Click <CornerDownLeft className="inline h-3.5 w-3.5" /> on a row to move {title} below it
-          </>
-        )}
-      </span>
-      <Button size="sm" variant="ghost" className="ml-auto h-7" onClick={onCancel}>
-        Cancel
-      </Button>
-    </div>
-  );
-}
-
-/** Escape while moving stops moving (before it would clear the selection). */
-function useStopMovingOnEscape(moving: boolean, stop: () => void) {
-  useEffect(() => {
-    if (!moving) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      stop();
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  });
+/** A click on the tree that is not on a row, a button or a menu: clears the selection. */
+function clearOnEmptySpace(e: MouseEvent, clear: () => void) {
+  const target = e.target as HTMLElement;
+  if (!e.currentTarget.contains(target) || target.closest("[data-drag-row], button, a, input, [role=menu]")) return;
+  clear();
 }
 
 /**
  * The top of the main line, where coders come in: the Study entry (the
  * values a link carries; the buttons above the tree open its other parts).
- * Opens it on those values.
+ * Opens it on those values. On the right "Create block" (after the last
+ * block); its menu adds a block at the start or the end.
  */
 function StartRow({
   items,
@@ -258,13 +223,47 @@ function StartRow({
   const tree = useDesignTree();
   const [, setTab] = useSessionTab();
   const who = useStudyWho();
+  const entries = useStartMenuEntries(items);
+  const { rowProps, menu } = useRowMenu();
   const session = sessionItem(items);
   if (!session) return null;
   const key = getItemKey(session as DesignItem);
   const { icon, color, knotClass, nameClass } = ITEM_TYPES.session;
   const issue = tree.getIssue(session as DesignItem);
+  const editable = !tree.readOnly;
+  const atEnd: TreePosition = { into: null };
+  const actions = editable && (
+    <>
+      <AddItemMenu
+        label="Create block"
+        align="right"
+        className="pr-0.5 font-medium"
+        options={[
+          { position: atEnd, label: "New block, at the end", types: insertableTypesAt(items, atEnd), inLoop: false },
+        ]}
+        onAdd={tree.addAt}
+        onPreview={tree.setPreview}
+      />
+      <RowMenu
+        label="Actions for Start"
+        actions={entries}
+        className="size-[22px] text-muted-foreground"
+        {...menu}
+        onOpenChange={(open) => {
+          menu.onOpenChange(open);
+          if (!open) tree.setPreview([]);
+        }}
+      />
+    </>
+  );
   return (
-    <TreeRow rails={["root"]} knot={<Knot icon={icon} className={cn("h-5 w-5", knotClass)} iconClass={color} />}>
+    <TreeRow
+      {...(editable ? rowProps : {})}
+      rails={["root"]}
+      knot={<Knot icon={icon} className={cn("h-5 w-5", knotClass)} iconClass={color} />}
+      actions={actions}
+      className="focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    >
       <button
         type="button"
         title="Where coders come in: who they are (Settings) and the values a link carries. Open to edit"

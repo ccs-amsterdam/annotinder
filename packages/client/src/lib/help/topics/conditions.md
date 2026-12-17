@@ -27,8 +27,9 @@ Unit block
 
 ## Adding it
 
-1. Click the **+** of a row in a block and choose **Only for some
-   coders** (see [The design editor](design-editor.md#adding)).
+1. In the menu of a row in a block (**⋯** or right-click), choose **New
+   item** → **Above** or **Below** → **Only for some coders** (see [The
+   design editor](design-editor.md#adding)).
 2. Set its condition under **Only show these items if…**: a new one has
    none yet, and the editor flags it until it does.
 3. Optionally fill in **Label (optional)**, e.g. _Screen-out_ (shown in
@@ -46,8 +47,8 @@ condition instead (see [Conditions for blocks](#conditions-for-blocks)).
 ## Otherwise items
 
 **Only for some coders** can also have items shown when its condition
-doesn't hold. Click the **+** on its row and choose **Otherwise** (its
-items are **If …**): this adds an **otherwise** part, under its items.
+doesn't hold. In its menu choose **Otherwise** (its own items are
+**Inside**): this adds an **otherwise** part, under its items.
 
 ## Conditions for blocks
 

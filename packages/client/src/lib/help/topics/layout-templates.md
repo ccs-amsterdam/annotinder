@@ -43,7 +43,7 @@ its **Label**, or as **How the unit looks** without one. An empty one says
 _unit not shown_: the questions after it show without the unit. It shows
 the unit for the questions after it, until the next How the unit looks.
 
-- **Several**: add one with **+** → **How the unit looks** in the unit
+- **Several**: add one from a row's menu (**New item**) → **How the unit looks** in the unit
   questions, e.g. only the headline for the first question, then the whole
   article.
 - **None**: questions before the first How the unit looks, or in unit

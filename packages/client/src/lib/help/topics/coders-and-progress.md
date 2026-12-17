@@ -325,8 +325,8 @@ menu stays: they can still stop for good and ask for their answers to be
 deleted.
 
 To do this for several coders at once, tick them: the box at the start
-of each row, or the one above for all. Shift-click ticks a range,
-Ctrl-click (Cmd-click on a Mac) on a row adds or removes one. On a phone,
+of each row, or the one above for all. Shift-click on a box ticks a
+range. On a phone,
 press a row long to start, then tap the others. A bar above the table
 says how many are selected, with **Block…**, **Unblock** and **Delete…** for all of them (with units divided
 automatically, also **Set a custom max…**). Escape clears the selection.

@@ -56,7 +56,7 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
     color: "text-leaf-foreground",
     nameClass: "font-semibold text-leaf-strong",
     knotClass: "rounded-[5px] bg-leaf",
-    containerClass: "rounded-xl border-[1.5px] border-leaf/35 bg-leaf/5",
+    containerClass: "border-l-[1.5px] border-white/0",
   },
   branch: {
     label: "Only for some coders",

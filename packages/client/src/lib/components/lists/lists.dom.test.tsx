@@ -23,8 +23,17 @@ afterEach(() => {
 const NAMES = ["Anna", "Bob", "Carla", "Dirk"];
 
 /** A list of names as the standard has it; `onAction` hears each action with its items. */
-function List({ onAction, order = NAMES }: { onAction: (action: string, names: string[]) => void; order?: string[] }) {
-  const selection = useSelection(order);
+function List({
+  onAction,
+  order = NAMES,
+  byClick = false,
+}: {
+  onAction: (action: string, names: string[]) => void;
+  order?: string[];
+  /** Selecting by Ctrl- and Shift-clicks on the rows (a list without checkboxes, as the design tree). */
+  byClick?: boolean;
+}) {
+  const selection = useSelection(order, { byClick });
   const remove = (names: string[]): ListAction => ({ label: "Remove…", onSelect: () => onAction("remove", names) });
   return (
     <>
@@ -62,9 +71,9 @@ function Row({
   );
 }
 
-function list() {
+function list({ byClick = false } = {}) {
   const onAction = vi.fn();
-  render(<List onAction={onAction} />);
+  render(<List onAction={onAction} byClick={byClick} />);
   return onAction;
 }
 const row = (name: string) => screen.getByTestId(name);
@@ -150,8 +159,16 @@ describe("selecting", () => {
     expect(checked()).toEqual(["Anna", "Carla"]);
   });
 
-  it("on the row: Ctrl- or Cmd-click toggles one, Shift-click selects a range, a plain click nothing", () => {
+  it("with checkboxes, a click on the row is the row's own: Ctrl, Cmd and Shift select nothing", () => {
     list();
+    fireEvent.click(row("Bob"), { ctrlKey: true });
+    fireEvent.click(row("Dirk"), { metaKey: true });
+    fireEvent.click(row("Carla"), { shiftKey: true });
+    expect(checked()).toEqual([]);
+  });
+
+  it("without (`byClick`), on the row: Ctrl- or Cmd-click toggles one, Shift-click selects a range, a plain click nothing", () => {
+    list({ byClick: true });
     fireEvent.click(row("Bob"));
     expect(checked()).toEqual([]);
     fireEvent.click(row("Bob"), { ctrlKey: true });
@@ -166,7 +183,7 @@ describe("selecting", () => {
   it("a row's own button selects with Shift, Ctrl or Cmd (selectByClick), else does its own", () => {
     const opened: string[] = [];
     function Named() {
-      const selection = useSelection(NAMES);
+      const selection = useSelection(NAMES, { byClick: true });
       return (
         <>
           <SelectionBar count={selection.selected.length} actions={[]} onClear={selection.clear} />
@@ -269,6 +286,9 @@ describe("the selection bar", () => {
   it("shows while items are selected: how many, and the actions for all of them", () => {
     const onAction = list();
     expect(screen.queryByRole("toolbar")).toBeNull();
+    // Its room is kept, so the list doesn't shift when a selection begins
+    const room = document.querySelector("[aria-hidden=true].h-8");
+    expect(room).toBeTruthy();
     fireEvent.click(box("Anna"));
     fireEvent.click(box("Carla"));
     const bar = within(screen.getByRole("toolbar", { name: "Selected items" }));

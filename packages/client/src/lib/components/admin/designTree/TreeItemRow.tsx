@@ -1,26 +1,25 @@
-import { ChevronRight, CornerDownLeft } from "lucide-react";
+import type { KeyboardEvent } from "react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { useDesignTree } from "./context";
-import { AddItemMenu, type AddOption } from "./AddItemMenu";
 import { ItemKnot, ItemLabel } from "./ItemLabel";
-import { moveLabel, rowTitle } from "./rowLabels";
+import { rowTitle } from "./rowLabels";
+import { useRowMenuEntries } from "./rowMenuEntries";
 import { TreeRow, type Rail } from "./TreeRow";
-import { useRowAddOptions } from "./useRowAddOptions";
 import { getItemKey, type TreeNode } from "./utils";
-import { isElse } from "../../../codebook/tree";
+import { isBlock, isElse } from "../../../codebook/tree";
 import { DragHandle } from "../../lists/DragHandle";
+import { fromRow, inField } from "../../lists/fromRow";
 import { RowMenu } from "../../lists/RowMenu";
-import { SelectBox } from "../../lists/SelectBox";
 import { useRowMenu } from "../../lists/useRowMenu";
 
 /**
  * An item row: its lines (`rails`, a column per level), the item (click:
- * open it), a checkbox (to select it, shown on hover or while items are
- * selected), and on the right a drag handle, a + to add an item below it
- * (after it, or for a block or condition at the top of its children) and
- * its menu (docs/client.md, "Lists"). A block's row folds and opens it.
- * While moving, the + becomes "move below this item", at the same place:
- * rows never shift.
+ * open it; with Ctrl, Cmd or Shift: select it), and on the right a drag
+ * handle and its menu (docs/client.md, "Lists"), which also adds items
+ * around or inside it (`useRowMenuEntries`). A selected row is marked (a
+ * bar on its left, tinted), the items inside a selected one lighter. A
+ * block's row folds and opens it.
  */
 export function TreeItemRow({ item, rails, fold }: { item: TreeNode; rails: Rail[]; fold?: Fold }) {
   if (isElse(item)) return <ElseRow item={item} rails={rails} />;
@@ -33,75 +32,118 @@ interface Fold {
   toggle: () => void;
 }
 
-/** A branch's else items: their own row, "otherwise", with the + to add inside (not selected, moved or ticked itself). */
+/** A row's menu, which clears the insertion line its submenus show once it closes. */
+function useTreeRowMenu(onLongPress?: () => void) {
+  const tree = useDesignTree();
+  const { rowProps, menu } = useRowMenu({ onLongPress });
+  const onOpenChange = (open: boolean) => {
+    menu.onOpenChange(open);
+    if (!open) tree.setPreview([]);
+  };
+  return { rowProps, menu: { ...menu, onOpenChange } };
+}
+
+/**
+ * A branch's else items: their own row, "otherwise", on the branch's line
+ * (its items before it, the else items after it), with a menu to add inside
+ * (not selected or moved itself).
+ */
 function ElseRow({ item, rails }: { item: TreeNode; rails: Rail[] }) {
   const tree = useDesignTree();
-  const options = useRowAddOptions(item);
+  const entries = useRowMenuEntries(item);
+  const { rowProps, menu } = useTreeRowMenu();
+  const editable = !tree.readOnly && entries.length > 0;
   return (
-    <TreeRow rails={rails} actions={tree.readOnly ? null : <RowAction options={options} />} dimActions={!tree.moving}>
-      <span className="pl-1 text-xs text-muted-foreground italic">otherwise</span>
+    <TreeRow
+      // Items dropped on it go into the else items
+      {...(editable ? { ...rowProps, ...tree.drag.targetProps(getItemKey(item)) } : {})}
+      rails={rails}
+      dimActions
+      className={cn(
+        "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        tree.dropInto === getItemKey(item) && DROP_INTO,
+      )}
+      actions={
+        editable && <RowMenu label="Actions for otherwise" actions={entries} className={MENU_BUTTON} {...menu} />
+      }
+    >
+      <span className="pl-0.5 text-xs text-muted-foreground italic">otherwise</span>
     </TreeRow>
   );
 }
 
+const MENU_BUTTON = "size-[22px] text-muted-foreground";
+/** A container an item being dragged would drop into. */
+const DROP_INTO = "bg-primary/10 ring-2 ring-primary/50 ring-inset";
+
 function ItemRow({ item, rails, fold }: { item: TreeNode; rails: Rail[]; fold?: Fold }) {
   const tree = useDesignTree();
-  const options = useRowAddOptions(item);
   const key = getItemKey(item);
-  const { rowProps, menu } = useRowMenu({ onLongPress: () => tree.selection.startSelecting(key) });
-  // A frozen design, and while moving: only the item
-  const editable = !tree.readOnly && !tree.moving;
+  const entries = useRowMenuEntries(item);
+  const { rowProps, menu } = useTreeRowMenu(() => tree.selection.startSelecting(key));
+  const editable = !tree.readOnly;
   // A loop's and a layout's knot sits on the line (the loop's own)
   const onLine = rails.at(-1) === "node" || rails.at(-1) === "root";
-  const selected = tree.selected === key;
-  const actions = tree.readOnly ? null : (
+  const open = tree.selected === key;
+  const picked = tree.selection.isSelected(key);
+  // Inside a selected item: selected with it
+  const withParent = !picked && tree.isChecked(key);
+  const actions = editable && (
     <>
-      {editable && <DragHandle {...tree.drag.handleProps(key)} />}
-      <RowAction options={options} />
-      {editable && (
-        <RowMenu
-          label={`Actions for ${rowTitle(item)}`}
-          actions={tree.actions(key)}
-          className="size-[22px] text-muted-foreground"
-          {...menu}
-        />
-      )}
+      <DragHandle {...tree.drag.handleProps(key)} block={isBlock(item)} />
+      <RowMenu label={`Actions for ${rowTitle(item)}`} actions={entries} className={MENU_BUTTON} {...menu} />
     </>
   );
+  // Space on the focused row adds it to the selection, or takes it out
+  const onKeyDown = (e: KeyboardEvent) => {
+    rowProps.onKeyDown(e);
+    if (e.key !== " " || e.target !== e.currentTarget || !fromRow(e) || inField(e)) return;
+    e.preventDefault();
+    tree.selection.toggle(key);
+  };
   return (
     <TreeRow
-      {...(editable ? { ...rowProps, ...tree.selection.rowProps(key), ...tree.drag.targetProps(key) } : {})}
+      {...(editable ? { ...rowProps, onKeyDown, ...tree.selection.rowProps(key), ...tree.drag.targetProps(key) } : {})}
+      data-selected={picked || withParent || undefined}
       rails={rails}
       knot={onLine && <ItemKnot item={item} />}
       actions={actions}
-      dimActions={!tree.moving}
+      dimActions
       className={cn(
         "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
         fold && "h-10",
-        !selected && "hover:bg-muted/40",
-        tree.isMoving(key) && "ring-1 ring-primary/40",
+        picked
+          ? "bg-primary/12 before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary"
+          : withParent
+            ? "bg-primary/6"
+            : !open && "hover:bg-muted/40",
         tree.drag.dragging === key && "opacity-50",
+        tree.dropInto === key && DROP_INTO,
       )}
     >
       {fold && <FoldButton fold={fold} title={rowTitle(item)} />}
       <button
         type="button"
-        onClick={(e) => tree.selection.selectByClick(key, e) || tree.select(key)}
+        onClick={(e) => {
+          if (tree.selection.selectByClick(key, e)) return;
+          // A plain click opens the item, and ends a selection
+          tree.selection.clear();
+          tree.select(key);
+        }}
         className={cn(
           "flex min-w-0 flex-1 cursor-pointer items-center gap-1 self-stretch rounded pl-0.5 text-left",
-          selected && "bg-wood/15",
+          open && "bg-wood/15",
         )}
       >
         <ItemLabel
           item={item}
           onLine={onLine}
-          selected={selected}
+          selected={open}
           issue={tree.getIssue(item)}
           changed={tree.isChanged(item)}
         />
+        {(picked || withParent) && <span className="sr-only">(selected)</span>}
       </button>
-      {/* Right of the item, by the +: the lines on the left stay the tree's */}
-      {!tree.readOnly && <RowCheckbox item={item} />}
     </TreeRow>
   );
 }
@@ -119,44 +161,5 @@ function FoldButton({ fold, title }: { fold: Fold; title: string }) {
     >
       <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", fold.open && "rotate-90")} />
     </button>
-  );
-}
-
-/** The row's +: add an item below it, or while moving, move the items there. */
-function RowAction({ options }: { options: AddOption[] }) {
-  const tree = useDesignTree();
-  if (!tree.moving) return <AddItemMenu key="add" options={options} onAdd={tree.addAt} onPreview={tree.setPreview} />;
-  return (
-    <AddItemMenu
-      key="move"
-      icon={CornerDownLeft}
-      title="Move below this item"
-      className="text-primary"
-      options={options.map((o) => ({ ...o, label: moveLabel(o.label) }))}
-      onAdd={() => undefined}
-      onPick={tree.moveTo}
-      onPreview={tree.setPreview}
-    />
-  );
-}
-
-/** Selects the item; an item inside a selected one is selected with it. */
-function RowCheckbox({ item }: { item: TreeNode }) {
-  const tree = useDesignTree();
-  const key = getItemKey(item);
-  const checked = tree.isChecked(key);
-  const inChecked = checked && !tree.selection.isSelected(key);
-  return (
-    <SelectBox
-      aria-label={`Select ${rowTitle(item)}`}
-      title={inChecked ? "Selected with the item it is in" : "Select"}
-      {...tree.selection.checkboxProps(key)}
-      checked={checked}
-      disabled={inChecked || tree.moving}
-      className={cn(
-        "ml-1 size-3.5 shrink-0 transition-opacity disabled:cursor-default",
-        tree.selection.selected.length === 0 && "opacity-0 group-hover:opacity-60 focus-visible:opacity-100",
-      )}
-    />
   );
 }

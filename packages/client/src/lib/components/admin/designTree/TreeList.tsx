@@ -3,7 +3,6 @@ import { cn } from "cn";
 import type { CoderBlockItem, TopLevelItem, UnitLoopItem } from "@annotinder/contracts";
 import type { TreePosition } from "../../../design/itemEdit";
 import { childrenOf, isBlock, isElse } from "../../../codebook/tree";
-import { AddBlockRow } from "./AddBlockRow";
 import { TreeItemRow } from "./TreeItemRow";
 import { ITEM_TYPES } from "./itemTypes";
 import { InsertionLine, Rails, type Rail } from "./TreeRow";
@@ -18,24 +17,25 @@ type Block = CoderBlockItem | UnitLoopItem;
 /**
  * The design's main line, from the Start row to the "At the end" row (both
  * DesignTreeView's): the blocks in order, each a card the line runs
- * through, with "Add a block" between them and at the end. The Study entry
- * is the Start row, not a block here.
+ * through, a little room between them. New blocks come from the Start
+ * row ("Create block", its menu) and a block's menu. The Study entry is
+ * the Start row, not a block here.
  */
 export function MainLine({ items }: { items: TopLevelItem[] }) {
   const blocks = items.filter(isBlock);
-  const first: TreePosition = blocks[0] ? { before: getItemKey(blocks[0]) } : { into: null };
   return (
     <div className="flex flex-col">
-      <AddBlockRow position={first} last={blocks.length === 0} />
-      {blocks.map((block, i) => (
+      <RailGap lines={["pass"]} />
+      {blocks.map((block) => (
         <Fragment key={getItemKey(block)}>
           {/* data-flip-key: glides to its new place when moved (useFlip in DesignTreeView) */}
           <div data-flip-key={getItemKey(block)}>
             <BlockCard block={block} />
           </div>
-          <AddBlockRow position={{ after: getItemKey(block) }} last={i === blocks.length - 1} />
+          <RailGap lines={["pass"]} />
         </Fragment>
       ))}
+      <PreviewLine position={{ into: null }} depth={1} />
     </div>
   );
 }
@@ -105,8 +105,7 @@ function BlockItems({ block, items, forked }: { block: Block; items: TreeNode[];
         <div className="flex px-2">
           <Rails rails={["pass"]} />
           <p className="py-1.5 pl-1 text-xs text-muted-foreground">
-            Empty: add {block.type === "coder_block" ? "survey questions or Random groups" : "questions"} with the + of
-            the row above.
+            Open the ⋯ menu or right-click the block to create items
           </p>
         </div>
       )}
@@ -123,16 +122,27 @@ interface TreeListProps {
   lines: Rail[];
 }
 
-/** A branch's items (recursing into nested branches), forking off its line; the last one's twig ends it. */
+/**
+ * A branch's items (recursing into nested branches), forking off its line;
+ * the last one's twig ends it. Its else items follow on the same line,
+ * after "otherwise" (on the line itself, one level out): the branch's own
+ * items end before it.
+ */
 function TreeList({ nodes, parent, lines }: TreeListProps) {
-  // Else items show only once there are some (begun from the branch's row)
+  // Else items show only once there are some (begun from the branch's menu)
   const shown = nodes.filter((node) => !isElse(node) || (childrenOf(node) ?? []).length > 0);
+  const own = shown.filter((node) => !isElse(node));
+  const otherwise = shown.find(isElse);
+  // Where the branch's own items end: before its else items (codebook/tree.ts `ELSE`), else at the end
+  const stand = nodes.find(isElse);
+  const end: TreePosition = stand ? { before: getItemKey(stand) } : { into: getItemKey(parent) };
   return (
     <div className="flex flex-col">
-      {shown.map((node, i) => (
-        <TreeNodeView key={getItemKey(node)} item={node} lines={lines} twig={i === shown.length - 1 ? "end" : "tee"} />
+      {own.map((node, i) => (
+        <TreeNodeView key={getItemKey(node)} item={node} lines={lines} twig={i === own.length - 1 ? "end" : "tee"} />
       ))}
-      <PreviewLine position={{ into: getItemKey(parent) }} depth={lines.length + 1} />
+      <PreviewLine position={end} depth={lines.length + 1} />
+      {otherwise && <ElseView item={otherwise} lines={lines} />}
     </div>
   );
 }
@@ -140,20 +150,19 @@ function TreeList({ nodes, parent, lines }: TreeListProps) {
 /** The lines below a twig: the level's line runs on past it, unless this was its last twig. */
 const inner = (lines: Rail[], twig: Twig): Rail[] => [...lines, twig === "end" ? "none" : "pass"];
 
-/**
- * An item in a block, on its twig. A branch's items fork off one level in,
- * and its else items, "otherwise", once more.
- */
+/** A branch's else items: "otherwise" where the branch's line is, its items forking off a line from there. */
+function ElseView({ item, lines }: { item: TreeNode; lines: Rail[] }) {
+  return (
+    <div data-flip-key={getItemKey(item)}>
+      <TreeItemRow item={item} rails={lines} />
+      <TreeList nodes={childrenOf(item) ?? []} parent={item} lines={lines} />
+    </div>
+  );
+}
+
+/** An item in a block, on its twig. A branch's items fork off one level in. */
 function TreeNodeView({ item, lines, twig }: { item: TreeNode; lines: Rail[]; twig: Twig }) {
   const children = childrenOf(item);
-  if (isElse(item)) {
-    return (
-      <div data-flip-key={getItemKey(item)}>
-        <TreeItemRow item={item} rails={[...lines, twig]} />
-        <TreeList nodes={children ?? []} parent={item} lines={inner(lines, twig)} />
-      </div>
-    );
-  }
   // A layout in its block is a knot on the block's line
   const rails: Rail[] = item.type === "layout" && lines.length === 0 ? ["node"] : [...lines, twig];
   return (
@@ -177,7 +186,7 @@ function RailGap({ lines }: { lines: Rail[] }) {
   );
 }
 
-/** Where an add or move button will put items: from where that level's rows start (`depth`: their lines). */
+/** Where an add button or menu will put items: from where that level's rows start (`depth`: their lines). */
 function PreviewLine({ position, depth }: { position: TreePosition; depth: number }) {
   const { preview } = useDesignTree();
   if (!preview.some((p) => samePosition(p, position))) return null;

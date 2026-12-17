@@ -1,8 +1,6 @@
-import type { Condition, TopLevelItem, UnitLoopItem } from "@annotinder/contracts";
+import type { Condition, UnitLoopItem } from "@annotinder/contracts";
 import { itemTitle } from "../../../codebook/conditions";
-import { findItem, findParent, isElse } from "../../../codebook/tree";
-import type { TreePosition } from "../../../design/itemEdit";
-import { getItemKey, type TreeNode } from "./utils";
+import type { TreeNode } from "./utils";
 
 /**
  * A unit block in the tree: its label, else just "Unit block" (its summary
@@ -35,30 +33,4 @@ export function itemLabelText(item: TreeNode): string | null {
 export function rowTitle(item: TreeNode): string {
   if (item.type === "unit_loop") return treeLoopTitle(item);
   return itemTitle(item) || "(unnamed)";
-}
-
-/** A container as the add menu names it: in quotes, an else part as its branch's "otherwise". */
-function levelName(items: TopLevelItem[], container: TreeNode): string {
-  if (isElse(container)) {
-    const branch = findParent(items, getItemKey(container));
-    return `"otherwise" of ${branch ? `"${rowTitle(branch as TreeNode)}"` : "“Only for some coders”"}`;
-  }
-  return `"${rowTitle(container)}"`;
-}
-
-/** The item a position is in; null: the top level. */
-function positionContainer(items: TopLevelItem[], position: TreePosition): TreeNode | null {
-  if ("into" in position) return position.into === null ? null : (findItem(items, position.into) as TreeNode);
-  return findParent(items, "before" in position ? position.before : position.after) as TreeNode | null;
-}
-
-/** How a position is called in the add menu: by its level ("In "Headlines""; among the blocks "Add a block"). */
-export function positionLabel(items: TopLevelItem[], position: TreePosition): string {
-  const container = positionContainer(items, position);
-  return container ? `In ${levelName(items, container)}` : "Add a block";
-}
-
-/** A position's label as a move: "Move into "Headlines"". */
-export function moveLabel(label: string): string {
-  return label.startsWith("In ") ? `Move into ${label.slice(3)}` : "Move here";
 }

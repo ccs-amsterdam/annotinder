@@ -22,23 +22,33 @@ export function moveActions(index: number, count: number, onMove: (from: number,
   ];
 }
 
+/** Which half of a row the pointer is over (a tree drops into a container on its lower half). */
+export type RowHalf = "top" | "bottom";
+
+const halfOf = (e: DragEvent): RowHalf => {
+  const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  return e.clientY < box.top + box.height / 2 ? "top" : "bottom";
+};
+
 /**
  * Dragging items of one list onto each other's place, by id (an index, or
  * a key). `type`: the list's own drag data type, so a drag from elsewhere
  * is not taken for a move. `canMove`: whether the item may go to another's
- * place (default: any). `handleProps` go on the handle, `targetProps` on
- * each row; `dragging` is the item being dragged, `over` the row it is
- * over, to mark them.
+ * place (default: any). Both hear which half of the row it is over.
+ * `handleProps` go on the handle, `targetProps` on each row; `dragging` is
+ * the item being dragged, `over` the row it is over (and `half`), to mark
+ * them.
  */
 export function useDragMove<Id extends string | number>(
   type: string,
-  onMove: (from: Id, to: Id) => void,
-  canMove: (from: Id, to: Id) => boolean = () => true,
+  onMove: (from: Id, to: Id, half: RowHalf) => void,
+  canMove: (from: Id, to: Id, half: RowHalf) => boolean = () => true,
 ) {
   const [dragging, setDragging] = useState<Id | null>(null);
   const [over, setOver] = useState<Id | null>(null);
+  const [half, setHalf] = useState<RowHalf>("top");
   const takes = (e: DragEvent, id: Id) =>
-    e.dataTransfer.types.includes(type) && dragging !== null && dragging !== id && canMove(dragging, id);
+    e.dataTransfer.types.includes(type) && dragging !== null && dragging !== id && canMove(dragging, id, halfOf(e));
   const end = () => {
     setDragging(null);
     setOver(null);
@@ -46,6 +56,7 @@ export function useDragMove<Id extends string | number>(
   return {
     dragging,
     over,
+    half,
     handleProps: (id: Id) => ({
       draggable: true,
       onDragStart: (e: DragEvent<HTMLElement>) => {
@@ -60,9 +71,14 @@ export function useDragMove<Id extends string | number>(
     targetProps: (id: Id) => ({
       "data-drag-row": "",
       onDragOver: (e: DragEvent) => {
-        if (!takes(e, id)) return;
+        if (!takes(e, id)) {
+          // Over a half it may not go to: no mark
+          setOver((o) => (o === id ? null : o));
+          return;
+        }
         e.preventDefault();
         setOver(id);
+        setHalf(halfOf(e));
       },
       onDragLeave: () => setOver((o) => (o === id ? null : o)),
       onDrop: (e: DragEvent) => {
@@ -70,7 +86,7 @@ export function useDragMove<Id extends string | number>(
         if (from === null || !takes(e, id)) return;
         e.preventDefault();
         end();
-        onMove(from, id);
+        onMove(from, id, halfOf(e));
       },
     }),
   };

@@ -160,11 +160,11 @@ describe("the units list", () => {
     expect(await dialog.findByText("Storm hits coast")).toBeTruthy();
   });
 
-  it("Ctrl-click on a unit's id selects it instead of showing it", () => {
+  it("selects with the checkboxes only: a Ctrl-click on a unit's id shows it", async () => {
     const { selected } = list([unit(1), unit(2)]);
     fireEvent.click(screen.getByText("u2"), { ctrlKey: true });
-    expect(selected()).toBe("1");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(selected()).toBe("0");
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
   it("changes a unit's kind from its menu: a test unit, or back to a normal unit", async () => {

@@ -89,6 +89,43 @@ function menu(title: string) {
 }
 const pick = (title: string, item: string) => fireEvent.click(menu(title).getByRole("menuitem", { name: item }));
 const row = (title: string) => screen.getByRole("button", { name: `Actions for ${title}` }).closest("[data-drag-row]")!;
+/** An item's (or block's) editor key, by its name or label. */
+const key = (title: string) =>
+  (
+    flattenTree(ITEMS).find((i) =>
+      [(i as { name?: string }).name, (i as { label?: string }).label].includes(title),
+    ) as unknown as {
+      _key: string;
+    }
+  )._key;
+/** The entries of a row's menu, under their group's heading ("Move › Up"; submenus by their place). */
+function entries(title: string) {
+  menu(title);
+  let group = "";
+  const found: string[] = [];
+  for (const child of screen.getByRole("menu").children) {
+    const role = child.getAttribute("role");
+    if (role === "separator") group = "";
+    else if (role === "menuitem") found.push(group + child.textContent);
+    else {
+      // A line of inline actions (after its group's name), or a group's heading
+      const inline = [...child.querySelectorAll("[role=menuitem]")];
+      if (inline.length === 0) group = `${child.textContent} › `;
+      else found.push(...inline.map((item) => `${child.textContent} › ${item.getAttribute("aria-label")}`));
+    }
+  }
+  return found;
+}
+/** A place's submenu of a row's menu: the item types to add there. */
+function submenu(title: string, group: string, place: string) {
+  expect(entries(title)).toContain(`${group} › ${place}`);
+  const trigger = within(screen.getByRole("menu")).getByRole("menuitem", { name: place });
+  fireEvent.keyDown(trigger, { key: "ArrowRight" });
+  return within(screen.getByRole("menu", { name: place }));
+}
+/** Adds an item of a type (its label) at a place of a row's menu. */
+const add = (title: string, group: string, place: string, type: RegExp) =>
+  fireEvent.click(submenu(title, group, place).getByRole("menuitem", { name: type }));
 
 describe("the design tree's blocks", () => {
   it("open folded, each with its summary", () => {
@@ -129,70 +166,70 @@ describe("the design tree's blocks", () => {
     set.mockRestore();
   });
 
-  it("are added between blocks and at the end, the two kinds", () => {
+  it("are created from the Start row: at the end, and from its menu at the start", () => {
     const { onAdd } = tree();
-    fireEvent.click(screen.getByRole("button", { name: /^Add a block$/ }));
-    expect(screen.getByRole("button", { name: /^Coder block/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Create block/ }));
     fireEvent.click(screen.getByRole("button", { name: /^Unit block/ }));
-    const outro = ITEMS[3] as unknown as { _key: string };
-    expect(onAdd).toHaveBeenLastCalledWith({ after: outro._key }, "unit_loop");
-    // Between blocks: before the first, and after each
-    expect(screen.getAllByRole("button", { name: /^Add a block here/ })).toHaveLength(3);
+    expect(onAdd).toHaveBeenLastCalledWith({ into: null }, "unit_loop");
+    add("Start", "New block", "At the start", /^Coder block/);
+    expect(onAdd).toHaveBeenLastCalledWith({ before: key("Intro") }, "coder_block");
   });
 
-  it("inside a block, + offers only what fits there", () => {
-    tree();
-    openAll();
-    fireEvent.click(within(row("age") as HTMLElement).getByTitle("Add an item below"));
-    const addMenu = screen.getByText('In "Intro"').parentElement!.parentElement!;
-    const types = within(addMenu)
-      .getAllByRole("button")
-      .map((b) => b.textContent ?? "");
-    expect(types.some((t) => t.startsWith("Random groups"))).toBe(true);
-    expect(types.some((t) => t.startsWith("How the unit looks"))).toBe(false);
-    expect(types.some((t) => t.startsWith("Unit block"))).toBe(false);
-  });
-
-  it("move whole, among the blocks", () => {
-    const { names } = tree();
-    pick("Outro", "Move…");
-    expect(screen.getByText(/Click Move here between the blocks/)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Move here" })[0]!);
-    expect(names()).toEqual(["Outro", "done", "Intro", "age", "consent", "framing", "News", "topic"]);
+  it("have a menu: move, a block above or below, an item inside, delete", () => {
+    const { onAdd, names } = tree();
+    expect(entries("Intro")).toEqual([
+      "New block › Above",
+      "New block › Below",
+      "New item › Inside",
+      "Move › Move up",
+      "Move › Move down",
+      "Delete…",
+    ]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    add("News", "New block", "Below", /^Coder block/);
+    expect(onAdd).toHaveBeenLastCalledWith({ after: key("News") }, "coder_block");
+    // Inside: at the end of the block
+    add("Intro", "New item", "Inside", /^Survey question/);
+    expect(onAdd).toHaveBeenLastCalledWith({ into: key("Intro") }, "question");
+    pick("Intro", "Move down");
+    expect(names()).toEqual(["News", "topic", "Intro", "age", "consent", "framing", "Outro", "done"]);
   });
 });
 
 describe("the design tree's items", () => {
+  it("have a menu: move, an item above or below, delete (no Move…)", () => {
+    tree();
+    openAll();
+    expect(entries("consent")).toEqual([
+      "New item › Above",
+      "New item › Below",
+      "Move › Move up",
+      "Move › Move down",
+      "Delete…",
+    ]);
+  });
+
+  it("add only what fits there", () => {
+    const { onAdd } = tree();
+    openAll();
+    const types = submenu("age", "New item", "Below")
+      .getAllByRole("menuitem")
+      .map((b) => b.textContent ?? "");
+    expect(types.some((t) => t.startsWith("Random groups"))).toBe(true);
+    expect(types.some((t) => t.startsWith("How the unit looks"))).toBe(false);
+    expect(types.some((t) => t.startsWith("Unit block"))).toBe(false);
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Random groups/ }));
+    expect(onAdd).toHaveBeenLastCalledWith({ after: key("age") }, "experiment");
+  });
+
   it("move up and down at their own level, from their menu", () => {
     const { names } = tree();
     openAll();
-    // The first at its level can't move up (out of its block: that is Move…)
+    // The first at its level can't move up (out of its block: drag it)
     expect(menu("age").getByRole("menuitem", { name: "Move up" }).hasAttribute("data-disabled")).toBe(true);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     pick("consent", "Move up");
     expect(names()).toEqual(["Intro", "consent", "age", "framing", "News", "topic", "Outro", "done"]);
-  });
-
-  it("Move… goes within the block or into another block of the same kind", () => {
-    const { names } = tree();
-    openAll();
-    pick("age", "Move…");
-    expect(screen.getByText(/on a row to move “age” below it/)).toBeTruthy();
-    // Not into the unit block, nor among the blocks
-    const topic = screen.getByText("topic").closest(".group") as HTMLElement;
-    expect(within(topic).queryByTitle(/^Move/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Move here" })).toBeNull();
-    const done = screen.getByText("done").closest(".group") as HTMLElement;
-    fireEvent.click(within(done).getByTitle(/^Move/));
-    expect(names()).toEqual(["Intro", "consent", "framing", "News", "topic", "Outro", "done", "age"]);
-  });
-
-  it("Escape stops moving", () => {
-    tree();
-    openAll();
-    pick("age", "Move…");
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByText(/on a row to move/)).toBeNull();
   });
 
   it("deletes one from its menu, and the selected ones from the bar (no bulk move)", () => {
@@ -200,11 +237,12 @@ describe("the design tree's items", () => {
     openAll();
     pick("age", "Delete…");
     expect(onDelete).toHaveBeenLastCalledWith(["age"]);
-    // A selected block brings its items: they are selected with it
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select News" }));
-    const topic = screen.getByRole<HTMLInputElement>("checkbox", { name: "Select topic" });
-    expect([topic.checked, topic.disabled]).toEqual([true, true]);
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select consent" }));
+    // No tick boxes: Ctrl-click selects, and a selected block brings its items, marked with it
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByText("News"), { ctrlKey: true });
+    expect(row("topic").hasAttribute("data-selected")).toBe(true);
+    fireEvent.click(screen.getByText("consent"), { metaKey: true });
+    expect(row("consent").hasAttribute("data-selected")).toBe(true);
     const bar = within(screen.getByRole("toolbar", { name: "Selected items" }));
     expect(bar.getByText("2 selected")).toBeTruthy();
     expect(bar.queryByRole("button", { name: "Move…" })).toBeNull();
@@ -216,8 +254,69 @@ describe("the design tree's items", () => {
   it("opens an item's menu on a right-click on its row", () => {
     tree();
     openAll();
-    fireEvent.contextMenu(row("consent"));
-    expect(screen.getByRole("menuitem", { name: "Move…" })).toBeTruthy();
+    fireEvent.contextMenu(row("consent"), { clientX: 120, clientY: 340 });
+    expect(screen.getByRole("menuitem", { name: "Move up" })).toBeTruthy();
+    // Hanging from where the click was, not from the row's ⋯
+    const anchor = document.querySelector<HTMLElement>("[aria-hidden=true][data-state=open]")!;
+    expect([anchor.style.left, anchor.style.top]).toEqual(["120px", "340px"]);
+  });
+
+  it("a plain click on an item, or on the tree's empty space, ends a selection", () => {
+    tree();
+    openAll();
+    fireEvent.click(screen.getByText("consent"), { ctrlKey: true });
+    fireEvent.click(screen.getByText("age"), { shiftKey: true });
+    expect(screen.getByText("2 selected")).toBeTruthy();
+    fireEvent.click(screen.getByText("done"));
+    expect(screen.queryByText(/selected$/)).toBeNull();
+    fireEvent.click(screen.getByText("consent"), { ctrlKey: true });
+    fireEvent.click(row("consent").parentElement!.parentElement!);
+    expect(screen.queryByText(/selected$/)).toBeNull();
+  });
+
+  it("Space on a focused row adds it to the selection, or takes it out", () => {
+    tree();
+    openAll();
+    fireEvent.keyDown(row("consent"), { key: " " });
+    expect(screen.getByText("1 selected")).toBeTruthy();
+    fireEvent.keyDown(row("consent"), { key: " " });
+    expect(screen.queryByText(/selected$/)).toBeNull();
+  });
+
+  it("a branch adds inside (before its else items); its otherwise row, at the branch's line, adds to the else items", () => {
+    const branch = {
+      type: "branch",
+      label: "Fans",
+      condition: { script: "true" },
+      children: [question("a")],
+      elseChildren: [question("b")],
+    };
+    const items = ensureKeys([
+      { type: "session" },
+      { type: "coder_block", label: "Intro", children: [branch] },
+    ] as unknown as TopLevelItem[]);
+    const { onAdd } = tree({ items });
+    open("Intro");
+    const fans = flattenTree(items).find((i) => (i as { label?: string }).label === "Fans")!;
+    const otherwise = (fans as unknown as { children: { type: string; _key: string }[] }).children.find(isElse)!;
+    // Its else items begun: no Otherwise in its menu
+    expect(entries("Fans")).toEqual([
+      "New item › Above",
+      "New item › Inside",
+      "Move › Move up",
+      "Move › Move down",
+      "Delete…",
+    ]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    add("Fans", "New item", "Inside", /^Survey question/);
+    expect(onAdd).toHaveBeenLastCalledWith({ before: otherwise._key }, "question");
+    add("otherwise", "New item", "Inside", /^Survey question/);
+    expect(onAdd).toHaveBeenLastCalledWith({ into: otherwise._key }, "question");
+    // One level out from the items around it
+    const rails = (el: Element) => el.querySelectorAll(":scope > .tree-rail").length;
+    const otherwiseRow = screen.getByText("otherwise").closest(".group")!;
+    expect(rails(otherwiseRow)).toBe(rails(row("a")) - 1);
+    expect(rails(row("b"))).toBe(rails(row("a")));
   });
 
   it("Ctrl-click on an item selects it, instead of opening it", () => {
@@ -249,5 +348,24 @@ describe("the design tree's items", () => {
     expect(names()).toEqual(["Intro", "age", "consent", "framing", "News", "topic", "Outro", "done"]);
     drop("age", "done");
     expect(names()).toEqual(["Intro", "consent", "framing", "News", "topic", "Outro", "done", "age"]);
+  });
+  it("drops an item onto a block into it, at its end, and marks the block while over it", () => {
+    const { names } = tree();
+    openAll();
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()];
+      },
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? "",
+      setDragImage: () => {},
+      effectAllowed: "",
+    };
+    fireEvent.dragStart(row("done").querySelector("[draggable]")!, { dataTransfer });
+    fireEvent.dragOver(row("Intro"), { dataTransfer });
+    expect(row("Intro").className).toContain("ring-primary/50");
+    fireEvent.drop(row("Intro"), { dataTransfer });
+    expect(names()).toEqual(["Intro", "age", "consent", "framing", "done", "News", "topic", "Outro"]);
   });
 });

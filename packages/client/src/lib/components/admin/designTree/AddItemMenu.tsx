@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { ChevronLeft, ListIndentDecrease, Plus, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ListIndentDecrease, Plus } from "lucide-react";
 import { cn } from "cn";
 import type { TreePosition } from "../../../design/itemEdit";
 import { ActionButton } from "./TreeRow";
@@ -26,34 +26,27 @@ interface AddItemMenuProps {
    * menu open, all of its places; the one an option points at, alone.
    */
   onPreview?: (positions: TreePosition[]) => void;
-  /** Render as a "+ label" button instead of an icon in the row's action column. */
+  /** Render as a "label +" button instead of an icon in the row's action column. */
   label?: string;
   /** Tooltip of the icon button. */
   title?: string;
-  /** The icon button's icon (default +). */
-  icon?: LucideIcon;
-  /**
-   * Instead of adding: pick a position (moving items). With one option the
-   * button picks it right away; with more, the menu asks where.
-   */
-  onPick?: (position: TreePosition) => void;
+  /** Which edge of the button the menu lines up with (default: a labelled button's left, the icon's right). */
+  align?: "left" | "right";
   className?: string;
 }
 
 /**
  * A "+" button that opens a menu for the new item: where it goes (only
- * when there is more than one place: the last item of a branch can add
- * inside or after the branch), then its type. With `onPick` the same button
- * picks a place to move items to.
+ * when there is more than one place), then its type. The Start row's
+ * "Create block" (rows add from their menu: `rowMenuEntries.ts`).
  */
 export function AddItemMenu({
   options,
   onAdd,
   onPreview,
   label,
-  title = "Add an item below",
-  icon = Plus,
-  onPick,
+  title = "Add an item",
+  align = label === undefined ? "right" : "left",
   className,
 }: AddItemMenuProps) {
   const [open, setOpen] = useState(false);
@@ -88,15 +81,10 @@ export function AddItemMenu({
   useCloseOnOutsideClick(containerRef, open, close);
 
   if (options.length === 0) return null;
-  const Icon = icon;
   const option = current === null ? null : options[current];
 
   function toggle() {
     if (open) return close();
-    if (onPick && single) {
-      setTriggerHovered(false);
-      return onPick(options[0].position);
-    }
     const button = containerRef.current?.getBoundingClientRect();
     const scroller = containerRef.current?.closest(".overflow-y-auto")?.getBoundingClientRect();
     const bottom = Math.min(scroller?.bottom ?? window.innerHeight, window.innerHeight);
@@ -109,8 +97,8 @@ export function AddItemMenu({
     <div ref={containerRef} className="relative" data-open={open || undefined}>
       {label === undefined ? (
         <ActionButton
-          icon={icon}
-          title={single && onPick ? options[0].label : title}
+          icon={Plus}
+          title={title}
           className={className}
           onClick={toggle}
           onMouseEnter={() => setTriggerHovered(true)}
@@ -123,7 +111,10 @@ export function AddItemMenu({
           onClick={toggle}
           onMouseEnter={() => setTriggerHovered(true)}
           onMouseLeave={() => setTriggerHovered(false)}
-          className="flex cursor-pointer items-center gap-1 rounded pl-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+          className={cn(
+            className,
+            "flex cursor-pointer items-center gap-1 rounded pl-1 text-xs text-muted-foreground transition-colors hover:text-foreground",
+          )}
         >
           {label}
           {/* Where rows have their + */}
@@ -136,8 +127,7 @@ export function AddItemMenu({
         <div
           className={cn(
             "absolute z-50 max-w-80 min-w-56 animate-in rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg fade-in-0 zoom-in-95",
-            // A labelled button sits at the left of its row; the + at the right.
-            label === undefined ? "right-0" : "left-0",
+            align === "right" ? "right-0" : "left-0",
             upwards ? "bottom-full mb-1" : "top-full mt-1",
           )}
         >
@@ -148,11 +138,7 @@ export function AddItemMenu({
                 <button
                   key={i}
                   type="button"
-                  onClick={() => {
-                    if (!onPick) return setChosen(i);
-                    close();
-                    onPick(o.position);
-                  }}
+                  onClick={() => setChosen(i)}
                   onMouseEnter={() => setHovered(i)}
                   onMouseLeave={() => setHovered(null)}
                   className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium hover:bg-muted"
@@ -160,7 +146,7 @@ export function AddItemMenu({
                   {/* The first place is below the row; each next one a level further out. */}
                   <span className="flex shrink-0 text-primary">
                     {i === 0 ? (
-                      <Icon className="h-3.5 w-3.5" />
+                      <Plus className="h-3.5 w-3.5" />
                     ) : (
                       Array.from({ length: i }, (_, n) => <ListIndentDecrease key={n} className="h-3.5 w-3.5" />)
                     )}

@@ -34,14 +34,24 @@ export function ResearcherAccess({
 
   if (me.role !== "user") {
     const { studies, units } = me.limits;
-    const parts = [
-      studies != null && `${me.usage.studies} of ${studies} studies`,
-      units != null && `${me.usage.units.toLocaleString()} of ${units.toLocaleString()} units`,
-    ].filter(Boolean);
+    const allowed = [
+      studies != null && count(studies, "study", "studies"),
+      units != null && count(units, "unit", "units"),
+    ]
+      .filter(Boolean)
+      .join(" and ");
+    const shown = me.usage.studies > 0 || allowed !== "";
     return (
       <>
         {noticeLine}
-        {parts.length > 0 && <p className="text-xs text-muted-foreground">You own {parts.join(" and ")}.</p>}
+        {shown && (
+          <div className="text-xs text-muted-foreground">
+            <p>
+              You have {count(me.usage.studies, "study", "studies")} with {count(me.usage.units, "unit", "units")}.
+            </p>
+            {allowed && <p>Your plan allows up to {allowed}.</p>}
+          </div>
+        )}
       </>
     );
   }
@@ -88,3 +98,6 @@ export function ResearcherAccess({
     </section>
   );
 }
+
+/** "1 study", "1,240 units". */
+const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;

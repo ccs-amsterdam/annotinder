@@ -346,32 +346,6 @@ export function updateItem(items: TopLevelItem[], identifier: string, updated: D
  */
 export type TreePosition = { before: string } | { after: string } | { into: string | null };
 
-/**
- * Where a row's "add" (or "move below") can put an item: below the row.
- * For a container that is the top of its children; for any other item it
- * is after it. That is ambiguous only at the end of a container: after its
- * last item (or inside an empty container) is also after the container,
- * and after each container that one is the last item of, so those places
- * follow, from the innermost out.
- */
-export function addPositions(items: TopLevelItem[], key: string): TreePosition[] {
-  const item = findItem(items, key);
-  if (!item) return [];
-  if ("children" in item && Array.isArray(item.children)) {
-    const first = item.children[0];
-    if (first) return [{ before: idOf(first) }];
-  }
-  const positions: TreePosition[] =
-    "children" in item && Array.isArray(item.children) ? [{ into: key }, { after: key }] : [{ after: key }];
-  for (let parent = findParent(items, key), child = key; parent; parent = findParent(items, child)) {
-    const last = parent.children[parent.children.length - 1];
-    if (!last || idOf(last) !== child) break;
-    child = idOf(parent);
-    positions.push({ after: child });
-  }
-  return positions;
-}
-
 /** Whether new items at a position are inside a unit loop. */
 export function positionInLoop(items: TopLevelItem[], position: TreePosition): boolean {
   if ("into" in position) {
@@ -486,7 +460,7 @@ function levelOf(items: TopLevelItem[], key: string): DesignItem[] {
 /**
  * Move up and Move down of an item: past the item before or after it at
  * its own level (null: it is first or last there). Moving to another level
- * is the tree's Move.
+ * is the tree's drag and drop.
  */
 export function levelMoves(items: TopLevelItem[], key: string): { up: TreePosition | null; down: TreePosition | null } {
   const level = levelOf(items, key);
@@ -496,8 +470,40 @@ export function levelMoves(items: TopLevelItem[], key: string): { up: TreePositi
   return { up: before ? { before: idOf(before) } : null, down: after ? { after: idOf(after) } : null };
 }
 
-/** Where an item dragged onto another goes: in that one's place, which moves down (dragged up) or up (dragged down). */
-export function dropPosition(items: TopLevelItem[], from: string, onto: string): TreePosition {
+/** Which half of the row an item is dragged over. */
+export type DropHalf = "top" | "bottom";
+
+/**
+ * The container an item dragged onto another goes into, at its end (null:
+ * it takes that one's place, `dropPosition`): an item (not a block) onto a
+ * block, onto a branch's "otherwise" row, or onto the lower half of a
+ * branch's row (its upper half: above the branch).
+ */
+export function dropInto(items: TopLevelItem[], from: string, onto: string, half: DropHalf): string | null {
+  const [source, target] = [findItem(items, from), findItem(items, onto)];
+  if (!source || !target || isBlock(source)) return null;
+  if (isBlock(target) || isElse(target) || (target.type === "branch" && half === "bottom")) return onto;
+  return null;
+}
+
+/**
+ * Where an item dragged onto another goes: into a container at its end
+ * (`dropInto`, as the row menu's New item › Inside adds; so the last item of
+ * a branch at the end of its block can go out to the block's end), above a
+ * branch (the upper half of its row), else in that one's place, which moves
+ * down (dragged up) or up (dragged down). The top of a container: onto its
+ * first item.
+ */
+export function dropPosition(items: TopLevelItem[], from: string, onto: string, half: DropHalf = "top"): TreePosition {
+  const into = dropInto(items, from, onto, half);
+  if (into !== null) return endOf(items, into);
+  if (findItem(items, onto)?.type === "branch") return { before: onto };
   const order = flattenTree(items).map(idOf);
   return order.indexOf(from) < order.indexOf(onto) ? { after: onto } : { before: onto };
+}
+
+/** The end of a container's items; a branch's own items end before its else part. */
+function endOf(items: TopLevelItem[], key: string): TreePosition {
+  const otherwise = (childrenOf(findItem(items, key)) ?? []).find(isElse);
+  return otherwise ? { before: idOf(otherwise) } : { into: key };
 }

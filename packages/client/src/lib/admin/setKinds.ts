@@ -31,7 +31,7 @@ export const groupSetsOf = (groups: readonly SetGroupResponse[]) => groups.filte
 export const groupSetNames = (groups: readonly SetGroupResponse[]) => groupSetsOf(groups).map((g) => g.name);
 
 /** A set column's label: its role's, or a group set's with its name. */
-export const setColumnLabel = (name: string) => (isRoleColumn(name) ? ROLE_LABELS[name] : `Group set ${name}`);
+export const setColumnLabel = (name: string) => (isRoleColumn(name) ? ROLE_LABELS[name] : `Group: ${name}`);
 
 /** What a set column does, for a tooltip. */
 export const columnInfo = (name: string) =>

@@ -862,19 +862,31 @@ confirmLabel, destructive })) ) return;`. Closing the dialog cancels;
   the focused row (rows take focus). On a touch screen a long press opens
   it, in a list without selection (`useRowMenu.ts`, `useLongPress.ts`:
   half a second, a moving finger scrolls instead). The menu is for that one
-  item. In a text box of the row, a right-click, Shift+F10 and a long press
-  are the box's own (copy, paste, selecting text).
-- **Selection** (`useSelection.ts`): a checkbox per row (`SelectBox.tsx`)
-  and one above the list for all or none (of the page shown, in a paged
-  list; the selection keeps the items of other pages). Shift-click selects
-  the range from the last one clicked, Ctrl- or Cmd-click on a row adds or
-  removes one; on the row's own button (an item's name that opens it) too
-  (`selectByClick`). On a touch screen a long press starts selecting (`useRowMenu`'s
+  item, opened by a right-click or long press where that was (`point`:
+  the menu hangs from an anchor of no size, over the button or at the
+  point). Its entries may have a group (a heading, groups apart by a
+  line), be `inline` (a group's actions as icon buttons on one line, e.g.
+  Move ↑ ↓) and open a submenu (`listAction.ts` `ListSubmenu`). In a text box of the
+  row, a right-click, Shift+F10 and a long press are the box's own (copy,
+  paste, selecting text).
+- **Selection** (`useSelection.ts`), one of two kinds:
+  - checkboxes (the default; coders, units, options): a checkbox per row
+    (`SelectBox.tsx`) and one above the list for all or none (of the page
+    shown, in a paged list; the selection keeps the items of other pages).
+    Shift-click on a checkbox selects the range from the last one clicked.
+    A click on the row is the row's own: no Ctrl or Shift selecting there.
+  - no checkboxes (`byClick`, the design tree): Shift-click on a row
+    selects the range, Ctrl- or Cmd-click adds or removes one; on the
+    row's own button (an item's name that opens it) too
+    (`selectByClick`). The list marks the selected rows itself.
+
+  In both, on a touch screen a long press starts selecting (`useRowMenu`'s
   `onLongPress`), then a tap adds or removes. Escape clears. While items are
   selected, `SelectionBar.tsx` above the list says how many and has the
   actions for all of them (and what an action needs besides a button, such
-  as the set to put units in), and **Clear selection**. The selection stays
-  after an action; items that leave the list leave it.
+  as the set to put units in), and an × to clear. It is one line, and
+  keeps its room while nothing is selected, so the list never shifts. The
+  selection stays after an action; items that leave the list leave it.
 - **Moving**, where order matters (`moving.ts`, `DragHandle.tsx`): a drag
   handle (the browser's own drag and drop, with the list's own data type,
   as the layout designer does; `useDragMove` takes the places an item may
@@ -1094,17 +1106,23 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   study (`designTree/useBlockFolds.ts`,
   `annotinder:design-open-blocks:<studyId>`, a loop by its id, a coder
   block by its place). A branch lines up with the items around
-  it, its items one step in; its else items follow under an "Else" row, as
-  far in as the others. A branch's row shows its label
-  and/or "if <condition>", else "Only for some coders"; questions aren't numbered. Without
-  else items yet its row has an else button that opens
-  the usual add menu, headed "If not, then…", and adds the chosen item as
-  the first else item; the Else part shows only when it has items. **Add a block** (at the end,
-  and between blocks on hover, `designTree/AddBlockRow.tsx`) adds a coder
-  block (starting empty) or a unit block; a row's + adds items allowed in
-  its block (`insertableTypesAt`): in a coder block or a branch question,
-  experiment, branch (starting empty), end; in a loop question, layout,
-  branch, end. A layout item's row shows "How the unit looks", or its label,
+  it, its items one step in (the last one's twig ends its line); its else
+  items follow under an "otherwise" row on the branch's line (one step out
+  from them), as far in as its own items. A branch's row shows its label
+  and/or "if <condition>", else "Only for some coders"; questions aren't
+  numbered. The else part shows only when it has items; it begins from
+  the branch's menu (**Otherwise**). Adding is in each row's menu
+  (`designTree/rowMenuEntries.ts`), a group per kind, each place a
+  submenu of the types allowed there (`insertableTypesAt`: in a coder
+  block or a branch question, experiment, branch (starting empty), end;
+  in a loop question, layout, branch, end), its insertion line shown
+  while the submenu is open: a block's **New block** above or below and
+  **New item** inside (at its end); a branch's **New item** above, inside
+  (before its else items) and **Otherwise**; the "otherwise" row's
+  **New item** inside; any other item's **New item** above or below. The
+  Start row has **Create block** (a coder block, starting empty, or a
+  unit block, after the last block) and a menu with **New block** at the
+  start or the end. A layout item's row shows "How the unit looks", or its label,
   in the loop's colour. Above the tree the
   Study entry (§4), below it the **At the end** button, styled like the
   Study entry's buttons.
@@ -1116,17 +1134,26 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     `::: if`). On screens at least 1500 px wide the preview is a third column.
     Branches, loops and layout items have no name; loops show their label or
     "Unit block", layout items their label or "How the unit looks".
-    The tree is a list as **Lists** (§7) describes. An item's menu: **Move
-    up** and **Move down** (past the item before or after it at its own
-    level, `levelMoves`), **Move…** and **Delete…**; the selected items
-    (a selected container brings its children, `topmostSelected`) have
-    **Delete…** in the bar above the tree. **Move…** turns each row's +
-    into "move below this item", on the rows where the item may go
-    (`canMoveItemTo`); a block moves with **Move here** between the blocks;
-    where a place is ambiguous (the end of a container) its menu asks
-    where; Escape stops. An item dragged by its handle onto another takes
-    that one's place (`dropPosition`), shown by the insertion line, by the
-    same rules.
+    The tree is a list as **Lists** (§7) describes, without checkboxes
+    (`useSelection`'s `byClick`): Ctrl/Cmd-click, Shift-click and Space
+    on a focused row select; a selected row is marked (tinted, a bar on
+    its left; the items inside it lighter); a plain click on an item, a
+    click on the tree's empty space and Escape clear. An item's menu:
+    the add groups above, **Move** (up and down on one line, past the item
+    before or after it at its own level, `levelMoves`), and **Delete…**; the
+    selected items (a selected container brings its children,
+    `topmostSelected`) have **Delete…** in the bar above the tree. Moving
+    further is by drag and drop: an item dragged by its handle onto
+    another takes that one's place (`dropPosition`), shown by the
+    insertion line; onto a block, an "otherwise" row or the lower half of
+    a branch's row it goes inside at the end, as the menu's New item ›
+    Inside adds (`dropInto`, the row marked; a branch's upper half: above
+    it; so the last item of a branch at the end of its block can go out
+    to the block's end). A block's handle is another icon in
+    the primary colour (blocks move only among blocks). Where it may go:
+    `canMoveItemTo` (within its block or into a block of the same kind;
+    blocks whole). Deleting asks "…and
+    everything inside?" only when a deleted item holds items.
   - **JSON**: the whole design (`DesignJsonEditor.tsx`), in Monaco (loaded
     with the editor) with completion and checks from the design's JSON Schema
     (`designJsonSchema`). JSON, not YAML: no indentation to get right.

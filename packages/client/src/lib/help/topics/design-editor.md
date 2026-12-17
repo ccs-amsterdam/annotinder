@@ -62,14 +62,15 @@ it; selecting an item opens its block. While the browser tab is open, the
 editor keeps which blocks are open.
 
 Inside a block, **Only for some coders** lines up with the items around
-it, its items one step in; its otherwise items follow under an **Else**
-row, as far in as its other items.
+it, its items one step in; its otherwise items follow under an
+**otherwise** row on its line (one step out from them), as far in as its
+other items.
 
 Each item shows an icon for its type (a question: its answer type). **Only
 for some coders** shows its label and/or its condition (_if age < 18_);
-without either it says **Only for some coders**. Its **+** asks where:
-its items (**If …**) or, while it has none, **Otherwise**; its
-**otherwise** part shows under its items once it has items.
+without either it says **Only for some coders**. Its menu adds items
+**Inside** it or, while it has none, **Otherwise**; its **otherwise**
+part shows under its items once it has items.
 
 Below the tree, **At the end** is what coders see after the whole study,
 and where they go next (see [Ending a session](end-items.md)).
@@ -79,43 +80,58 @@ for an issue (hover to read it).
 
 ## Adding
 
-- **A block**: click **Add a block** below the last block (or between
-  two blocks: hover between them) and choose **Coder block** or **Unit
-  block**. A new unit block starts with **How the unit looks**; a new
-  coder block is empty.
-- **An item in a block**: hover over a row and click **+** at its right.
-  It offers only what fits in that block. Where there is more than one
-  place (e.g. below the last item of **Only for some coders**), choose
-  **Where?**, by level: **In "Adults"**, **In "News articles"**, ... A
-  line in the tree shows the place.
+- **A block**: click **Create block** at the end of the **Start** row
+  and choose **Coder block** or **Unit block**: it goes after the last
+  block. The **Start** row's menu adds one **At the start** or **At the
+  end**, and a block's menu (**New block**) **Above** or **Below** it. A
+  new unit block starts with **How the unit looks**; a new coder block is
+  empty.
+- **An item in a block**: open the menu of a row (its **⋯**, or a
+  right-click on it) and choose under **New item** where it goes, then
+  what:
+  - a block: **Inside** (after its last item);
+  - **Only for some coders**: **Above** it, **Inside** (after its own
+    items) or, while it has none, **Otherwise**;
+  - its **otherwise** row: **Inside**;
+  - any other item: **Above** or **Below** it.
 
-The new item goes below the row (for a block or **Only for some coders**:
-at the top inside it). New questions are `question_1`, ... and need an
-answer type; a new **End here** starts as **Screened out**; a new **Only
-for some coders** starts without a condition: set one in its form.
+  It offers only what fits there; while a place is pointed at, a line in
+  the tree shows it.
+
+New questions are `question_1`, ... and need an answer type; a new **End
+here** starts as **Screened out**; a new **Only for some coders** starts
+without a condition: set one in its form.
 
 ## Moving and deleting
 
 Each item has a menu: the **⋯** at the end of its row, or a right-click
 on the row (with the keyboard: Shift+F10 or the menu key on the row):
 
-- **Move up**, **Move down**: past the item before or after it, at its
-  own level.
-- **Move…**: click the arrow on a row to move the item below that row; a
-  block: click **Move here** between the blocks. Arrows only show where
-  the item may go. **Cancel** or **Esc** stops moving.
+- **Move**: the arrows up and down move it past the item before or after
+  it, at its own level.
 - **Delete…**: after asking once.
 
-An item moves within its block, or into another block of the same kind.
-Blocks move as wholes, and **Only for some coders** with everything in
-it. With a mouse, drag an item by its handle (the dots) onto another
-item's place; a line shows where it goes. The same rules apply.
+A right-click opens the menu where you clicked.
 
-To delete several items at once, tick them (the box appears on hover;
-Shift ticks a range, Ctrl or Cmd one more; on a phone, press an item
-long, then tap the others). Blocks and **Only for some coders** take
-their contents along. The bar above the tree has **Delete…** for all of
-them; **Clear selection** or **Esc** clears it.
+To move an item further, drag it by its handle (the dots) onto another
+item's place; a line shows where it goes. Drop it on a block's row to put
+it inside that block, at its end (also an empty one, or out of an **Only
+for some coders** at the end of the block), on the lower half of an
+**Only for some coders** row to put it at the end of its items (its upper
+half: above it), or on an **otherwise** row for the end of its otherwise
+items; the row lights up. To put it at the top of a block, drop it on the
+block's first item. An item moves within its block, or into another block of the
+same kind. Blocks move as wholes, among the blocks (their handle is a
+square of dots, in colour), and **Only for some coders** with everything
+in it.
+
+To delete several items at once, select them: Ctrl-click (Cmd-click on a
+Mac) adds one or takes it out, Shift-click a range, Space the focused
+row; on a phone, press an item long, then tap the others. Selected rows
+are marked (a bar on their left); blocks and **Only for some coders**
+take their contents along. The bar above the tree has **Delete…** for
+all of them; **×**, **Esc**, a plain click on an item or on the tree's
+empty space ends the selection.
 
 Undo takes back a move or delete.
 

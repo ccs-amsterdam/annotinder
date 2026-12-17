@@ -20,7 +20,7 @@ import {
   updateItem,
   type TreePosition,
 } from "../../../design/itemEdit";
-import { ELSE, findItem } from "../../../codebook/tree";
+import { childrenOf, ELSE, findItem } from "../../../codebook/tree";
 import { carryKeys } from "../../../design/itemShape";
 import { changedKeys, revertItem } from "../../../design/editHistory";
 import type { DesignBackup } from "../../../design/localBackup";
@@ -183,10 +183,12 @@ export function useDesignDraft({
     const keys = requested.filter((key) => findItem(items, key)?.type !== "session");
     if (keys.length === 0) return;
     const what = keys.length === 1 ? "this item" : `these ${keys.length} items`;
+    // "And everything inside" only where something is inside
+    const holds = keys.some((key) => (childrenOf(findItem(items, key)) ?? []).length > 0);
     const next = deleteItems(items, keys);
     const warning = deletedLoopWarning(items, next, loopProgress);
     const yes = await confirm({
-      title: `Delete ${what} and everything inside?`,
+      title: `Delete ${what}${holds ? " and everything inside" : ""}?`,
       text: warning,
       confirmLabel: "Delete",
       destructive: true,

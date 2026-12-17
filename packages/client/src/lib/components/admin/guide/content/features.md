@@ -9,7 +9,7 @@ order: 3
 
 **Only for some coders** holds questions asked only when its condition holds.
 
-- Click **+** under the age question and choose **Only for some coders**.
+- In the age question's menu choose **New item** → **Below** → **Only for some coders**.
 - Condition: `$var.age.value >= 65`.
 - Put the questions for these coders inside it: here, whether they are retired.
 

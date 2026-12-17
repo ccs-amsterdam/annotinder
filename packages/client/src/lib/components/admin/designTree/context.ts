@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { DesignItem, TopLevelItem } from "@annotinder/contracts";
 import type { TreePosition } from "../../../design/itemEdit";
-import type { ListAction } from "../../lists/listAction";
+import type { MenuEntry } from "../../lists/listAction";
 import type { useDragMove } from "../../lists/moving";
 import type { Selection } from "../../lists/useSelection";
 import type { StudyUnits } from "../../../design/unitKinds";
@@ -24,24 +24,18 @@ export interface DesignTreeState {
   selection: Selection;
   /** Whether the item is selected itself or is inside a selected item. */
   isChecked: (key: string) => boolean;
-  /** An item's menu. */
-  actions: (key: string) => ListAction[];
+  /** An item's own actions in its menu: Move up and down, Delete (the row adds its New block / New item). */
+  actions: (key: string) => MenuEntry[];
   /** Dragging an item onto another's place. */
   drag: ReturnType<typeof useDragMove<string>>;
+  /** While dragging: the container the item would drop into (its row is marked), else null. */
+  dropInto: string | null;
 
-  /** Where a row's + can add (after it; more than one where that is ambiguous). */
-  addPositions: (key: string) => TreePosition[];
   addAt: (position: TreePosition, type: ItemType) => void;
   /** A branch's else items begin (with a first question). */
   addElse: (branchKey: string, type: ItemType) => void;
 
-  /** While moving items (to a place picked in the tree): whether, which, and moving them to a position. */
-  moving: boolean;
-  isMoving: (key: string) => boolean;
-  canMoveTo: (position: TreePosition) => boolean;
-  moveTo: (position: TreePosition) => void;
-
-  /** The positions an add or move button points at (insertion lines). */
+  /** The positions an add button or menu points at (insertion lines). */
   preview: TreePosition[];
   setPreview: (positions: TreePosition[]) => void;
 

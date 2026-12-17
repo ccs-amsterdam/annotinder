@@ -27,7 +27,7 @@ describe("DesignTreeView", () => {
     },
   ] as TopLevelItem[]);
 
-  it("renders the blocks folded (but the selected item's), with their summary, a + and a tick box per row", () => {
+  it("renders the blocks folded (but the selected item's), with their summary and a menu per row, no tick boxes", () => {
     const html = renderToStaticMarkup(
       <DesignTreeView
         items={dummyItems}
@@ -47,11 +47,11 @@ describe("DesignTreeView", () => {
     expect(html).toContain("1 question");
     // The selected item's block is open: its row, consent's, and the unit block's
     expect(html).toContain("consent");
-    expect(html.match(/Add an item below/g)).toHaveLength(3);
-    expect(html).toContain('aria-label="Select main_loop"');
-    // The main line from Start to the study's end, "Add a block" at the end
+    expect(html.match(/aria-label="Actions for /g)).toHaveLength(4);
+    expect(html).not.toContain("checkbox");
+    // The main line from Start to the study's end; Start creates blocks
     expect(html).toContain(">Start<");
-    expect(html).toContain("Add a block");
+    expect(html).toContain("Create block");
     // How to edit is behind the tree's info icon (TreePanel), not a line above the items
     expect(html).not.toContain("tick items to move or delete");
   });
@@ -69,7 +69,7 @@ describe("DesignTreeView", () => {
         readOnly
       />,
     );
-    expect(html).not.toContain("Add an item below");
-    expect(html).not.toContain("checkbox");
+    expect(html).not.toContain("Actions for");
+    expect(html).not.toContain("Create block");
   });
 });

@@ -5,7 +5,7 @@ order: 2
 summary: What a question item is - its name, its text and instruction, where it goes in the design, and its answer type.
 ---
 
-Add a question with the **+** in the tree (see
+Add a question from a row's menu in the tree, **New item** (see
 [The design editor](design-editor.md#adding)). It has a **name**, a
 **question text**, an **answer type** and, as an annotation question (in
 unit blocks), optional **instructions**. A question outside unit

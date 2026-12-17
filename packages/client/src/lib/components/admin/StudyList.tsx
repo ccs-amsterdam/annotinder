@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { StudyResponse, MeResponse } from "@annotinder/contracts";
 import type { ServerApi } from "../../api/serverApi";
 import { ResearcherAccess } from "./account/ResearcherAccess";
@@ -43,6 +43,22 @@ export function StudyList({ client, onSelectStudy, me = null, server, onMe, onOp
   const [creating, setCreating] = useState<"empty" | "example" | "file" | null>(null);
   const [studyToDelete, setStudyToDelete] = useState<StudyResponse | null>(null);
   const [studyToCopy, setStudyToCopy] = useState<StudyResponse | null>(null);
+  // What the researcher uses of their limits (ResearcherAccess) changes with their studies and units:
+  // read anew whenever the list is shown or reloads (a study made, copied, imported or deleted)
+  const listedAt = studiesQuery.dataUpdatedAt;
+  useEffect(() => {
+    if (!server || !onMe || me?.role === "user") return;
+    let current = true;
+    server
+      .getMe()
+      .then((fresh) => current && onMe(fresh))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+    // Not on `me` itself: that would ask again for every answer
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [server, listedAt]);
 
   if (studiesQuery.isLoading) {
     return (

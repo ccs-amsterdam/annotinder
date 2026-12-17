@@ -1,6 +1,12 @@
 import { useRef, type MouseEvent, type PointerEvent } from "react";
 import { inField } from "./fromRow";
 
+/** Where on the screen (client coordinates) a menu opens, e.g. at a right-click. */
+export interface MenuPoint {
+  x: number;
+  y: number;
+}
+
 /** How long a finger stays down for a long press. */
 export const LONG_PRESS_MS = 500;
 /** A finger that moves further (in pixels) scrolls instead. */
@@ -12,7 +18,7 @@ const MOVE_PX = 10;
  * handlers to spread on the element. The click that follows a long press
  * is swallowed, so it does not count as a tap too.
  */
-export function useLongPress(onLongPress: () => void) {
+export function useLongPress(onLongPress: (at: MenuPoint) => void) {
   const timer = useRef<number | undefined>(undefined);
   const start = useRef({ x: 0, y: 0 });
   const fired = useRef(false);
@@ -29,7 +35,7 @@ export function useLongPress(onLongPress: () => void) {
       cancel();
       timer.current = window.setTimeout(() => {
         fired.current = true;
-        onLongPress();
+        onLongPress(start.current);
       }, LONG_PRESS_MS);
     },
     onPointerMove: (e: PointerEvent) => {

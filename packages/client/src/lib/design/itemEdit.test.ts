@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import type { TopLevelItem, DesignItem } from "@annotinder/contracts";
 import {
-  addPositions,
   canMoveAllTo,
   canMoveItemTo,
+  dropInto,
   dropPosition,
   insertAt,
   levelMoves,
@@ -230,13 +230,6 @@ describe("itemEdit", () => {
     ];
     const order = (items: TopLevelItem[]) => flattenTree(items).map((i) => keyOf(i) ?? (i as { name?: string }).name);
 
-    it("adds below a row: after an item, at the top of a container; asks where at the end of containers", () => {
-      expect(addPositions(tree(), "a")).toEqual([{ after: "a" }]);
-      expect(addPositions(tree(), "loop")).toEqual([{ before: "c" }]);
-      expect(addPositions(tree(), "x")).toEqual([{ after: "x" }, { after: "c" }, { after: "loop" }]);
-      expect(addPositions(tree(), "empty")).toEqual([{ into: "empty" }, { after: "empty" }]);
-    });
-
     it("inserts after an item", () => {
       expect(order(insertAt(tree(), { after: "c" }, q("new")))).toEqual(["a", "loop", "c", "x", "new", "b", "empty"]);
     });
@@ -277,6 +270,42 @@ describe("itemEdit", () => {
         "a",
         "empty",
       ]);
+    });
+
+    it("an item dragged onto a container goes inside, at its end", () => {
+      const blocks = (): TopLevelItem[] => [
+        block("one", [q("p"), cond("br", [q("y")])]),
+        block("two"),
+        {
+          _key: "units",
+          type: "unit_loop",
+          id: "loop_2",
+          children: [{ _key: "look", type: "layout", template: "" }, q("z")],
+        } as unknown as TopLevelItem,
+      ];
+      // Onto a block (either half): at its end, also an empty one
+      expect(dropPosition(blocks(), "p", "two", "top")).toEqual({ into: "two" });
+      expect(dropPosition(blocks(), "z", "one", "bottom")).toEqual({ into: "one" });
+      // The last item of a branch at the end of its block: out to the block's end
+      expect(order(moveAllTo(blocks(), ["y"], dropPosition(blocks(), "y", "one", "top")))).toEqual([
+        "one",
+        "p",
+        "br",
+        "y",
+        "two",
+        "units",
+        "look",
+        "z",
+      ]);
+      expect(canMoveAllTo(blocks(), ["y"], dropPosition(blocks(), "y", "one", "top"))).toBe(true);
+      expect(moveChanges(blocks(), ["y"], dropPosition(blocks(), "y", "one", "top"))).toBe(true);
+      // A branch: its upper half above it, its lower half inside at its end
+      expect(dropPosition(blocks(), "p", "br", "top")).toEqual({ before: "br" });
+      expect(dropPosition(blocks(), "p", "br", "bottom")).toEqual({ into: "br" });
+      expect(dropInto(blocks(), "p", "br", "bottom")).toBe("br");
+      // A block onto a block takes its place
+      expect(dropInto(blocks(), "one", "two", "bottom")).toBeNull();
+      expect(dropPosition(blocks(), "one", "two", "bottom")).toEqual({ after: "two" });
     });
 
     it("knows a move right after the items themselves changes nothing", () => {

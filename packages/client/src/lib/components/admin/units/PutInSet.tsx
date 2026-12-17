@@ -27,12 +27,12 @@ export function PutInSet({
   const sets = groups.find((g) => g.name === group)?.sets ?? [];
   const name = setName.trim();
   return (
-    <span className="flex items-center gap-1.5 text-xs">
+    <span className="flex shrink-0 items-center gap-1.5 text-xs">
       Put in set
       <input
         aria-label="Set"
         list="unitpage-sets"
-        className="h-7 w-32 rounded-md border border-input bg-background px-2 font-mono text-xs"
+        className="h-6 w-32 rounded-md border border-input bg-background px-2 font-mono text-xs"
         placeholder={group === TEST_SET ? "e.g. check" : "e.g. anna or pre"}
         value={setName}
         onChange={(e) => setSetName(e.target.value)}
@@ -45,7 +45,7 @@ export function PutInSet({
       of
       <select
         aria-label="Group"
-        className="h-7 rounded-md border border-input bg-background px-2 font-mono text-xs"
+        className="h-6 rounded-md border border-input bg-background px-2 font-mono text-xs"
         value={group}
         onChange={(e) => setGroup(e.target.value)}
       >
@@ -55,7 +55,7 @@ export function PutInSet({
           </option>
         ))}
       </select>
-      <Button size="xs" onClick={() => change.putIn(group, name, ids)} disabled={!name || change.pending}>
+      <Button size="xs" className="h-6" onClick={() => change.putIn(group, name, ids)} disabled={!name || change.pending}>
         Put in
       </Button>
     </span>

@@ -13,7 +13,7 @@ like any answer, to show different questions or texts (see
 
 ## Adding one
 
-In a coder block, click **+** → **Random groups**. Give it an
+In a coder block, a row's menu: **New item** → a place → **Random groups**. Give it an
 **Item Name**, e.g. `group`, and its **Conditions** (the groups: every
 group is listed). It can also go in a unit block: see
 [In a unit block](#in-a-unit-block). (In the design format it is an

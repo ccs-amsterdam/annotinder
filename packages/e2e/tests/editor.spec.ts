@@ -1,6 +1,14 @@
 import { expect, test } from "./fixtures";
 import type { DesignVersion, StudyResponse } from "@annotinder/contracts";
+import type { Page } from "@playwright/test";
 import { api, deployDesign, list } from "./helpers";
+
+/** Adds an item from a row's menu: a place there (Above, Below, Inside, Otherwise), then its type. */
+async function addFromMenu(page: Page, row: string, place: string, type: RegExp) {
+  await page.getByRole("button", { name: `Actions for ${row}`, exact: true }).click();
+  await page.getByRole("menuitem", { name: place, exact: true }).click();
+  await page.getByRole("menuitem", { name: type }).click();
+}
 
 // The design editor, step by step as "Your first study" (help) describes it.
 
@@ -15,7 +23,7 @@ test("writing a design in the editor, as the help describes it, and saving it", 
 
   // A unit block
   // (Form labels aren't tied to their fields yet: placeholders find them.)
-  await page.getByRole("button", { name: "Add a block", exact: true }).click();
+  await page.getByRole("button", { name: "Create block", exact: true }).click();
   await page.getByRole("button", { name: /^Unit block/ }).click();
   // A new loop asks first how a unit is shown: its layout form, in a dialog
   const layoutDialog = page.getByRole("dialog", { name: "How coders see a unit" });
@@ -31,13 +39,8 @@ test("writing a design in the editor, as the help describes it, and saving it", 
 
   // A new loop starts with its layout (the first item in it)
   await expect(page.getByRole("button", { name: /^How the unit looks/ })).toBeVisible();
-  // The first question, after the layout: the layout row's "+" (one place: in the block), then what
-  // (the session parameters are above the tree, not a row: the block is the first row)
-  await page.getByRole("button", { name: "Add an item below" }).nth(1).click();
-  await page
-    .getByRole("button", { name: /^Annotation question/ })
-    .first()
-    .click();
+  // The first question, after the layout: the block's menu, New item inside (at its end), then what
+  await addFromMenu(page, "News articles", "Inside", /^Annotation question/);
   await page.getByPlaceholder("e.g. sentiment, age").fill("topic");
   // A new question has no answer type yet: the form starts with the answer types as cards
   await expect(page.getByText("Choose an answer type")).toBeVisible();
@@ -72,16 +75,10 @@ test("Random groups: balanced, with its groups", async ({ page, request }) => {
   await page.getByText("Conditions in the editor").click();
   await page.getByRole("button", { name: "Questions", exact: true }).click();
 
-  // Random groups in a coder block: the empty block's + adds in it
-  await page.getByRole("button", { name: "Add a block", exact: true }).click();
+  // Random groups in a coder block: the empty block's menu adds in it
+  await page.getByRole("button", { name: "Create block", exact: true }).click();
   await page.getByRole("button", { name: /^Coder block/ }).click();
-  const block = page
-    .locator("div.group")
-    .filter({ hasText: /^Coder block/ })
-    .first();
-  await block.hover();
-  await block.getByRole("button", { name: "Add an item below" }).click();
-  await page.getByRole("button", { name: /^Random groups/ }).click();
+  await addFromMenu(page, "Coder block", "Inside", /^Random groups/);
   await page.getByPlaceholder("e.g. sentiment, age").fill("framing");
   await expect(page.getByText("never shown to the coder")).toBeVisible();
   await page.getByLabel("Assigned").selectOption("balanced");
@@ -111,46 +108,29 @@ test("branches: a label and a condition, else items; blocks at the top level; th
   const study = await api<StudyResponse>(request, "POST", "/study", { name: "Branches test" });
   await page.goto(`/research/studies/${study.id}/design`);
 
-  // A coder block with a question; "Add a block" offers only the two kinds of block
-  await page.getByRole("button", { name: "Add a block", exact: true }).click();
+  // A coder block with a question; "Create block" offers only the two kinds of block
+  await page.getByRole("button", { name: "Create block", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Survey question/ })).toHaveCount(0);
   await page.getByRole("button", { name: /^Coder block/ }).click();
-  const block = page
-    .locator("div.group")
-    .filter({ hasText: /^Coder block/ })
-    .first();
-  await block.hover();
-  await block.getByRole("button", { name: "Add an item below" }).click();
-  await page.getByRole("button", { name: /^Survey question/ }).click();
+  await addFromMenu(page, "Coder block", "Inside", /^Survey question/);
   await page.getByPlaceholder("e.g. sentiment, age").fill("age");
 
   // A unit block after it, before the study has units: its form says so (a new unit block
   // opens on its layout; its row opens its form)
-  await page.getByRole("button", { name: "Add a block", exact: true }).click();
+  await page.getByRole("button", { name: "Create block", exact: true }).click();
   await page.getByRole("button", { name: /^Unit block/ }).click();
   await page.getByRole("button", { name: /^Unit block/ }).click();
   await expect(page.getByText("No units yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add them on the Units page" })).toBeVisible();
 
-  // A branch after age, in the coder block (a row's + adds below it; one place: straight to the
-  // types), with a label and a condition (a new branch's is empty until set)
-  const age = page.locator("div.group").filter({ hasText: /^age/ }).first();
-  await age.hover();
-  await age.getByRole("button", { name: "Add an item below" }).click();
-  await page.getByRole("button", { name: /^Only for some coders/ }).click();
+  // A branch after age, in the coder block (its menu: New item below), with a label and a
+  // condition (a new branch's is empty until set)
+  await addFromMenu(page, "age", "Below", /^Only for some coders/);
   await page.getByPlaceholder("e.g. Screen-out").fill("Adults");
   await page.getByRole("button", { name: "Script", exact: true }).click();
   await page.getByPlaceholder(`$var.topics.has("sports") && $var.age.gte(18)`).fill("true");
-  // Else items: the branch's + asks where, its items or otherwise
-  const branch = page
-    .locator("div.group")
-    .filter({ hasText: /^Adults/ })
-    .first();
-  await branch.hover();
-  await branch.getByRole("button", { name: "Add an item below" }).click();
-  await expect(page.getByRole("button", { name: "If always", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Otherwise", exact: true }).click();
-  await page.getByRole("button", { name: /^Survey question/ }).click();
+  // Else items: the branch's menu, Otherwise (beside Inside, for its own items)
+  await addFromMenu(page, "Adults", "Otherwise", /^Survey question/);
   await page.getByPlaceholder("e.g. sentiment, age").fill("guardian");
   await expect(page.getByText("otherwise", { exact: true })).toBeVisible();
 

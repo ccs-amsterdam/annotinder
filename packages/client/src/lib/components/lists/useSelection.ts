@@ -7,16 +7,24 @@ import { fromRow } from "./fromRow";
  * `kept`: all the list's items, also those on other pages (default: `ids`);
  * an item that leaves it leaves the selection too.
  *
- * - A row's checkbox (`checkboxProps`) adds or removes it; with Shift, it
- *   selects the range from the last one clicked.
- * - On the row (`rowProps`): Shift-click selects a range, Ctrl- or
- *   Cmd-click adds or removes one. A row's own button (e.g. the item's
- *   name, which opens it) does the same with `selectByClick`.
+ * Two kinds of list:
+ * - With checkboxes (the default): a row's checkbox (`checkboxProps`)
+ *   adds or removes it; with Shift, it selects the range from the last one
+ *   clicked. A click on the row itself is the row's own.
+ * - Without (`byClick`, the design tree): on the row (`rowProps`)
+ *   Shift-click selects a range, Ctrl- or Cmd-click adds or removes one. A
+ *   row's own button (e.g. the item's name, which opens it) does the same
+ *   with `selectByClick`; the list marks the selected rows itself.
+ *
+ * In both:
  * - On a touch screen a long press starts selecting (`startSelecting`, as
  *   `useRowMenu`'s `onLongPress`); then a tap on a row adds or removes it.
  * - Escape clears the selection.
  */
-export function useSelection(ids: readonly string[], { kept = ids }: { kept?: readonly string[] } = {}) {
+export function useSelection(
+  ids: readonly string[],
+  { kept = ids, byClick = false }: { kept?: readonly string[]; byClick?: boolean } = {},
+) {
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
   const [anchor, setAnchor] = useState<string | null>(null);
   const [startedTapping, setTapping] = useState(false);
@@ -46,10 +54,10 @@ export function useSelection(ids: readonly string[], { kept = ids }: { kept?: re
   };
   useEscape(selected.length > 0, clear);
 
-  /** A click with Shift, Ctrl or Cmd, or a tap while selecting: selects. Whether it did. */
+  /** A click with Shift, Ctrl or Cmd (`byClick`), or a tap while selecting: selects. Whether it did. */
   const selectByClick = (id: string, e: MouseEvent) => {
-    if (e.shiftKey) selectRange(id);
-    else if (e.ctrlKey || e.metaKey || tapping) toggle(id);
+    if (byClick && e.shiftKey) selectRange(id);
+    else if ((byClick && (e.ctrlKey || e.metaKey)) || tapping) toggle(id);
     else return false;
     e.preventDefault();
     return true;
@@ -62,6 +70,8 @@ export function useSelection(ids: readonly string[], { kept = ids }: { kept?: re
     selected,
     isSelected: (id: string) => picked.has(id),
     clear,
+    /** Adds or removes one (e.g. Space on a focused row, in a list without checkboxes). */
+    toggle,
     selectByClick,
     /** A long press on a touch screen: selects the item, and later taps add or remove. */
     startSelecting: (id: string) => {
@@ -94,7 +104,7 @@ export function useSelection(ids: readonly string[], { kept = ids }: { kept?: re
     // (Whether a row is selected, its checkbox says: `aria-selected` is for grids and lists of options)
     rowProps: (id: string) => ({
       // Shift-click would select the row's text as well
-      onMouseDown: (e: MouseEvent) => e.shiftKey && e.preventDefault(),
+      onMouseDown: (e: MouseEvent) => byClick && e.shiftKey && e.preventDefault(),
       onClick: (e: MouseEvent) => {
         if (!fromRow(e) || (e.target as HTMLElement).closest("button, a, input, label")) return;
         selectByClick(id, e);

@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { SearchListQuery, StudyResponse } from "@annotinder/contracts";
+import type { MeResponse, SearchListQuery, StudyResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
+import type { ServerApi } from "../../api/serverApi";
 import { StudyList } from "./StudyList";
 
 // The researcher's studies list: a page at a time, newest first, and searched on the server.
@@ -77,5 +79,50 @@ describe("the studies list", () => {
     await waitFor(() =>
       expect(copyStudy).toHaveBeenCalledWith(3, { name: "Speeches 2", kind: "team", design: true, units: false }),
     );
+  });
+});
+
+describe("what the researcher uses of their plan", () => {
+  const me = (studies: number, units: number): MeResponse =>
+    ({
+      email: "jane@uni.nl",
+      name: null,
+      accountUrl: null,
+      role: "researcher",
+      limits: { studies: 10 },
+      usage: { studies, units },
+      researcherRequest: null,
+      canRequestResearcher: false,
+      twoFactor: { enabled: true, used: true, adminOff: false },
+      stepUp: { until: null },
+      linkNeeded: false,
+    }) as MeResponse;
+
+  it("is read anew when the list is shown, and when it reloads (a study made or deleted)", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = { listStudyPage: async () => ({ studies: [study(1, "Climate")] }) } as unknown as ResearcherApi;
+    let fresh = me(2, 30);
+    const getMe = vi.fn(async () => fresh);
+    function Page() {
+      const [current, setMe] = useState(me(1, 10));
+      return (
+        <StudyList
+          client={client}
+          onSelectStudy={() => {}}
+          me={current}
+          server={{ getMe } as unknown as ServerApi}
+          onMe={setMe}
+        />
+      );
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Page />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("You have 2 studies with 30 units.")).toBeTruthy();
+    fresh = me(3, 45);
+    await act(() => queryClient.invalidateQueries());
+    expect(await screen.findByText("You have 3 studies with 45 units.")).toBeTruthy();
   });
 });
