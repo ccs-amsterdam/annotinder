@@ -6,15 +6,18 @@ import { parseSimpleCondition, simpleConditionCalls, type Condition, type Simple
 import { CHECKABLE_TYPES, type LoopUnits } from "./unitLoop.js";
 import { supportsAgreement, supportsStopValue } from "./stop.js";
 import {
+  RESERVED_SESSION_NAMES,
   RESERVED_URL_KEYS,
   STUDY_END_NAME,
   sessionItem,
-  sessionNames,
   coderDetailParams,
+  urlParamVariable,
+  variableParams,
   type ParticipantParam,
   type SessionItem,
   type UrlParam,
 } from "./session.js";
+import type { StudyKind } from "../studyKind.js";
 import { forEachItem, holdsCoderItems, loopKey } from "./walk.js";
 import { expandSnippets, usesSnippets } from "./snippets.js";
 import {
@@ -115,9 +118,19 @@ type RawExperiment = {
 /** A practice or check unit's right answers as validation reads them (unparsed). */
 type RawUnitCheck = { questions?: unknown; health?: EndTexts };
 
+/**
+ * Who a study's coders are, as validation checks its design for them: the
+ * kind (a team's design has no URL parameters) and a crowd's participant
+ * id (a URL key the design can't use). Left out: not checked.
+ */
+export interface DesignStudy {
+  kind?: StudyKind;
+  participantParam?: ParticipantParam | null;
+}
+
 /** What the item schemas can't check: names, structure, references (see validateDesignItems). */
-export function semanticIssues(items: unknown[], participantParam: ParticipantParam | null = null): DesignIssue[] {
-  return new SemanticChecker(items, participantParam).check();
+export function semanticIssues(items: unknown[], study: DesignStudy = {}): DesignIssue[] {
+  return new SemanticChecker(items, study).check();
 }
 
 /** One check of a design: what it found so far, and what the walk has seen. */
@@ -125,31 +138,38 @@ class SemanticChecker {
   private readonly issues: DesignIssue[] = [];
   /** Issues reported, by path and message: a reference can be checked twice (as text and as a value). */
   private readonly reported = new Set<string>();
-  /** Every question (name -> type), and the key of the loop it is in. */
+  /** Every design variable (name -> type: the questions, Random groups and URL parameters), and the key of the loop it is in. */
   private readonly questions: Map<string, AnyVariableType>;
   private readonly loopOf: Map<string, string | null>;
   /** Loop key -> how messages call it. */
   private readonly loopTitles: Map<string, string>;
-  /** `$session` names (declared URL parameters and the built-in ones). */
-  private readonly sessionNamed: Set<string>;
+  /** URL parameters that are design variables. */
+  private readonly params: Set<string>;
   /** URL parameters that are coder details: not usable in the design. */
   private readonly coderDetails: Set<string>;
   /** Item names so far, by the name in lower case: names are unique without regard to capitals. */
   private readonly seenNames = new Map<string, string>();
   /** Span questions seen so far: name -> their loop and option values (what relation rules can name). */
   private readonly spanVariables = new Map<string, { loop: string | null; values: Set<string> }>();
-  /** Coder-level questions seen so far. */
-  private readonly coderAvailable = new Set<string>();
+  /** Coder-level variables seen so far (URL parameters from the start). */
+  private readonly coderAvailable: Set<string>;
   /** Questions of the current loop seen so far. */
   private loopAvailable = new Set<string>();
 
   constructor(
     private readonly items: unknown[],
-    private readonly participantParam: ParticipantParam | null,
+    private readonly study: DesignStudy,
   ) {
     ({ questions: this.questions, loopOf: this.loopOf } = collectQuestions(items));
     this.loopTitles = new Map(unitLoops(items).map(({ key, loop }) => [key, loopTitle(loop)]));
-    this.sessionNamed = new Set(sessionNames(items));
+    const params = variableParams(items);
+    this.params = new Set(params.map((p) => p.name));
+    for (const p of params) {
+      if (this.questions.has(p.name)) continue;
+      this.questions.set(p.name, urlParamVariable(p));
+      this.loopOf.set(p.name, null);
+    }
+    this.coderAvailable = new Set(this.params);
     this.coderDetails = new Set(coderDetailParams(items).map((p) => p.name));
   }
 
@@ -182,12 +202,17 @@ class SemanticChecker {
    */
   private checkRef(ref: Reference, ctx: RefContext): ReferenceShape | null {
     const text = referenceText(ref);
-    // Session values exist everywhere: the Study entry's URL parameters and the built-in ones.
+    // Session values exist everywhere: the built-in ones.
     if (ref.ns === "session") {
       const name = ref.path[0];
       if (this.coderDetails.has(name)) return (this.issue(ctx.path, `${text}: ${coderDetailProblem(name)}`), null);
-      if (!this.sessionNamed.has(name))
-        return (this.issue(ctx.path, `${text}: no session parameter '${name}' (declare it in the Session item)`), null);
+      if (this.params.has(name))
+        return (
+          this.issue(ctx.path, `${text}: URL parameter '${name}' is a design variable: $var.${name}.value`),
+          null
+        );
+      if (!(RESERVED_SESSION_NAMES as readonly string[]).includes(name))
+        return (this.issue(ctx.path, `${text}: $session has only ${RESERVED_SESSION_NAMES.join(", ")}`), null);
       return referenceShape(this.questions, ref);
     }
     // A coder's groups exist everywhere (null before their first unit block); which group sets there are is the units'
@@ -196,6 +221,8 @@ class SemanticChecker {
       if (ctx.loop === null) return (this.issue(ctx.path, `${text} can only be used in unit blocks`), null);
       return referenceShape(this.questions, ref);
     }
+    if (this.coderDetails.has(ref.path[0]))
+      return (this.issue(ctx.path, `${text}: ${coderDetailProblem(ref.path[0])}`), null);
     const problem = this.varRefProblem(ref.path[0], ctx);
     if (problem) return (this.issue(ctx.path, `${text}: ${problem}`), null);
     return this.checkShape(referenceShape(this.questions, ref), ctx);
@@ -556,7 +583,11 @@ class SemanticChecker {
 
   // ---- the Study entry and experiments ---------------------------------------
 
-  /** The Study entry: first, once, top level; its URL parameters' names and keys unique, and none the link's own or the participant id's. */
+  /**
+   * The Study entry: first, once, top level; URL parameters only in a
+   * crowd's design, their names and keys unique, and no key the link's
+   * own or the participant id's.
+   */
   private checkSession(item: RawItem, itemPath: Path, index: number, nested: boolean): void {
     if (nested || index !== 0)
       this.issue([...itemPath, "type"], "The Session item comes first in the design, at the top");
@@ -564,19 +595,29 @@ class SemanticChecker {
       this.issue([...itemPath, "type"], "A design has one Session item");
     const session = item as unknown as Partial<SessionItem>;
     const params = Array.isArray(session.urlParams) ? session.urlParams : [];
+    if (this.study.kind === "team" && params.length > 0)
+      this.issue(
+        [...itemPath, "urlParams"],
+        "A team's study has no URL parameters (only a crowd's links carry them): remove them",
+      );
     this.checkUrlParamNames(params, itemPath);
     this.checkUrlParamDefaults(params, itemPath);
   }
 
-  /** URL parameters' names and keys: unique, and no key the link's own, tracking's or the participant id's. */
+  /**
+   * URL parameters' names and keys: unique (a design variable's name, among
+   * the items' names: `checkName` finds an item with it), and no key the
+   * link's own, tracking's or the participant id's.
+   */
   private checkUrlParamNames(params: UrlParam[], itemPath: Path): void {
     const names = params.map((p) => p?.name);
     names.forEach((name, i) => {
       if (name && names.indexOf(name) !== i)
         this.issue([...itemPath, "urlParams", i, "name"], `Two URL parameters are named '${name}'`);
+      else if (typeof name === "string" && this.params.has(name)) this.seenNames.set(name.toLowerCase(), name);
     });
     const keys = params.map((p) => p?.param ?? p?.name);
-    const participantKey = this.participantParam?.param;
+    const participantKey = this.study.participantParam?.param;
     const at = [...itemPath, "urlParams"];
     keys.forEach((key, i) => {
       if (keys.indexOf(key) !== i) this.issue(at, `Two URL parameters use the key '${key}'`);
@@ -665,19 +706,20 @@ class SemanticChecker {
       );
   }
 
-  /** Groups for a balanced draw: answers given before it, or session values. */
+  /** Groups for a balanced draw: answers given before it (URL parameters too), or built-in session values. */
   private checkStratify(item: RawItem, variable: RawExperiment, at: Path, available: ReadonlySet<string>): void {
     for (const name of Array.isArray(variable.stratify) ? (variable.stratify as string[]) : []) {
       const session = name.startsWith("session.") ? name.slice("session.".length) : null;
-      if (session !== null && this.coderDetails.has(session)) {
-        this.issue(at, `Random groups '${item.name}': ${coderDetailProblem(session)}`);
+      if (this.coderDetails.has(name)) {
+        this.issue(at, `Random groups '${item.name}': ${coderDetailProblem(name)}`);
         continue;
       }
-      const known = session !== null ? this.sessionNamed.has(session) : available.has(name);
+      const known =
+        session !== null ? (RESERVED_SESSION_NAMES as readonly string[]).includes(session) : available.has(name);
       if (!known)
         this.issue(
           at,
-          `Random groups '${item.name}': balanced within '${name}', which is not a question before it or a session value (session.<name>)`,
+          `Random groups '${item.name}': balanced within '${name}', which is not a question before it, a URL parameter or a session value (session.<name>)`,
         );
     }
   }
@@ -1117,7 +1159,7 @@ function displayBlocks(source: string): DisplayNode[] {
 
 /** Why a URL parameter that is a coder detail can't be used in the design. */
 const coderDetailProblem = (name: string) =>
-  `URL parameter '${name}' is a coder detail, not a design value: it can't be used in the design (make it a design value in the Study entry)`;
+  `URL parameter '${name}' is a coder detail: the design can't use it (make it a design variable in the URL parameters)`;
 
 /** The names of the Random groups directly in a unit block's items. */
 function unitExperiments(children: unknown): string[] {

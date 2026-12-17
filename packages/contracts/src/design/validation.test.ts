@@ -11,7 +11,6 @@ import { availableQuestions, semanticIssues, validateDesignItems } from "./valid
 import { DesignItemsSchema, DesignWriteSchema } from "./designVersion.js";
 import type { Condition } from "./condition.js";
 import { inBlocks } from "./testBlocks.js";
-import { sessionNames } from "./session.js";
 
 /** An item of a test design: a block, or a coder item (`inBlocks` puts those in coder blocks). */
 type AnyItem = TopLevelItem | CoderItem;
@@ -189,24 +188,44 @@ describe("the Session item", () => {
     expect(DesignWriteSchema.safeParse({ items: [], session: { invite: { mode: "coders" } } }).success).toBe(false);
   });
 
-  it("declares $session names (its URL parameters and the built-in ones); others are refused", () => {
-    const text = {
-      type: "question",
-      name: "q",
-      variable: {
-        type: "confirm",
-        question:
-          "Hi $session.channel, $session.source, $session.coder, $session.coder_name, $session.participant_id, $session.email, $session.pseudo_id",
-      },
+  it("has the built-in $session names only; its URL parameters are design variables", () => {
+    const text = (question: string) => ({ type: "question", name: "q", variable: { type: "confirm", question } });
+    const builtIn = text(
+      "Hi $session.source, $session.coder, $session.coder_name, $session.participant_id, $session.email, $session.pseudo_id",
+    );
+    expect(messages([builtIn])).toEqual([]);
+    const channel = session({ urlParams: [{ name: "channel", values: [{ value: "tv", label: "TV" }] }] });
+    expect(messages([channel, text("From $var.channel.label ($var.channel.value)")])).toEqual([]);
+    expect(messages([channel, text("$session.channel")])).toEqual([
+      "$session.channel: URL parameter 'channel' is a design variable: $var.channel.value",
+    ]);
+    expect(messages([text("$session.group")])).toEqual([
+      "$session.group: $session has only coder, coder_name, participant_id, email, pseudo_id, source",
+    ]);
+    const condition = {
+      type: "coder_block",
+      condition: { script: '$var.channel.is("tv")' },
+      children: [questionVar("q2")],
     };
-    expect(messages([session({ urlParams: [{ name: "channel" }] }), text])).toEqual([]);
-    expect(messages([text])).toEqual([
-      "$session.channel: no session parameter 'channel' (declare it in the Session item)",
+    expect(messages([channel, condition])).toEqual([]);
+    expect(messages([channel, { ...condition, condition: { script: '$var.channel.is("radio")' } }])).toEqual([
+      expect.stringContaining("radio"),
     ]);
-    // A set from the link is gone
-    expect(messages([{ ...text, variable: { type: "confirm", question: "$session.group" } }])).toEqual([
-      "$session.group: no session parameter 'group' (declare it in the Session item)",
+  });
+
+  it("has URL parameters named unlike any item", () => {
+    const channel = session({ urlParams: [{ name: "channel" }] });
+    expect(messages([channel, questionVar("channel")])).toEqual(["Duplicate name 'channel'"]);
+    expect(messages([channel, questionVar("Channel")])).toEqual([
+      "The names 'channel' and 'Channel' differ only in capitals: give one another name",
     ]);
+  });
+
+  it("has URL parameters only in a crowd's study", () => {
+    const items = inBlocks([session({ urlParams: [{ name: "wave" }] })]);
+    const of = (kind: "team" | "crowd") => validateDesignItems(items, { kind }).map((i) => i.message);
+    expect(of("crowd")).toEqual([]);
+    expect(of("team")).toEqual(["A team's study has no URL parameters (only a crowd's links carry them): remove them"]);
   });
 
   it("has URL parameters that are coder details: not usable in the design", () => {
@@ -214,9 +233,13 @@ describe("the Session item", () => {
       urlParams: [{ name: "age", coderDetail: { personalData: true }, values: [{ value: "18-30" }] }, { name: "wave" }],
     });
     const problem =
-      "URL parameter 'age' is a coder detail, not a design value: it can't be used in the design (make it a design value in the Study entry)";
-    const text = { type: "question", name: "q", variable: { type: "confirm", question: "$session.age $session.wave" } };
-    expect(messages([detail, text])).toEqual([`$session.age: ${problem}`]);
+      "URL parameter 'age' is a coder detail: the design can't use it (make it a design variable in the URL parameters)";
+    const text = {
+      type: "question",
+      name: "q",
+      variable: { type: "confirm", question: "$session.age $var.age.value $var.wave.value" },
+    };
+    expect(messages([detail, text])).toEqual([`$session.age: ${problem}`, `$var.age.value: ${problem}`]);
     const groups = {
       type: "experiment",
       name: "arm",
@@ -225,11 +248,10 @@ describe("the Session item", () => {
         draw: "balanced",
         param: "age",
         options: [{ value: "18-30" }],
-        stratify: ["session.age"],
+        stratify: ["age"],
       },
     };
     expect(messages([detail, groups])).toEqual([`Random groups 'arm': ${problem}`, `Random groups 'arm': ${problem}`]);
-    expect(sessionNames([detail])).not.toContain("age");
   });
 
   it("comes first, once; its URL parameters are named once, not built in, with one key each", () => {
@@ -241,7 +263,7 @@ describe("the Session item", () => {
     expect(messages([session({ urlParams: [{ name: "a" }, { name: "b", param: "a" }] })])).toEqual([
       "Two URL parameters use the key 'a'",
     ]);
-    const panel = { param: "PID" };
+    const panel = { participantParam: { param: "PID" } };
     expect(
       validateDesignItems(inBlocks([session({ urlParams: [{ name: "a", param: "PID" }] })]), panel).map(
         (i) => i.message,
@@ -757,7 +779,9 @@ describe("end items", () => {
       questionVar("consent", select(["yes", "no"])),
       topBranch(
         "gate",
-        [end({ message: "Thanks, $session.pid", redirectUrl: "https://panel.example/end?id=$session.pid" })] as never,
+        [
+          end({ message: "Thanks, $var.pid.value", redirectUrl: "https://panel.example/end?id=$var.pid.value" }),
+        ] as never,
         {
           script: `$var.consent.is("no")`,
         },

@@ -61,7 +61,71 @@ export function upgradeDesign<T extends WrittenDesign>(
   step(9, upgradeFormat9);
   step(10, upgradeFormat10);
   step(11, upgradeFormat11);
+  step(12, upgradeFormat12);
   return upgraded;
+}
+
+/**
+ * Format 12 to 13: URL parameters are design variables, `$var.<name>` (one
+ * namespace with questions and Random groups), no longer `$session.<name>`:
+ * `$session.<name>` becomes `$var.<name>.value`, and a balanced draw's
+ * groups name them without `session.`. A URL parameter named like an item
+ * (in any capitals) gets `_param` after its name (keeping its key in links),
+ * and the references to it follow. Coder details stay as they are.
+ */
+function upgradeFormat12<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  const session = isObject(copy.session) ? copy.session : undefined;
+  const params = Array.isArray(session?.urlParams)
+    ? session.urlParams.filter((p): p is Json => isObject(p) && typeof p.name === "string" && !p.coderDetail)
+    : [];
+  if (params.length === 0) return copy;
+  const names = paramVariableNames(copy.items, params);
+  const fromSession = (s: unknown) =>
+    typeof s === "string" && s.startsWith("session.") ? names.get(s.slice("session.".length)) : undefined;
+  forEachItem<Json>(copy.items, (item) => {
+    const variable = isObject(item.variable) ? item.variable : undefined;
+    if (variable?.type !== "experiment") return;
+    if (typeof variable.param === "string") variable.param = names.get(variable.param) ?? variable.param;
+    if (Array.isArray(variable.stratify)) variable.stratify = variable.stratify.map((s) => fromSession(s) ?? s);
+  });
+  const rewrite = (value: unknown) =>
+    JSON.parse(
+      JSON.stringify(value).replace(/\$session\.([A-Za-z0-9_]+)/g, (ref, name: string) =>
+        names.has(name) ? `$var.${names.get(name)}.value` : ref,
+      ),
+    ) as unknown;
+  return {
+    ...copy,
+    items: rewrite(copy.items) as unknown[],
+    ...(copy.session !== undefined ? { session: rewrite(copy.session) } : {}),
+  };
+}
+
+/**
+ * Format 12's URL parameters (design variables), old name -> name as a
+ * design variable: renamed (in place) where an item has the name.
+ */
+function paramVariableNames(items: unknown[], params: Json[]): Map<string, string> {
+  const itemNames = new Set<string>();
+  forEachItem<Json>(items, (item) => {
+    if (typeof item.name === "string") itemNames.add(item.name.toLowerCase());
+  });
+  const taken = new Set([...itemNames, ...params.map((p) => String(p.name).toLowerCase())]);
+  const renames = new Map<string, string>();
+  for (const param of params) {
+    const name = param.name as string;
+    let free = name;
+    if (itemNames.has(name.toLowerCase())) {
+      do free += "_param";
+      while (taken.has(free.toLowerCase()));
+      taken.add(free.toLowerCase());
+      param.param ??= name;
+      param.name = free;
+    }
+    renames.set(name, free);
+  }
+  return renames;
 }
 
 /** The unit field types of format 11 that were sets (their cells stored as sets, not data). */

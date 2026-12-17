@@ -82,8 +82,8 @@ into parts** (the part set):
 - **Which units**: all, the selected units, the units of the filter, or
   (when the column exists) the units without a value in it.
 - **Over**: the coders who sign in (on **Coders**, the selected coders),
-  never more than the coders per unit, **Divide evenly** or **Fewest
-  uncoded first**; a group set (one there is, or a new one) and its
+  never more than the setup's max coders per unit, **Divide evenly** or
+  **Fewest uncoded first**; a group set (one there is, or a new one) and its
   groups, by name or number (`g1`, `g2`, …), and groups per unit; or the
   parts, by name (`pre`, `post`) or number (`part1`, `part2`, …).
 - **Order by**: columns that give the units their order, the first

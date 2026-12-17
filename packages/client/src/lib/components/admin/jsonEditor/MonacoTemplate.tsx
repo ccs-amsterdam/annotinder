@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
+import { RESERVED_SESSION_NAMES } from "@annotinder/contracts";
 import { describeCondition } from "../../../codebook/conditions";
 import { editorTheme, monaco, SCROLLBAR } from "./monacoSetup";
 import { useTheme } from "../../../context/theme";
@@ -145,7 +146,7 @@ monaco.languages.registerCompletionItemProvider(LANGUAGE, {
         ref[1] === "unit"
           ? current.fields.map((n) => item(n, "unit field"))
           : ref[1] === "session"
-            ? [item("coder", "who the coder is (their name or id), if known")]
+            ? RESERVED_SESSION_NAMES.map((n) => item(n, "the session's value"))
             : current.questions.map((n) => item(`${n}.value`, "answer", monaco.languages.CompletionItemKind.Variable));
       return { suggestions: names };
     }
@@ -156,8 +157,8 @@ monaco.languages.registerCompletionItemProvider(LANGUAGE, {
       return {
         suggestions: [
           item("unit.", "a field of the unit", monaco.languages.CompletionItemKind.Module),
-          item("var.", "an earlier answer", monaco.languages.CompletionItemKind.Module),
-          item("session.", "the session: who the coder is, URL parameters", monaco.languages.CompletionItemKind.Module),
+          item("var.", "an earlier answer or a URL parameter", monaco.languages.CompletionItemKind.Module),
+          item("session.", "the session: who the coder is", monaco.languages.CompletionItemKind.Module),
         ].map((s) => ({ ...s, command: { id: "editor.action.triggerSuggest", title: "names" } })),
       };
     }

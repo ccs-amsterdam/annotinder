@@ -1,4 +1,4 @@
-import { type VariableValue, own } from "@annotinder/contracts";
+import { type VariableValue, own, variableParams } from "@annotinder/contracts";
 import { HttpError } from "../shared/http.js";
 import type { GroupedCoder, Store } from "./store.js";
 import type { Coder } from "./types.js";
@@ -116,7 +116,7 @@ function drawUnderLock(
  * A balanced draw (under the item's lock): the option the fewest coders
  * who reached the item and still take a place (`takesPlace`) have; with
  * `stratify`, counting only coders with the same answers to those
- * questions (or `session.<name>` values).
+ * questions, values of those URL parameters (or `session.<name>` values).
  */
 async function drawBalanced(
   d: Deployed,
@@ -127,16 +127,19 @@ async function drawBalanced(
   stratify: string[],
   options: { value: string }[],
 ): Promise<string> {
+  const params = new Set(variableParams(d.spec.design.items).map((p) => p.name));
+  // A name among the session's values: a URL parameter, or `session.<name>`
+  const sessionName = (s: string) =>
+    s.startsWith("session.") ? s.slice("session.".length) : params.has(s) ? s : undefined;
   const stratum = (values: Record<string, VariableValue | undefined>, session: Record<string, string>) =>
     JSON.stringify(
-      stratify.map((s) =>
-        s.startsWith("session.")
-          ? (own(session, s.slice("session.".length)) ?? null)
-          : (valueOf(own(values, s)) ?? null),
-      ),
+      stratify.map((s) => {
+        const key = sessionName(s);
+        return key !== undefined ? (own(session, key) ?? null) : (valueOf(own(values, s)) ?? null);
+      }),
     );
   const mine = stratum(ownValues, coder.session);
-  const others = (await store.coderValuesOf([name, ...stratify.filter((s) => !s.startsWith("session."))]))
+  const others = (await store.coderValuesOf([name, ...stratify.filter((s) => sessionName(s) === undefined)]))
     .filter((c) => takesPlace(d, c) && stratum(c.values, c.session) === mine)
     .map((c) => own(c.values, name));
   const counts = new Map<string, number>();

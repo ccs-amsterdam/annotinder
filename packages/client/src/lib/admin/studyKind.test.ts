@@ -23,6 +23,7 @@ describe("choosing a way on the Coders page", () => {
     const data: DistributionResponse = {
       draft: { mode: "own", codersPerUnit: 3 },
       deployed: { mode: "divided", divide },
+      setUp: true,
     };
     expect(distributionWithMode("divided", data)).toEqual({ mode: "divided", divide });
     expect(distributionWithMode("own", data)).toEqual({ mode: "own", codersPerUnit: 3 });
@@ -30,7 +31,7 @@ describe("choosing a way on the Coders page", () => {
   });
 
   it("starts dividing with the default numbers", () => {
-    const data: DistributionResponse = { draft: { mode: "all" }, deployed: null };
+    const data: DistributionResponse = { draft: { mode: "all" }, deployed: null, setUp: false };
     expect(distributionWithMode("divided", data)).toEqual({ mode: "divided", divide: DEFAULT_DIVIDE });
     expect(distributionWithMode("own", data)).toEqual({ mode: "own" });
   });

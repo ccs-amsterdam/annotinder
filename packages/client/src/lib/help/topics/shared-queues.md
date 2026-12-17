@@ -12,13 +12,13 @@ know how many coders will come; those who do more code more. A
 [Stop this unit](stop-this-unit.md) item in the unit block can stop a
 unit sooner: when coders agree on it, or a coder says it is irrelevant.
 
-Choose **Automatically divide units** on the **Coders** page (a team:
-**How are units assigned to coders?**; a crowd: **How are units
-divided?**): a team and a crowd both have it. It starts
-with one coder per unit. The numbers below are
-on the **Coders** page, in the card **Units that still need coders**:
-you can change them while the study runs (saved as a draft; deploying
-applies them). They are one set for the whole study.
+Choose **Automatically divide units** in the setup on the **Coders**
+page (a team: **How are units assigned to coders?**; a crowd: **How are
+units divided?**): a team and a crowd both have it. It starts with one
+coder per unit. The numbers below are in the same dialog: **Change
+setup** changes them while the study runs (saved as a draft; deploying
+applies them). They are one set for the whole study. Once deployed, the
+card **Units that still need coders** on **Coders** shows the progress.
 
 **Every coding of a unit counts**, whoever made it and however that coder
 got the unit: a unit that three coders coded while everyone coded all

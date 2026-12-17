@@ -5,15 +5,16 @@ order: 1
 summary: The link coders open to start - one per study - and who comes in by it, a team who sign in or a crowd, with coder ids, participant ids and a maximum number of coders.
 ---
 
-Coders start by opening a **link**, listed under **Links**.
-The first deploy makes the study's link: you don't create it by hand.
-Every coder gets the same link.
+Coders start by opening a **link**: **Copy link** at the top of
+**Coders**, and under **Links**. The first deploy makes the study's link:
+you don't create it by hand. Every coder gets the same link.
 
 ## A team or a crowd
 
 Who the coders are is chosen when you make the study, and stays: to
 change it, copy the study (the study's menu in the studies list,
-**Copy…**). **Settings** shows it, under **Coders**.
+**Copy…**). **Settings** shows it, under **Coders**. How coders join is
+chosen in the setup on **Coders**.
 
 |                              | **A team**                                | **A crowd**                                   |
 | ---------------------------- | ----------------------------------------- | --------------------------------------------- |
@@ -34,15 +35,15 @@ To give each coder their own units, see
 
 **A crowd**, optionally with:
 
-- **Individual links with a participant id** (on **Coders**, under **How
-  do coders take part?**), e.g. a panel's `PROLIFIC_PID` (see
+- **Individual links with a participant id** (in the setup on **Coders**,
+  under **How do coders take part?**), e.g. a panel's `PROLIFIC_PID` (see
   [Coder ids](#coder-ids)). Otherwise a single link: anyone who opens it
   is a new coder;
-- **At most … coders** (in **Settings**): the sample size (see
+- **At most … coders** (in the setup on **Coders**): the sample size (see
   [At most N coders](#at-most-n-coders)).
 
 These settings apply when you save them. Which units each coder gets is
-set on **Coders**, under **How are units divided?** (see
+set in the same setup, under **How are units divided?** (see
 [Handing out units](unit-distribution.md)). Groups of coders that should
 get other units: [Unit groups](coders-and-progress.md#unit-groups).
 
@@ -117,7 +118,7 @@ sign in.
 
 ## At most N coders
 
-**At most … coders** (in **Settings**, under **Coders**) is the most
+**At most … coders** (in the setup on **Coders**) is the most
 coders a crowd's study takes: the sample size. After that the link says
 _"This study is full"_ to new coders, and started coders continue. For a
 team it is the most coders who sign in, added by you or joined with the
@@ -134,8 +135,8 @@ applies when you save it.
 | **Uses**   | coders started                                           |
 | **Status** | _open_, _revoked_ or _retired_                           |
 
-A link has no settings of its own: they come from who the coders are (in
-**Settings**) and the design's URL parameters. The link's menu (**⋯**, or a
+A link has no settings of its own: they come from the setup on **Coders**
+and the design's URL parameters. The link's menu (**⋯**, or a
 right-click on the row): **Revoke…** stops new sessions (started coders
 keep working); **Reopen** undoes it. **New link…** gives a new address,
 e.g. when it was shared too widely; coders who started keep working.

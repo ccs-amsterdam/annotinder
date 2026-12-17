@@ -73,7 +73,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 17 },
+      { n: 18 },
     ]);
     // 0.9.0's experts are a team; a new study says what it is
     expect((await client.query(`SELECT kind FROM studies`)).rows).toEqual([{ kind: "team" }]);
@@ -404,7 +404,8 @@ describe("migrations", () => {
     ).toEqual([
       { kind: "team", participant_param: null, max_coders: null, distribution: "own" },
       { kind: "crowd", participant_param: { param: "PID" }, max_coders: 50, distribution: "divided" },
-      { kind: "crowd", participant_param: null, max_coders: null, distribution: null },
+      // A study from before the Coders page's setup counts as set up, with its kind's default
+      { kind: "crowd", participant_param: null, max_coders: null, distribution: "all" },
     ]);
     const divide = { codersPerUnit: { max: 2 } };
     expect(await all(`SELECT distribution FROM deployments ORDER BY study_id`)).toEqual([
@@ -433,8 +434,10 @@ describe("migrations", () => {
       )
     ).rows;
     expect(design!.format).toBe(DESIGN_FORMAT_VERSION);
-    expect(design!.session).toEqual({ urlParams: crowdSession.urlParams });
-    expect(design!.items[0]!.children[0]!.variable).toMatchObject({ draw: "balanced", param: "arm" });
+    // The URL parameter is a design variable, so it gets a name of its own (its key stays)
+    const [arm] = crowdSession.urlParams;
+    expect(design!.session).toEqual({ urlParams: [{ ...arm, name: "arm_param", param: "arm" }] });
+    expect(design!.items[0]!.children[0]!.variable).toMatchObject({ draw: "balanced", param: "arm_param" });
     await db.close();
   }, 60_000);
 
@@ -647,6 +650,42 @@ describe("migrations", () => {
     expect(await query(db, `SELECT redirect_urls FROM studies ORDER BY id`)).toEqual([
       { redirect_urls: { complete: "https://panel.example/?p=$session.pseudo_id_param&n=$session.pseudo_id" } },
       { redirect_urls: { complete: "https://panel.example/?p=$session.pseudo_id&n=$session.pseudo_id" } },
+    ]);
+    await db.close();
+  }, 30_000);
+
+  it("URL parameters become design variables: a name an item has moves its sessions' values; return links read $var", async () => {
+    const db = await openPglite();
+    const redirects = { complete: "https://panel.example/?w=$session.wave&t=$session.topic&s=$session.source" };
+    await query(
+      db,
+      `INSERT INTO studies (name, public_id, kind, redirect_urls) VALUES ('s', 'aaaaaaaaaaaa', 'crowd', '${JSON.stringify(redirects)}')`,
+    );
+    const session = {
+      urlParams: [{ name: "wave" }, { name: "topic" }, { name: "age", coderDetail: { personalData: true } }],
+    };
+    const items = [{ type: "question", name: "Topic", variable: { type: "text", question: "Topic?" } }];
+    await query(
+      db,
+      `INSERT INTO design_versions (study_id, format_version, items, session) VALUES
+        (1, 12, '${JSON.stringify(items)}', '${JSON.stringify(session)}')`,
+    );
+    await query(db, "INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x')");
+    await query(db, "INSERT INTO coders (study_id, coder, joined_by, pseudo_id) VALUES (1, 'a', 'public', 'p')");
+    await query(
+      db,
+      `INSERT INTO coder_sessions (study_id, link_id, coder, session) VALUES (1, 1, 'a', '{"wave": "1", "topic": "x"}')`,
+    );
+    await DATA_STEPS.find((s) => s.name === "0017_url_param_variables")!.run(db);
+    expect(await query(db, `SELECT session FROM coder_sessions`)).toEqual([
+      { session: { wave: "1", topic_param: "x" } },
+    ]);
+    expect(await query(db, `SELECT redirect_urls FROM studies`)).toEqual([
+      {
+        redirect_urls: {
+          complete: "https://panel.example/?w=$var.wave.value&t=$var.topic_param.value&s=$session.source",
+        },
+      },
     ]);
     await db.close();
   }, 30_000);

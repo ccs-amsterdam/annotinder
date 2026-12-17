@@ -71,7 +71,7 @@ function SamplePage({ sample, client }: { sample: Sample; client: ResearcherApi 
         </div>
       );
     case "Coders":
-      return <CodersPage client={client} onOpenUnits={noop} onOpenSettings={noop} />;
+      return <CodersPage client={client} onOpenUnits={noop} onOpenSettings={noop} onOpenLinks={noop} />;
     case "Deploy":
       return <DeployPage client={client} onOpen={noop} />;
     case "Links":

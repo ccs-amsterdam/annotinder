@@ -162,6 +162,7 @@ export function fakeCoderServer(options: FakeCoderServerOptions): FakeCoderServe
           id: 1,
           title: options.title ?? null,
           items,
+          urlParams: [],
         } as unknown as SessionResponse["codebook"],
         progress: loops.map((key) => ({
           loop: key,

@@ -314,7 +314,7 @@ export async function getPreviewSpec(db: Db, studyId: number): Promise<Deploymen
     newUnitsMessage: null,
     distribution: await draftDistribution(db, studyId),
   });
-  if (!itemsValid(spec.design.items, spec.participantParam))
+  if (!itemsValid(spec.design.items, spec))
     throw new HttpError(409, "The latest design version has issues: fix them to preview it", "design_invalid");
   const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.distribution, spec.participantParam]));
   return { ...spec, version: (parseInt(digest.slice(0, 7), 16) % 2 ** 30) + 1 };
@@ -356,7 +356,7 @@ async function buildSpec(
     finishBy: study.finishBy,
     redirectUrls: study.redirectUrls,
     // The runtime works on the items with the session first
-    design: { ...toDesignVersion(versionRow, study.participantParam), items: designVersionItems(versionRow) },
+    design: { ...toDesignVersion(versionRow, study), items: designVersionItems(versionRow) },
     sets: await runtimeSets(db, studyId, meta.liveUnits),
   };
 }

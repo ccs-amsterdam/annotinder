@@ -20,7 +20,7 @@ import { designVersions, studies } from "../db/schema/index.js";
 import { hmacHex, sameText, sha256Hex } from "./crypto.js";
 import { stableJson } from "./stableJson.js";
 import { assignmentChecks } from "./deployChecks.js";
-import { distributionIssues, draftDistribution, sameDistribution } from "./distribution.js";
+import { distributionIssues, draftSetup, sameDistribution } from "./distribution.js";
 import { deploymentRow, designChangeWarnings } from "./deployments.js";
 import { designVersionItems, designVersionUnits, itemsValid } from "./designVersions.js";
 import { HttpError } from "./http.js";
@@ -49,6 +49,8 @@ interface PlanInputs {
   /** The current deployment; undefined before the first deploy. */
   previous: Awaited<ReturnType<typeof deploymentRow>>;
   distribution: Distribution;
+  /** The Coders page is set up (a distribution was saved). */
+  setUp: boolean;
 }
 
 /** Loads what a plan is made from (404 for an unknown design version). */
@@ -69,8 +71,8 @@ async function planInputs(db: Db, studyId: number, body: DeploymentWrite): Promi
     .where(eq(studies.id, studyId));
   if (!study) throw new HttpError(404, "Study not found");
   const previous = await deploymentRow(db, studyId);
-  const distribution = await draftDistribution(db, studyId);
-  return { studyId, body, version, study, previous, distribution };
+  const { distribution, setUp } = await draftSetup(db, studyId);
+  return { studyId, body, version, study, previous, distribution, setUp };
 }
 
 /** What a deploy is for and changes: the plan as the API shows it, before its token. */
@@ -105,12 +107,12 @@ export async function planDeployment(db: Db, studyId: number, body: DeploymentWr
  */
 async function planChecks(
   db: Db,
-  { studyId, body, version, study, previous, distribution }: PlanInputs,
+  { studyId, body, version, study, previous, distribution, setUp }: PlanInputs,
 ): Promise<DeployIssue[]> {
   const items = designVersionItems(version);
   const { participantParam } = study;
-  const designIssues = designErrors(items, participantParam);
-  if (designIssues.length > 0 || !itemsValid(items, participantParam))
+  const designIssues = designErrors(items, study);
+  if (designIssues.length > 0 || !itemsValid(items, study))
     return [deployIssue("design_invalid", { issues: designIssues })];
   const { fields } = designVersionUnits(version);
   const undeclared = undeclaredFields(items, fields);
@@ -120,7 +122,7 @@ async function planChecks(
   // The units it runs: the drafts (`units`, and always the first time), or the deployed ones.
   const live = !body.units && !!previous;
   // Who gets which units: the distribution, and the columns with a role (docs/architecture.md §6)
-  issues.push(...distributionIssues(distribution, study.kind));
+  issues.push(...distributionIssues(distribution, study.kind, setUp));
   const who = { kind: study.kind, participantParam, distribution, redirectUrls: study.redirectUrls };
   issues.push(...(await assignmentChecks(db, studyId, items, who, live)));
   if (previous) issues.push(...(await designChangeWarnings(db, studyId, previous.designVersionId, version.id)));

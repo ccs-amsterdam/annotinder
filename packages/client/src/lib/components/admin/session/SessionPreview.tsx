@@ -58,7 +58,7 @@ function ParamsPreview({ params, base }: { params: UrlParam[]; base: string }) {
       </Row>
       {params.length === 0 && <Row label="Parameters">None: links need nothing extra</Row>}
       {params.map((p) => (
-        <Row key={p.name} label={`$session.${p.name}`}>
+        <Row key={p.name} label={p.coderDetail ? p.name : `$var.${p.name}`}>
           <Code>?{urlParamKey(p)}=</Code> {p.default === undefined ? "required" : `optional (default ${p.default})`}
           {p.values && `; one of ${p.values.map((v) => v.value).join(", ")}`}
           {p.pattern !== undefined && `; matching ${p.pattern}`}

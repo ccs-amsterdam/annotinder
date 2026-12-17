@@ -3,8 +3,8 @@ import {
   undeclaredFields,
   validateDesignItems,
   type DesignIssue,
+  type DesignStudy,
   type DesignVersion,
-  type ParticipantParam,
   type TopLevelItem,
   type UnitField,
 } from "@annotinder/contracts";
@@ -16,22 +16,23 @@ import { pathOfItem, unknownUnitFields } from "../../../design/unitFieldRefs";
  * The draft's errors and warnings (`validationIssues`; `validationErrors`:
  * the errors): drafts can be saved with errors, deploying needs none. Among
  * them the unit fields the design uses but doesn't declare (`undeclared`,
- * docs/architecture.md §8.4). A crowd's participant id parameter
- * (`participantParam`) is checked against the design's URL parameters.
+ * docs/architecture.md §8.4). The design is checked for who the study's
+ * coders are (`study`, null: not known; a team has no URL parameters, a crowd's participant
+ * id is no URL parameter's key).
  */
 export function useDraftValidation(
   client: ResearcherApi,
   version: DesignVersion | null | undefined,
-  participantParam: ParticipantParam | null,
+  study: DesignStudy | null,
   cleanItems: TopLevelItem[],
 ) {
   const declared = useDeclaredFields(client, version);
   const undeclared = useMemo(() => (declared ? undeclaredFields(cleanItems, declared) : []), [cleanItems, declared]);
   const validationIssues = useMemo(() => {
-    const issues: DesignIssue[] = validateDesignItems(cleanItems, participantParam);
+    const issues: DesignIssue[] = validateDesignItems(cleanItems, study ?? undefined);
     if (undeclared.length === 0) return issues;
     return [...issues, ...undeclaredFieldIssues(cleanItems, declared ?? [], undeclared)];
-  }, [cleanItems, participantParam, declared, undeclared]);
+  }, [cleanItems, study, declared, undeclared]);
   const validationErrors = useMemo(() => validationIssues.filter((i) => !i.warning), [validationIssues]);
   return { undeclared, validationIssues, validationErrors };
 }

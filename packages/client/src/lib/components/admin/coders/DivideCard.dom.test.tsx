@@ -1,17 +1,16 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import type { DeploymentStatus, Distribution, DistributionWrite } from "@annotinder/contracts";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, screen } from "@testing-library/react";
+import type { DeploymentStatus, Distribution } from "@annotinder/contracts";
 import { clientWith, study, STUDY_KEY, withCache } from "./codersPageFixtures";
 import { DivideCard } from "./DivideCard";
 import { queueProgressText } from "./distributionText";
 
 afterEach(cleanup);
 
-/** The card with this draft (and deployed) distribution, and a client that saves it. */
+/** The card with this draft (and deployed) distribution, and the deployed study's status. */
 function card(draft: Distribution, deployed: Distribution | null = null, status?: DeploymentStatus) {
-  const putDistribution = vi.fn(async (body: DistributionWrite) => ({ draft: body.distribution, deployed }));
-  withCache(<DivideCard client={clientWith({ putDistribution })} />, [
+  withCache(<DivideCard client={clientWith({})} />, [
     [STUDY_KEY, study({ kind: "crowd" })],
     [[...STUDY_KEY, "coders", "distribution"], { draft, deployed }],
     [
@@ -22,7 +21,6 @@ function card(draft: Distribution, deployed: Distribution | null = null, status?
     [[...STUDY_KEY, "deployment", "status"], status],
     [[...STUDY_KEY, "designVersions"], []],
   ]);
-  return putDistribution;
 }
 
 const source = (extra: Partial<DeploymentStatus["sources"][number]>) => ({
@@ -41,37 +39,15 @@ const source = (extra: Partial<DeploymentStatus["sources"][number]>) => ({
   ...extra,
 });
 
-describe("the numbers of units that still need coders, on the Coders page", () => {
-  it("is there only when the draft has them", () => {
-    card({ mode: "all" });
+describe("the progress of the units that still need coders, on the Coders page", () => {
+  it("is there only when the deployed study divides units", () => {
+    card({ mode: "divided", divide: { codersPerUnit: { min: 1 } } });
     expect(screen.queryByRole("region", { name: "Units that still need coders" })).toBeNull();
   });
 
-  it("saves the numbers into the draft, keeping the way", async () => {
-    const put = card({ mode: "divided", divide: { codersPerUnit: { min: 1 } } });
-    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
-    expect(save.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText("Coders per unit"), { target: { value: "2" } });
-    fireEvent.change(screen.getByLabelText("Max coders per unit"), { target: { value: "3" } });
-    fireEvent.change(screen.getByLabelText("Units in a batch"), { target: { value: "20" } });
-    fireEvent.click(save);
-    await waitFor(() =>
-      expect(put).toHaveBeenCalledWith({
-        distribution: { mode: "divided", divide: { codersPerUnit: { min: 2, max: 3 }, batchSize: 20 } },
-      }),
-    );
-  });
-
-  it("says when the saved numbers aren't deployed, and shows the deployed queue's progress", () => {
+  it("shows the deployed queue's progress", () => {
     const deployed: Distribution = { mode: "divided", divide: { codersPerUnit: { min: 2, max: 3 } } };
-    card({ mode: "divided", divide: { codersPerUnit: { min: 2 } } }, deployed, {
-      deploymentId: "x",
-      version: 1,
-      active: true,
-      coders: 50,
-      sources: [source({})],
-    });
-    expect(screen.getByText("Saved; deploy to apply it.")).toBeTruthy();
+    card(deployed, deployed, { deploymentId: "x", version: 1, active: true, coders: 50, sources: [source({})] });
     expect(screen.getByText("120 of 400 units have at least 2 coders; 30 of them have 3, the most.")).toBeTruthy();
   });
 });

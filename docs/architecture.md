@@ -680,9 +680,10 @@ goes on with the condition. Coders screened out before one don't count.
 - `draw: "random"`: a weighted draw from `options`.
 - `draw: "balanced"`: the condition fewest coders have so far (ties at random),
   under a lock per variable (§3). With `stratify` (earlier coder-level
-  questions, `session.<name>` values) balanced within groups.
+  questions, URL parameters, built-in `session.<name>` values) balanced
+  within groups.
 - `param` (optional): a URL parameter of the Study entry (by name, i.e.
-  `$session.<param>`), which must list `values`: they are the conditions
+  `$var.<param>`), which must list `values`: they are the conditions
   (with `options`, the same values). A link that carries it sets the
   condition, and nothing is drawn; a value that isn't a condition is
   refused. A coder without a value is drawn: a link without the
@@ -722,7 +723,8 @@ session:
   (`redirectUrl`, or `redirectSetting`: a deployment setting). Coders get it
   as an end item `_end` after the last item (`toCoderItems`; the name is
   reserved). End items in the design are for ending early.
-- **URL parameters** (`urlParams`) are added to a link by whoever shares it:
+- **URL parameters** (`urlParams`) are a crowd's (a team's study has no
+  URL parameters: a validation error), added to a link by whoever shares it:
   URL key `param` (default the name), required unless they have a `default`,
   any value, a `pattern` or a list of `values`. A pattern is a regular
   expression the value must match in full (`[0-9a-f]{24}`), matched with RE2
@@ -734,12 +736,15 @@ session:
   is at most 256 characters. Missing: 400
   `url_param_missing`; not fitting: 400 `url_param_invalid`.
 
-All are `$session.<name>`, stored on the session when it starts, except
-in a crowd a URL parameter marked a coder detail (`coderDetail: {
-personalData }`): checked the same way, but stored with the coder
+A URL parameter is a design variable, `$var.<name>` (`.value`, and with
+`values` `.label`), in one namespace with the questions and Random
+groups (a name used twice is an error); its value is stored on the
+session when it starts (the coder codebook's `urlParams`, contracts
+`urlParamAnswers`). A URL parameter marked a coder detail (`coderDetail: {
+personalData }`) is checked the same way, but stored with the coder
 (`coders.url_details`, `coder-identity.md` §2), never a design value
-(validation refuses `$session.<name>` for it; a team's deploy refuses
-the mark, `coder_details_in_team`). Built in:
+(validation refuses `$var.<name>` for it). `$session` holds only the
+built-in values:
 `$session.source` (an optional `?source=` on any link), `$session.coder`
 (the coder's id), and who the coder is (`$session.coder_name`,
 `$session.participant_id`, `$session.email`, `$session.pseudo_id`; read

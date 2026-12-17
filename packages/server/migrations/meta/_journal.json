@@ -120,6 +120,13 @@
       "when": 1797503276116,
       "tag": "0016_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797503376116,
+      "tag": "0017_coders_setup",
+      "breakpoints": true
     }
   ]
 }

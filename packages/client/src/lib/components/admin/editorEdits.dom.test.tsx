@@ -153,7 +153,7 @@ describe("the Study entry", () => {
     expect(item().urlParams).toEqual([{ name: "param_1" }]);
   });
 
-  it("in a crowd, a URL parameter can be a coder detail, personal data or not; a team's are design values", () => {
+  it("in a crowd, a URL parameter can be a coder detail, personal data or not", () => {
     const { item } = edited({ type: "session", urlParams: [{ name: "age" }] } as DesignItem, false, "crowd");
     type(screen.getByLabelText("Use"), "detail");
     expect(item().urlParams).toEqual([{ name: "age", coderDetail: { personalData: true } }]);
@@ -161,8 +161,5 @@ describe("the Study entry", () => {
     expect(item().urlParams).toEqual([{ name: "age", coderDetail: { personalData: false } }]);
     type(screen.getByLabelText("Use"), "design");
     expect(item().urlParams).toEqual([{ name: "age" }]);
-    cleanup();
-    edited({ type: "session", urlParams: [{ name: "age" }] } as DesignItem, false, "team");
-    expect(screen.queryByLabelText("Use")).toBeNull();
   });
 });

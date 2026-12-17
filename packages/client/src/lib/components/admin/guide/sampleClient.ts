@@ -47,6 +47,7 @@ function studyAnswers(state: SampleState): Answers {
     getDistribution: () => ({
       draft: state.distribution,
       deployed: state.deployed ? state.distribution : null,
+      setUp: true,
     }),
   };
 }

@@ -4,6 +4,7 @@ import {
   SetGroupWriteSchema,
   SetsFromColumnSchema,
   TEST_SET,
+  isRoleColumn,
   type ApiScope,
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
@@ -64,8 +65,7 @@ export function sets(server: Server): Hono<Env> {
   app.delete("/study/:studyId/sets/:group", requireStudyUser(server, "WRITE"), async (c) => {
     const studyId = c.get("studyId");
     const group = c.req.param("group")!;
-    if (await groupInUse(db, studyId, group))
-      return c.json({ error: `The design uses column '${group}': change it first` }, 409);
+    if (await groupInUse(db, studyId, group)) return c.json({ error: inUseText(group) }, 409);
     const deleted = await db.transaction((tx) =>
       whenTestUnits(tx, studyId, group, () => deleteSetGroup(tx, studyId, group)),
     );
@@ -75,6 +75,12 @@ export function sets(server: Server): Hono<Env> {
 
   return app;
 }
+
+/** Why a set column can't be deleted while it is used: what to change. */
+const inUseText = (group: string) =>
+  isRoleColumn(group)
+    ? `The design uses column '${group}': change it first`
+    : `The design reads coders' groups in '${group}' ($coder.groups.${group}): take that out of the design first, and deploy if the deployed design reads it`;
 
 /** A change to a column: through `changeTestUnits` for `test_set` (former test units keep their coders). */
 const whenTestUnits = <T>(db: Db, studyId: number, group: string, change: () => Promise<T>) =>

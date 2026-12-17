@@ -1,12 +1,12 @@
 import { TopLevelItemSchema } from "./item.js";
 import type { AnyVariableType } from "./variableTypes.js";
-import type { ParticipantParam } from "./session.js";
+import { urlParamVariable, variableParams } from "./session.js";
 import { orList } from "./references.js";
 import { own } from "../common.js";
-import { semanticIssues, type Path, type RawItem } from "./semanticIssues.js";
+import { semanticIssues, type DesignStudy, type Path, type RawItem } from "./semanticIssues.js";
 
 export { callArgumentProblems } from "./callArguments.js";
-export { collectQuestions, semanticIssues } from "./semanticIssues.js";
+export { collectQuestions, semanticIssues, type DesignStudy } from "./semanticIssues.js";
 
 export interface DesignIssue {
   path: (string | number)[];
@@ -30,12 +30,12 @@ export interface DesignIssue {
  * In simple conditions (condition.ts) the helper arguments are checked too.
  * Script syntax isn't checked here (no JS engine); the admin editor does that.
  *
- * `participantParam`: the URL parameter a crowd's link carries the
- * participant id in (null or left out: none), a URL key the design can't
- * use.
+ * `study`: who the study's coders are (`DesignStudy`): a team's design has
+ * no URL parameters; a crowd's link carries the participant id in a URL key
+ * the design can't use.
  */
-export function validateDesignItems(items: unknown[], participantParam?: ParticipantParam | null): DesignIssue[] {
-  return [...schemaIssues(items), ...semanticIssues(items, participantParam ?? null)];
+export function validateDesignItems(items: unknown[], study: DesignStudy = {}): DesignIssue[] {
+  return [...schemaIssues(items), ...semanticIssues(items, study)];
 }
 
 /** Zod schema validation of each item. */
@@ -112,21 +112,21 @@ function valueAt(root: unknown, path: readonly (string | number)[]): unknown {
 }
 /**
  * Validation errors only (warnings left out): what keeps a design from
- * being deployed or previewed. `participantParam`: as `validateDesignItems`.
+ * being deployed or previewed. `study`: as `validateDesignItems`.
  */
-export function designErrors(items: unknown[], participantParam?: ParticipantParam | null): DesignIssue[] {
-  return validateDesignItems(items, participantParam).filter((i) => !i.warning);
+export function designErrors(items: unknown[], study: DesignStudy = {}): DesignIssue[] {
+  return validateDesignItems(items, study).filter((i) => !i.warning);
 }
 
 /**
- * The questions a reference may use at an item, by the same rules as
- * validation: coder-level questions before it, and in a loop the loop's
+ * The variables a reference may use at an item, by the same rules as
+ * validation: the URL parameters, coder-level questions before it, and in a loop the loop's
  * earlier questions. `at` is the item's path (as in validation issues); for
  * a branch or a coder block (its condition) this excludes its own children, for a unit loop (its units
  * settings and layout) its questions. Used by the admin editor's reference picker.
  */
 export function availableQuestions(items: unknown[], at: Path): { name: string; variable: AnyVariableType }[] {
-  const result: { name: string; variable: AnyVariableType }[] = [];
+  const result = variableParams(items).map((p) => ({ name: p.name, variable: urlParamVariable(p) }));
   const target = JSON.stringify(at);
   let found = false;
   // Not forEachItem: it stops at the target (which may be a null item) and drops a passed loop's questions

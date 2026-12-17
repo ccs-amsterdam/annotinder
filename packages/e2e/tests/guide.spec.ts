@@ -32,31 +32,36 @@ test("who the coders are is chosen when making the study and shown in Settings; 
   const study = (await list<StudyResponse>(request, "/study")).find((s) => s.name === "Crowd study")!;
   expect(study.kind).toBe("crowd");
 
-  // The Coders page: a crowd's questions; how units are divided is saved at once as a draft
+  // The Coders page: a crowd's setup, every question unanswered, saved once all are answered
   await page.goto(`/research/studies/${study.id}/coders`);
-  await expect(
-    page.getByRole("radiogroup", { name: "Assign coders to unit groups?" }).getByRole("radio", { name: "No" }),
-  ).toBeChecked();
-  const ways = page.getByRole("radiogroup", { name: "How are units divided?" });
-  await expect(ways.getByRole("radio", { name: "Everyone codes all units" })).toBeChecked();
+  await expect(page.getByText("deploying makes it")).toBeVisible();
+  await page.getByRole("button", { name: "Set up", exact: true }).click();
+  const setup = page.getByRole("dialog", { name: "Set up the coders" });
+  const save = setup.getByRole("button", { name: "Save", exact: true });
+  const ways = setup.getByRole("radiogroup", { name: "How are units divided?" });
+  await expect(ways.getByRole("radio", { name: "Everyone codes all units" })).not.toBeChecked();
   await expect(ways.getByRole("radio", { name: "I assign them" })).toHaveCount(0);
+  await setup
+    .getByRole("radiogroup", { name: "Assign coders to unit groups?" })
+    .getByRole("radio", { name: "No" })
+    .check();
   await ways.getByRole("radio", { name: "Automatically divide units" }).check();
-  await expect
-    .poll(async () => (await api<DistributionResponse>(request, "GET", `/study/${study.id}/distribution`)).draft.mode)
-    .toBe("divided");
-
-  // How coders take part: individual links with a participant id, saved
-  const takePart = page.getByRole("radiogroup", { name: "How do coders take part?" });
-  await expect(takePart.getByRole("radio", { name: /A single link/ })).toBeChecked();
+  await expect(save).toBeDisabled();
+  // How coders take part: individual links with a participant id
+  const takePart = setup.getByRole("radiogroup", { name: "How do coders take part?" });
   await takePart.getByRole("radio", { name: /Individual links with a participant id/ }).check();
-  await expect(page.getByLabel("URL parameter")).toHaveValue("participant_id");
-  // Its own Save: units divided automatically have theirs too
-  await page.locator('[data-guide="take-part"]').getByRole("button", { name: "Save", exact: true }).click();
-  await expect
-    .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).participantParam)
-    .toEqual({ param: "participant_id" });
+  await expect(setup.getByLabel("URL parameter")).toHaveValue("participant_id");
+  await setup.getByLabel("Most coders", { exact: true }).fill("200");
+  await save.click();
+  await expect(setup).toBeHidden();
+  const saved = await api<StudyResponse>(request, "GET", `/study/${study.id}`);
+  expect(saved).toMatchObject({ participantParam: { param: "participant_id" }, maxCoders: 200 });
+  expect((await api<DistributionResponse>(request, "GET", `/study/${study.id}/distribution`)).draft.mode).toBe(
+    "divided",
+  );
+  await expect(page.getByRole("button", { name: "Change setup" })).toBeVisible();
 
-  // Settings: who they are, the most coders and the contact person
+  // Settings: who they are and the contact person
   await page.goto(`/research/studies/${study.id}/settings`);
   await expect(page.getByText("Coders: a crowd.")).toBeVisible();
   await expect(page.getByLabel("Contact person", { exact: true })).toBeVisible();
@@ -113,7 +118,7 @@ test("the guide opens on the page's first slide, or where it was; each slide dra
 
   // A crowd's unit groups, on its Coders page
   await guide.getByRole("navigation", { name: "Guide" }).getByRole("button", { name: "Unit groups" }).click();
-  await expect(picture).toContainText("Assign coders to unit groups?");
+  await expect(picture).toContainText("Unit groups");
 
   // The coding slide is the real coding screen, run in memory
   await guide

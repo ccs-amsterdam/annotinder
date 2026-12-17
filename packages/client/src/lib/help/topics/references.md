@@ -2,7 +2,7 @@
 title: Referring to answers and unit data
 section: Editor
 order: 3
-summary: Use a unit's data ($unit), earlier answers ($var), session values ($session) and the coder's groups ($coder) in texts, how the unit looks, conditions and redirect links.
+summary: Use a unit's data ($unit), earlier answers and URL parameters ($var), session values ($session) and the coder's groups ($coder) in texts, how the unit looks, conditions and redirect links.
 ---
 
 A **reference** is replaced with a value while the coder works: a field of
@@ -89,9 +89,9 @@ A [scale](scale.md) item: `$var.trust.items.media.value`.
 | `$session.email`          | the address the session signed in with, if any                     |
 | `$session.pseudo_id`      | the coder's pseudo-ID                                              |
 | `$session.source`         | the link's `?source=`                                              |
-| `$session.<name>`         | a URL parameter of the design, e.g. a wave                         |
 
-See [URL parameters](session-parameters.md).
+A crowd's [URL parameters](session-parameters.md) are design variables:
+`$var.<name>.value`, e.g. `$var.wave.value`.
 
 ## The coder's groups: $coder
 

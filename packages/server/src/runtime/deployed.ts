@@ -8,6 +8,7 @@ import {
   sessionItem,
   shownUnitFields,
   toCoderItems,
+  coderUrlParams,
 } from "@annotinder/contracts";
 import { Codings } from "./distribution.js";
 import { collectCoderVariables, collectLoops, type LoopInfo } from "./designItems.js";
@@ -94,6 +95,7 @@ export class Deployed {
       title: spec.design.public?.title ?? null,
       ...(sessionItem(items)?.display ? { display: sessionItem(items)!.display } : {}),
       items: resolveRedirects(toCoderItems(items), spec.redirectUrls),
+      urlParams: coderUrlParams(items),
     };
   }
 

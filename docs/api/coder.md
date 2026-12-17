@@ -184,9 +184,12 @@ session ended at an `end` item. The coder codebook has only what coding
 needs: unit loops keep their layout items, questions and order, without their
 `units` (the server works out the units: no parts, placements or
 checks); no Study entry, no researcher notes, and experiments only with
-their options (an invisible step: the client asks `assignCondition`). Creates
-the session on first use, with its `$session` values: the coder
-(`coder`: who the coder is, `coder-identity.md` §2), the URL parameters and `source`.
+their options (an invisible step: the client asks `assignCondition`). Its
+`urlParams` are the URL parameters that are design variables (name and
+`values`): the client reads their values from the session as
+`$var.<name>`. Creates the session on first use, with its values: the
+coder (`coder`: who the coder is, `coder-identity.md` §2), the URL
+parameters and `source`.
 `login`: the address the session of a coder who signs in signed in with; null for a
 coder who came by the link. `joinedBy`: how the session's coder came in
 (`invited`, `participant_id` or `public`; absent in previews).

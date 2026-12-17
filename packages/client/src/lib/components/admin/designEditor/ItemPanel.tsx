@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import {
-  sessionNames,
   availableQuestions,
   itemName,
   sessionItem,
@@ -220,7 +219,6 @@ export function ItemEditForm({
         item={item}
         client={readOnly ? undefined : client}
         groups={groupsQuery.data ?? []}
-        sessionValueNames={sessionNames(cleanItems)}
         availableQuestions={available}
         inLoop={!!loop}
         loopItems={(saved?.children ?? []) as DesignItem[]}

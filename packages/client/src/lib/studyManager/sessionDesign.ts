@@ -1,6 +1,7 @@
 import type {
   AnyVariableType,
   CoderTopLevelItem,
+  CoderUrlParam,
   CoderUnitLoopItem,
   DesignItem,
   EndItem,
@@ -17,6 +18,8 @@ import {
   loopDependencies,
   loopStops,
   unitLoops,
+  urlParamAnswers,
+  urlParamVariables,
 } from "@annotinder/contracts";
 import { findEnd } from "./items";
 
@@ -29,8 +32,12 @@ export class SessionDesign {
   private readonly items: CoderTopLevelItem[];
   /** Each unit loop's key (its id, contracts `unitLoops`): how the coder API and progress refer to it. */
   private readonly loopKeys: Map<CoderUnitLoopItem, string>;
-  /** Every question in the codebook, for building `$var` scopes. */
+  /** Every question in the codebook. */
   readonly questions: Map<string, AnyVariableType>;
+  /** The URL parameters that are design variables: in `$var` with the questions, their values the session's. */
+  private readonly urlParams: CoderUrlParam[];
+  /** The questions and URL parameters, for building `$var` scopes. */
+  private readonly variables: Map<string, AnyVariableType>;
   /** The coder-level ones (experiments too): what a coder-level answer can be for. */
   readonly coderQuestions: Map<string, AnyVariableType>;
   /** Per loop key, the coder-level questions it depends on (frozen once a unit there is saved). */
@@ -47,6 +54,8 @@ export class SessionDesign {
     const { questions, loopOf } = collectQuestions(this.items);
     this.questions = questions;
     this.coderQuestions = new Map([...questions].filter(([name]) => loopOf.get(name) === null));
+    this.urlParams = session?.codebook.urlParams ?? [];
+    this.variables = new Map([...urlParamVariables(this.urlParams), ...questions]);
     this.session = session?.session ?? {};
     this.hasStops = unitLoops(this.items).some(({ loop }) => loopStops(loop.children).length > 0);
   }
@@ -86,8 +95,9 @@ export class SessionDesign {
     this.session = { ...this.session, ...Object.fromEntries(values) };
   }
 
-  /** The scope for scripts and templates: answers, the unit's data, and the session's values. */
+  /** The scope for scripts and templates: answers, the URL parameters, the unit's data, and the session's values. */
   scope(answers: Record<string, VariableValue>, unit?: UnitData | null): ReferenceScope {
-    return buildScope(this.questions, answers, unit, this.session);
+    const params = urlParamAnswers(this.urlParams, this.session);
+    return buildScope(this.variables, { ...params, ...answers }, unit, this.session);
   }
 }

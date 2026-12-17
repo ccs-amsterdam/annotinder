@@ -65,7 +65,7 @@ export const studies = pgTable(
     finishMinutes: integer(),
     finishBy: timestamptz(),
     redirectUrls: jsonb().$type<Record<string, string>>().notNull().default({}),
-    /** Which units coders get (contracts distribution.ts), as the Coders page saves it: deploying applies it. NULL: the kind's default. */
+    /** Which units coders get (contracts distribution.ts), as the Coders page saves it: deploying applies it. NULL: the Coders page isn't set up yet (the kind's default applies). */
     distribution: jsonb().$type<Distribution>(),
     created: timestamptz().notNull().defaultNow(),
     suspendedAt: timestamptz(),

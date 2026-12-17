@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { SessionItem } from "@annotinder/contracts";
 
 /** The Study entry form's parts (SessionItemForm): the URL parameters, how the coding screen looks. */
 export type SessionTab = "urlParams" | "display";
@@ -29,3 +30,7 @@ export const SESSION_PART_LABELS: Record<SessionTab, string> = {
   urlParams: "URL parameters",
   display: "Display",
 };
+
+/** Whether the Study entry shows URL parameters: a crowd's, or a team's design that still has some (an error: to remove them). */
+export const hasUrlParams = (item: Pick<SessionItem, "urlParams">, team: boolean) =>
+  !team || (item.urlParams?.length ?? 0) > 0;

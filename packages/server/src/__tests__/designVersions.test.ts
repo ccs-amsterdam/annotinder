@@ -42,27 +42,27 @@ describe("whether a design version is valid", () => {
 
   it("is found once per revision, not every time the version is listed", () => {
     const first = row({ id: 7001 });
-    expect(toDesignVersionMeta(first, null).valid).toBe(true);
-    expect(toDesignVersionMeta({ ...first }, null).valid).toBe(true);
+    expect(toDesignVersionMeta(first, {}).valid).toBe(true);
+    expect(toDesignVersionMeta({ ...first }, {}).valid).toBe(true);
     expect(validations.count).toBe(1);
 
     // Saved again: a new revision, now with a name used twice
     const saved = row({ id: 7001, revision: 2, updated: new Date(2000), items: [question("q"), question("q")] });
-    expect(toDesignVersionMeta(saved, null).valid).toBe(false);
-    expect(toDesignVersionMeta(saved, null).valid).toBe(false);
+    expect(toDesignVersionMeta(saved, {}).valid).toBe(false);
+    expect(toDesignVersionMeta(saved, {}).valid).toBe(false);
     expect(validations.count).toBe(2);
   });
 
   it("is found for the study's participant id: the link's participant id parameter takes a URL key", () => {
     const version = row({ id: 7003, session: { urlParams: [{ name: "pid", param: "PID" }] } });
-    expect(toDesignVersionMeta(version, null).valid).toBe(true);
-    expect(toDesignVersionMeta(version, { param: "PID" }).valid).toBe(false);
+    expect(toDesignVersionMeta(version, {}).valid).toBe(true);
+    expect(toDesignVersionMeta(version, { kind: "crowd", participantParam: { param: "PID" } }).valid).toBe(false);
   });
 
   it("is found again for the same id and revision in an emptied database", () => {
-    expect(toDesignVersionMeta(row({ id: 7002 }), null).valid).toBe(true);
+    expect(toDesignVersionMeta(row({ id: 7002 }), {}).valid).toBe(true);
     const other = row({ id: 7002, updated: new Date(5000), items: [question("q"), question("q")] });
-    expect(toDesignVersionMeta(other, null).valid).toBe(false);
+    expect(toDesignVersionMeta(other, {}).valid).toBe(false);
   });
 });
 
