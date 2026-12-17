@@ -5,7 +5,6 @@ import type { DesignBackup } from "../../../design/localBackup";
 import type { SaveFn } from "../DesignEditor";
 import { DesignManager } from "../DesignManager";
 import { DeployPage } from "../DeployPage";
-import { LinksPanel } from "../LinksPanel";
 import { StudyOverview, StudySettingsPage } from "../overview/StudyOverview";
 import { ResultsPanel } from "../results/ResultsPanel";
 import { StudyPreview } from "../StudyPreview";
@@ -64,11 +63,10 @@ const PAGES: Record<TabId, (props: StudyPageProps) => ReactNode> = {
       client={client}
       onOpenUnits={() => goTo("Units")}
       onOpenSettings={() => goTo("Settings")}
-      onOpenLinks={() => goTo("Links")}
+      onOpenDeploy={() => goTo("Deploy")}
       unsaved={unsaved}
     />
   ),
-  Links: ({ client }) => <LinksPanel client={client} />,
   Results: ({ client }) => <ResultsPanel client={client} />,
   Preview: ({ client, coderApiUrl }) => <StudyPreview client={client} coderApiUrl={coderApiUrl} />,
 };

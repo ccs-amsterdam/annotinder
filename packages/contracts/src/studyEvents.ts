@@ -41,7 +41,6 @@ export const STUDY_PAGE_IDS = [
   "Design",
   "Coders",
   "Deploy",
-  "Links",
   "Results",
   "Settings",
   "Preview",

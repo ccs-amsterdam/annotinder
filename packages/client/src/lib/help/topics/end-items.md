@@ -72,7 +72,7 @@ https://panel.example/return?status=complete&id=$session.participant_id&group=$v
 ```
 
 `$session.participant_id` is the panel's id from the link (see
-[Links](links.md#coder-ids)); `$session.coder` is the coder's random id. Use `.value`, not `.label`. No `$unit` or
+[The study's link](links.md#coder-ids)); `$session.coder` is the coder's random id. Use `.value`, not `.label`. No `$unit` or
 `{{ }}`.
 
 ## Typical uses

@@ -794,7 +794,7 @@ a session cookie it gets a 401.
 `POST /study/:studyId/presence` with `{ "tab": "k3x9q2", "page": "Design" }`
 (`PresenceWriteSchema`; `tab` an id the browser tab makes up, up to 64
 characters; `page` a page of the web client: `Overview`, `Units`, `Design`,
-`Coders`, `Deploy`, `Links`, `Results`, `Settings`, `Preview`) → 204: the
+`Coders`, `Deploy`, `Results`, `Settings`, `Preview`) → 204: the
 researcher is at work on that page of the study, in that tab. A user with
 several tabs is present once, on the page of the tab that sent last. Web sessions only
 (API keys, also through MCP: 403 `not_with_api_key`); READ is enough, also in

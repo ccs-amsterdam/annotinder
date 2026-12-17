@@ -192,9 +192,9 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   await expect(page.getByRole("list", { name: "Deploys" }).getByText("#1")).toBeVisible();
   await expect(page.getByRole("list", { name: "Deploys" }).getByText(/design v2/)).toBeVisible();
 
-  // 7. Link coders: deploying made the study's link
-  await page.getByRole("button", { name: "Links", exact: true }).click();
-  await expect(page.getByText("Open link")).toBeVisible();
+  // 7. Link coders: deploying made the study's link, which the Deploy page shows
+  await expect(page.getByText("Share this link:")).toBeVisible();
+  await expect(page.getByText("Anyone with it can take part: no id needed.")).toBeVisible();
   const link = await studyLink(request, study);
 
   // A coder codes the three articles

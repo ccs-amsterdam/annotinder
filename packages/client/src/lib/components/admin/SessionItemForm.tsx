@@ -76,7 +76,7 @@ function UrlParamsSettings({
       <p className="text-xs text-muted-foreground">
         Values added to the link, such as <span className="font-mono">?wave=2</span> or a panel&apos;s id. In the
         design, use them like answers: <span className="font-mono">$var.wave.value</span>.{" "}
-        <HelpButton label="About URL parameters">
+        <HelpButton topic="session-parameters" label="Help: URL parameters">
           A parameter without a default is required: a link without it doesn&apos;t start. Built in:{" "}
           <span className="font-mono">$session.source</span> (the optional <span className="font-mono">?source=</span>{" "}
           of any link), and who the coder is: <span className="font-mono">$session.coder</span> (their random id),{" "}
@@ -84,8 +84,7 @@ function UrlParamsSettings({
           <span className="font-mono">$session.participant_id</span> (a panel&apos;s id from the link),{" "}
           <span className="font-mono">$session.email</span> and <span className="font-mono">$session.pseudo_id</span>{" "}
           (their pseudo-ID).
-        </HelpButton>{" "}
-        <HelpButton topic="session-parameters" label="Help: URL parameters" />
+        </HelpButton>
       </p>
       {params.map((param, i) => (
         <ParamEditor

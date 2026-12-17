@@ -34,7 +34,7 @@ test("who the coders are is chosen when making the study and shown in Settings; 
 
   // The Coders page: a crowd's setup, every question unanswered, saved once all are answered
   await page.goto(`/research/studies/${study.id}/coders`);
-  await expect(page.getByText("deploying makes it")).toBeVisible();
+  await expect(page.getByText(/Your study gets its link when you deploy it/)).toBeVisible();
   await page.getByRole("button", { name: "Set up", exact: true }).click();
   const setup = page.getByRole("dialog", { name: "Set up the coders" });
   const save = setup.getByRole("button", { name: "Save", exact: true });

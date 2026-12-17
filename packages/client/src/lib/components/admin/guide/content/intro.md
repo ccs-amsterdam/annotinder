@@ -104,9 +104,9 @@ Coders see the study once it is deployed.
 
 ## The study's link {#links}
 
-<!-- page: Links, state: deployed, mark: links -->
+<!-- page: Coders, state: deployed, mark: study-link -->
 
-The **Links** page has the study's link: send it to your coders.
+The top of the **Coders** page has the study's link: send it to your coders. Once the study is live, the **Deploy** page shows it too.
 
 ## Coders sign in {#sign-in}
 

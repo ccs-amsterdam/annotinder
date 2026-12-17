@@ -30,7 +30,7 @@ download the [results](results.md).
 | **Units**            | units in the study             | coder sets, group sets and part sets      |
 | **Coders started**   | coders who answered a question | all who opened a link; active in 24 hours |
 | **Finished codings** | units finished, per coder      | all answers, and the last one             |
-| **Active links**     | links not revoked or retired   | all links                                 |
+| **Link**             | open, revoked or not yet       | opens **Coders**                          |
 
 ### Answers per day
 
@@ -50,8 +50,10 @@ units out of all, and coders given units.
 ## The Coders page
 
 At the top of **Coders**, the study's link: **Copy link**, whether it is
-open, and **Links page** to revoke, reopen or renew it (see
-[Links](links.md)). Once coders are in, a line says how many, and how many
+open, and its menu (**⋯**) to make a new link, revoke or reopen it, and
+see earlier links; for a crowd also **Link with values…** and **Recruiter
+page** (see [The study's link](links.md)). Before the first deploy, a line
+says the study gets its link when you deploy it. Once coders are in, a line says how many, and how many
 can still continue: _"8 coders are in; 5 can still continue."_
 
 Then [the setup](#the-setup): the choices you make once. A team then has
@@ -77,7 +79,7 @@ the study): **A team**, people you add by email address who sign in
 (or who join with the link, with **Anyone with the link can join**), or
 **A crowd**, who come by a link. **Settings**, under **Coders**, shows
 it, with the [contact person](#the-contact-person). See
-[Links](links.md#a-team-or-a-crowd).
+[The study's link](links.md#a-team-or-a-crowd).
 
 ## The contact person
 

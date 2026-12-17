@@ -37,19 +37,28 @@ function page(
     groupSets = [],
     setUp = true,
     links = [],
-  }: { groupSets?: SetGroupResponse[]; setUp?: boolean; links?: LinkResponse[] } = {},
+    calls = {},
+  }: { groupSets?: SetGroupResponse[]; setUp?: boolean; links?: LinkResponse[]; calls?: Record<string, unknown> } = {},
 ) {
   const updateCoders = vi.fn<(body: CodersUpdate) => Promise<{ coders: CoderResponse[] }>>(async () => ({ coders }));
   const deleteCoders = vi.fn<(body: DeleteCoders) => Promise<object>>(async () => ({}));
   const putDistribution = vi.fn<(body: DistributionWrite) => Promise<void>>(async () => {});
   const deleteSetGroup = vi.fn<(group: string) => Promise<void>>(async () => {});
   const onOpenSettings = vi.fn();
-  const onOpenLinks = vi.fn();
+  const onOpenDeploy = vi.fn();
   const createCoders = vi.fn(async () => ({ coders: [] }));
   const updateStudy = vi.fn<(id: number, body: StudyWrite) => Promise<StudyResponse>>(async () => study({ kind }));
-  const client = clientWith({ updateCoders, deleteCoders, createCoders, putDistribution, updateStudy, deleteSetGroup });
+  const client = clientWith({
+    updateCoders,
+    deleteCoders,
+    createCoders,
+    putDistribution,
+    updateStudy,
+    deleteSetGroup,
+    ...calls,
+  });
   withCache(
-    <CodersPage client={client} onOpenUnits={() => {}} onOpenSettings={onOpenSettings} onOpenLinks={onOpenLinks} />,
+    <CodersPage client={client} onOpenUnits={() => {}} onOpenSettings={onOpenSettings} onOpenDeploy={onOpenDeploy} />,
     [
       [STUDY_KEY, study({ kind })],
       [[...STUDY_KEY, "coders"], { coders, unassigned: { live: null, draft: 0 } }],
@@ -67,7 +76,7 @@ function page(
     updateStudy,
     deleteSetGroup,
     onOpenSettings,
-    onOpenLinks,
+    onOpenDeploy,
   };
 }
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
@@ -118,17 +127,47 @@ describe("the Coders page, simple first", () => {
 });
 
 describe("the link coders join by", () => {
-  it("at the top: copy it, its status, and the way to the Links page", () => {
-    const { onOpenLinks } = page([], "crowd", { mode: "all" }, { links: [openLink] });
+  const retired: LinkResponse = { ...openLink, id: 0, secret: "old", retiredAt: new Date(0) };
+  const linkMenu = () => {
+    fireEvent.keyDown(button("Link actions"), { key: "Enter" });
+    return within(screen.getByRole("menu"));
+  };
+
+  it("at the top: copy it, its status, and its menu with the earlier links", () => {
+    page([], "team", { mode: "own" }, { links: [openLink, retired] });
     expect(button("Copy link")).toBeTruthy();
     expect(screen.getByText("open")).toBeTruthy();
-    fireEvent.click(button("Links page"));
-    expect(onOpenLinks).toHaveBeenCalled();
+    const items = linkMenu()
+      .getAllByRole("menuitem")
+      .map((i) => i.textContent);
+    expect(items).toEqual(["New link…", "Revoke…", "Earlier links (1)"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Earlier links (1)" }));
+    expect(screen.getByRole("dialog", { name: "Earlier links" })).toBeTruthy();
   });
 
-  it("before the first deploy, says deploying makes it", () => {
-    page([], "crowd", { mode: "all" });
-    expect(screen.getByText("deploying makes it")).toBeTruthy();
+  it("revokes after asking", async () => {
+    const revokeLink = vi.fn(async () => undefined);
+    page([], "team", { mode: "own" }, { links: [openLink], calls: { revokeLink } });
+    fireEvent.click(linkMenu().getByRole("menuitem", { name: "Revoke…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Revoke the link?" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Revoke" }));
+    await waitFor(() => expect(revokeLink).toHaveBeenCalledWith(1));
+  });
+
+  it("a crowd's: the recruiter page in a dialog; a team has none", () => {
+    page([], "crowd", { mode: "all" }, { links: [openLink] });
+    fireEvent.click(button("Recruiter page"));
+    expect(screen.getByRole("dialog", { name: "Recruiter page" })).toBeTruthy();
+    cleanup();
+    page([], "team", { mode: "own" }, { links: [openLink] });
+    expect(screen.queryByRole("button", { name: "Recruiter page" })).toBeNull();
+  });
+
+  it("before the first deploy, says deploying makes it, with the way to Deploy", () => {
+    const { onOpenDeploy } = page([], "crowd", { mode: "all" });
+    expect(screen.getByText(/Your study gets its link when you deploy it/)).toBeTruthy();
+    fireEvent.click(button("Open Deploy"));
+    expect(onOpenDeploy).toHaveBeenCalled();
   });
 });
 

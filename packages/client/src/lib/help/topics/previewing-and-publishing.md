@@ -71,8 +71,10 @@ editor's item preview shows unsaved changes at once: use it while writing.
 
 ## Deploying
 
-The editor only saves: deploy on **Deploy** (the editor's
-banner and the "Not deployed yet" bar on other pages link there). It has a
+The editor only saves: deploy on **Deploy** (the editor's banner links
+there). While changes wait, the menu's **Deploy** button reads **Deploy
+changes**; hovering it lists them, and a red dot says a deploy is
+blocked. It has a
 checkbox for the saved **design** draft and for the draft **units and
 sets**; what you leave out stays a draft. It shows:
 

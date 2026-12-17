@@ -3,7 +3,7 @@ import { own } from "./common.js";
 import { sessionItem, urlParamKey, type ParticipantParam, type SessionItem } from "./design/session.js";
 import { forEachItem } from "./design/walk.js";
 
-// The recruiter page (docs/client.md §7 "Links"): a read-only page for
+// The recruiter page (docs/client.md §7 "Coders"): a read-only page for
 // whoever recruits the participants of a crowd study (a panel company, a
 // research assistant), reached by a secret address without signing in. What
 // a recruiter needs, never answers or who the coders are.

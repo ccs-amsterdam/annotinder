@@ -57,9 +57,9 @@ link**; without it, whoever sees the coders.
 
 ## A link per value
 
-For a list of values, **Links** can show **A link per value of a
-URL parameter**, e.g. one per school. These are the same links with the
-value filled in.
+For a list of values, **Link with values…** next to a crowd's link on
+**Coders** lists a link per value, e.g. one per school. It is the
+study's link with the value filled in.
 
 ## Built-in values
 
@@ -68,7 +68,7 @@ value filled in.
 | Value                     | What it is                                                          |
 | ------------------------- | ------------------------------------------------------------------- |
 | `$session.source`         | the `?source=` of any link: where a coder came from; never required |
-| `$session.coder`          | the coder's id: random (see [Links](links.md#coder-ids))            |
+| `$session.coder`          | the coder's id: random (see [The study's link](links.md#coder-ids))            |
 | `$session.coder_name`     | the name of a coder who signs in                                    |
 | `$session.participant_id` | the participant id the link carries                                 |
 | `$session.email`          | the address a coder signed in with                                  |

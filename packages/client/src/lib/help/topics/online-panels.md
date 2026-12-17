@@ -29,7 +29,7 @@ expect them back when done.
    parameter** (`PROLIFIC_PID`); optionally a **Pattern** such as
    `[0-9a-f]{24}`. Click **Save**. In **Settings**, choose the **Contact
    person** that participants who need you see.
-2. Deploy. The link under **Links** ends in
+2. Deploy. The link at the top of **Coders** ends in
    `PROLIFIC_PID=<participant id>`.
 3. Replace `<participant id>` with the panel's placeholder (Prolific:
    `{{%PROLIFIC_PID%}}`) and give that link to the panel.
@@ -94,7 +94,8 @@ panel.
 Whoever recruits for you (the panel company, a research assistant) can
 follow the study on a **recruiter page**, without an account. The page is
 there for a crowd's study, and counts the coders who came by the
-link. Under **Links**, **Make a recruiter page** and send them its
+link. At the top of **Coders**, **Recruiter page**, then **Make a
+recruiter page**, and send them its
 address. It shows
 the study's public title, the link with its URL parameters, where
 participants are sent at the end (so they can check their return links),

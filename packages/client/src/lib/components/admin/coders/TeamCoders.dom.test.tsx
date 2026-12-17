@@ -28,7 +28,7 @@ function page(distribution: Distribution = { mode: "own" }, coders: CoderRespons
       client={client}
       onOpenUnits={() => {}}
       onOpenSettings={() => {}}
-      onOpenLinks={() => {}}
+      onOpenDeploy={() => {}}
       unsaved={{ onDirtyChange, registerSave: () => {} }}
     />,
     [

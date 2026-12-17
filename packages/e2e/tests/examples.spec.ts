@@ -8,7 +8,7 @@ import { fromExample } from "./helpers";
 const EXAMPLES = readdirSync(new URL("../../server/examples", import.meta.url))
   .filter((f) => f.endsWith(".json"))
   .map((f) => f.replace(/\.json$/, ""));
-const PAGES = ["overview", "design", "units", "coders", "deploy", "links", "results", "settings"];
+const PAGES = ["overview", "design", "units", "coders", "deploy", "results", "settings"];
 
 for (const example of EXAMPLES) {
   test(`the example ${example} opens on every page, and its link starts`, async ({ page, request }) => {

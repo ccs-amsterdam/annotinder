@@ -13,7 +13,6 @@ export const TAB_SLUGS: Record<TabId, string> = {
   Units: "units",
   Coders: "coders",
   Deploy: "deploy",
-  Links: "links",
   Results: "results",
   Settings: "settings",
   Preview: "preview",

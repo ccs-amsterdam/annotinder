@@ -592,7 +592,7 @@ coders' answers; who can get them, and when they are removed:
   and not revoked, is their claim link for 90 days after the update: its
   128-bit secret was given to that coder only (and seen by the study's
   researchers, who can make claim links anyway); only its hash is kept,
-  and the link row gets a random secret, so the Links page shows no
+  and the link row gets a random secret, so the Coders page shows no
   working token.
 - **A device's own session claims its coder** (`coder-identity.md` §5)
   only for a team's coder without an address, linked to no login (one

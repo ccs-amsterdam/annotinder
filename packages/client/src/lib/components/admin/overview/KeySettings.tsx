@@ -104,13 +104,10 @@ function AiPolicyCard({
       <h3 className="flex items-center gap-1.5 text-sm font-medium">
         AI assistants (MCP keys)
         <HelpButton topic="ai-assistant#what-it-may-do-in-a-study" label="Help: AI assistants">
-          On top of its key, an AI assistant may do in this study only what its AI policy allows: nothing, design and
-          manage, also deploy, or also read answers or unit data.
-        </HelpButton>
-        <HelpButton label="About AI in this study">
           <p>
-            What AI assistants connected by your team may do here, whatever their keys allow. What they read goes to
-            their AI provider. Deploying and reading data each need an admin&apos;s statement and a recent login.
+            What AI assistants connected by your team may do here, whatever their keys allow: nothing, design and
+            manage, also deploy, or also read answers or unit data. What they read goes to their AI provider. Deploying
+            and reading data each need an admin&apos;s statement and a recent login.
           </p>
         </HelpButton>
       </h3>

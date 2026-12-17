@@ -24,7 +24,7 @@ import { StudyLink } from "./StudyLink";
 
 /**
  * The Coders page (docs/client.md §7, "Coders"): the link coders join by
- * (`StudyLink`); once coders are in, how many; the setup, chosen once in a dialog and shown as a summary
+ * (`StudyLink`, with its menu and, for a crowd, its links per value and the recruiter page); once coders are in, how many; the setup, chosen once in a dialog and shown as a summary
  * (`CodersSetup`: who can join a team, the most coders, a team's way of
  * assigning units, a crowd's unit groups, way of dividing units and how
  * coders take part); a team's coders in a line, the contact person in
@@ -44,13 +44,13 @@ export function CodersPage({
   client,
   onOpenUnits,
   onOpenSettings,
-  onOpenLinks,
+  onOpenDeploy,
   unsaved,
 }: {
   client: ResearcherApi;
   onOpenUnits: () => void;
   onOpenSettings: () => void;
-  onOpenLinks: () => void;
+  onOpenDeploy: () => void;
   unsaved?: UnsavedReport;
 }) {
   const draft = useAssignChanges(client, unsaved);
@@ -68,7 +68,7 @@ export function CodersPage({
         <h2 className="flex items-center gap-1.5 text-lg font-medium">
           Coders <HelpButton topic="coders-and-progress" label="Help: coders" />
         </h2>
-        <StudyLink client={client} onOpenLinks={onOpenLinks} />
+        <StudyLink client={client} onOpenDeploy={onOpenDeploy} />
         <CodersIn client={client} />
         {kind && (
           <CodersSetup

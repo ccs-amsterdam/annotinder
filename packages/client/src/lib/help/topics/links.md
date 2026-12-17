@@ -1,13 +1,14 @@
 ---
-title: Links
+title: The study's link
 section: Coders
 order: 1
 summary: The link coders open to start - one per study - and who comes in by it, a team who sign in or a crowd, with coder ids, participant ids and a maximum number of coders.
 ---
 
-Coders start by opening a **link**: **Copy link** at the top of
-**Coders**, and under **Links**. The first deploy makes the study's link:
-you don't create it by hand. Every coder gets the same link.
+Coders start by opening the study's **link**: **Copy link** at the top of
+**Coders**. The first deploy makes it: you don't create it by hand. Every
+coder gets the same link. Once the study is live, the **Deploy** page
+shows it too, with how coders join.
 
 ## A team or a crowd
 
@@ -26,7 +27,7 @@ chosen in the setup on **Coders**.
 | At most N coders             | **At most … coders who sign in**          | **At most … coders**                          |
 
 **A team**: you add your coders on **Coders**, each with their email
-address. Send all coders the one link from **Links**, or let them find
+address. Send all coders the study's link, or let them find
 the study on their **Code** page. They sign in with the email address
 you gave them; nobody else gets in.
 
@@ -47,11 +48,12 @@ set in the same setup, under **How are units divided?** (see
 [Handing out units](unit-distribution.md)). Groups of coders that should
 get other units: [Unit groups](coders-and-progress.md#unit-groups).
 
-## Retired links
+## Earlier links
 
-A **retired** link takes no new coders: they see _"This link is no longer
-active"_. Coders who started keep working. Retired links are listed apart.
-A study whose links are all retired gets a new one when you deploy.
+An earlier (**retired**) link takes no new coders: they see _"This link is
+no longer active"_. Coders who started keep working. The link's menu
+(**⋯** next to it) lists them under **Earlier links**. A study without an
+active link gets a new one when you deploy.
 
 ## Coder ids
 
@@ -126,20 +128,23 @@ link: adding more is refused, and the link says _"This study is full"_ to
 someone joining. A change
 applies when you save it.
 
-## The list of links
+## The link's menu
 
-| Column     | Shows                                                    |
-| ---------- | -------------------------------------------------------- |
-| **Label**  | "Open link"                                              |
-| **Link**   | **Copy link**, with placeholders for required parameters |
-| **Uses**   | coders started                                           |
-| **Status** | _open_, _revoked_ or _retired_                           |
+**Copy link** copies it with placeholders for required URL parameters,
+e.g. `PROLIFIC_PID=<participant id>`; next to it is its status: _open_ or
+_revoked_. A link has no settings of its own: they come from the setup on
+**Coders** and the design's URL parameters. Its menu (**⋯**):
 
-A link has no settings of its own: they come from the setup on **Coders**
-and the design's URL parameters. The link's menu (**⋯**, or a
-right-click on the row): **Revoke…** stops new sessions (started coders
-keep working); **Reopen** undoes it. **New link…** gives a new address,
-e.g. when it was shared too widely; coders who started keep working.
+- **New link…** gives it a new address, e.g. when it was shared too
+  widely: the old address stops working; coders who started keep working;
+- **Revoke…** stops new sessions (started coders keep working);
+  **Reopen** undoes it;
+- **Earlier links** (if any): see [Earlier links](#earlier-links).
+
+For a crowd, two buttons sit next to the link: **Link with values…**
+(for a URL parameter with listed values, see
+[URL parameters](session-parameters.md)) and **Recruiter page** (see
+[Online panels](online-panels.md)).
 
 ## Login
 

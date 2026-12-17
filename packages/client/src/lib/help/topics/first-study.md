@@ -28,7 +28,7 @@ On the **Studies** page, click **Create new study** and choose:
 - **From an example**: a ready study to look around in.
 
 The study opens on **Overview**. The other pages: **Units**, **Questions**,
-**Coders**, **Deploy**, **Links**, **Results** and **Settings**;
+**Coders**, **Deploy**, **Results** and **Settings**;
 **Preview** is at the top right. Start with the units: the unit blocks
 of the design show them.
 
@@ -99,7 +99,7 @@ For this study, choose **A crowd**: its link needs no settings. Which
 units each coder gets is on **Coders**, under **How are units divided?**;
 here it is **Everyone codes all units**.
 More:
-[Links](links.md#a-team-or-a-crowd),
+[The study's link](links.md#a-team-or-a-crowd),
 [Giving each coder their own units](own-units.md).
 
 ## 6. Save and preview
@@ -115,13 +115,14 @@ More: [Preview, save and deploy](previewing-and-publishing.md).
 ## 7. Deploy and share the link
 
 1. Save the design, then on **Deploy** click **Deploy**.
-2. Open **Links** and click **Copy link**.
+2. Click **Copy link** under "The study is live" (or at the top of
+   **Coders**).
 3. Send the link to your coders.
 
 > Test with **Preview**, not the link: opening the link makes you a coder,
 > and your answers end up in the results.
 
-More: [Links](links.md), [What coders see](coder-experience.md).
+More: [The study's link](links.md), [What coders see](coder-experience.md).
 
 ## 8. Follow progress and download results
 

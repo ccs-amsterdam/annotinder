@@ -32,7 +32,8 @@ for reliability.
      optionally `order`.
 4. **Deploy**. Deploying is refused while a coder in the coder set has no
    email address.
-5. **Links** has the study's one link: send it to all coders. They sign
+5. The top of **Coders** has the study's one link: send it to all
+   coders. They sign
    in with their address and get their own units.
 
 The coder set names **your coders only**: in a CSV by email address or

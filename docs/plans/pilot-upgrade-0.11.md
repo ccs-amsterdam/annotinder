@@ -39,7 +39,7 @@ Nobody chooses anything at the update.
 | An expert coder who started a session | Joined, since their first session's start: they go on without the join screen |
 | An expert coder without a session | **Invited**: the first time they open the study, they see the join screen and press **Join** |
 | A crowd's coder | A crowd coder, with their participant id if they came with one |
-| The people of a team study | Connected: each joined coder with an account and the study's researchers, and the researchers among themselves (their **Connections**) |
+| The people of a team study | Connected (their **Connections**): each joined coder with a registered account and the study's researchers, and the researchers among themselves. On the pilot this makes none: each study has one researcher |
 | Who made the study | Its **contact person** (or, without a role in it, its first admin). A study without any user role of its own gets none: set one in **Settings** after the update. A crowd doesn't show the contact person to coders until **Show the contact person to coders** is turned on in **Settings** |
 | Personal coder links | Gone as links. A deployed study without a link gets one |
 | The personal link of an expert coder without an address (not revoked) | That coder's **claim link**, for 90 days: opening it, the coder signs in, presses **Join** and goes on with their answers. Once only; a claim link made later replaces it |
@@ -61,8 +61,9 @@ ones.
 
 ### A team
 
-- **Personal links stop working as links.** Coders open the study's link (on
-  **Links**) or find the study on their **Code** page. The personal link of
+- **Personal links stop working as links.** Coders open the study's link
+  (at the top of **Coders**; there is no Links page any more) or find the
+  study on their **Code** page. The personal link of
   a coder without an email address is their claim link (below).
 - **Every coder signs in**, with the same login as researchers use: the
   account of the email address on the study's **Coders** page (its first
@@ -114,6 +115,11 @@ ones.
   values named like a set is data; the Units page offers to make sets
   from it (**Create special set…** → **From a column**), which takes it
   out of the data.
+- **Units taken out of the draft are removed units**: the Units page lists
+  them, and restores them. Units with answers can be removed too.
+- **No Links page**: the study's link, with revoking and renewing it, is at
+  the top of **Coders**; the **Deploy** page shows it once the study is
+  live. While changes wait, the menu says **Deploy changes**.
 - **A unit's kind is kept with each answer** (`unit_kind` in
   `annotations.csv`). For answers given before the update it is the kind
   the unit had at the update.
@@ -147,7 +153,7 @@ docker compose exec db psql -U annotinder -d annotinder
 ```
 
 ```sql
--- The release the database is at: 2 is 0.9.0, 3 is 0.10, 17 is 0.11 (0000-0016; the server's: GET /api/health)
+-- The release the database is at: 2 is 0.9.0, 3 is 0.10, 19 is 0.11 (0000-0018; GET /api/health shows the server's release)
 SELECT count(*) FROM drizzle.__drizzle_migrations;
 
 -- Studies per kind, and which are deployed
@@ -213,14 +219,14 @@ The safest test is the real data on a copy of the server. Two ways:
    production `.env` unchanged. Restore the newest dump, set
    `ANNOTINDER_VERSION` to the branch's tag, start, and check:
    - the log says what the update did, and the server answers
-     `/api/ready`. From 0.10:
+     `/api/ready`. From 0.10.1:
 
      ```
-     Database: applied 14 migrations (17 in all)
+     Database: applied 16 migrations (19 in all)
      Database: ran data steps 0003_numpad_style, 0003_one_link, …
      ```
 
-     and at a later start `Database: up to date (17 migrations)`;
+     and at a later start `Database: up to date (19 migrations)`;
    - each study opens on every page, as a team or a crowd as the table
      above says;
    - a team coder who signs in (a test account whose address you add to a
@@ -254,8 +260,10 @@ above, and the log of a test run on your own test machine.
    and a crowd study.
 5. **Teams:** their researchers add missing email addresses (or send
    those coders a claim link) for coders without a live personal link,
-   then send their coders the study's link (on **Links**). Coders with a
-   personal link use it once more, within 90 days.
+   then send their coders the study's link (at the top of **Coders**).
+   Coders with a personal link use it once more, within 90 days. Don't
+   make a new claim link for a coder who still has their old personal
+   link: it replaces the 90-day link with one that works for 30 days.
 
 ## Going back
 

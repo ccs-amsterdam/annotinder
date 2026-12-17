@@ -312,12 +312,13 @@ under one version.
   reached by a secret address without signing in: the public title, the
   link and its URL parameters, where participants are sent at the end, and
   how many started, completed, were screened out or stopped. Made, given a
-  new address or turned off under **Links**.
+  new address or turned off from **Recruiter page** next to the link on
+  **Coders**.
 
 #### The design
 
 - **The Design page is called Questions.** The navigation: Overview,
-  Units, Questions, Coders, then Deploy, Links, Results and Settings. Its
+  Units, Questions, Coders, then Deploy, Results and Settings. Its
   address stays `/design`.
 - **Plainer words in the design editor, the help and the guide.** A unit
   loop is a **Unit block**, a question outside it a **Survey question**
@@ -375,6 +376,20 @@ under one version.
   where the help has more, it ends with **More in help**.
 
 #### Running the study
+
+- **No Links page.** The study's one link is at the top of **Coders**:
+  **Copy link**, its status, and its menu (**New link…**, **Revoke…**,
+  **Reopen**, **Earlier links**); a crowd's also has **Link with values…**
+  and **Recruiter page**. Before the first deploy a line says deploying
+  makes it.
+- **The Deploy page says how coders join** under "The study is live": a
+  crowd's link to share, with the participant id or URL parameters it
+  must carry; a team's Code page or the link; with **More on the Coders
+  page**.
+- **Deploy changes.** While changes wait, the menu's **Deploy** is a
+  filled **Deploy changes** button (hover: what waits; a red dot: what
+  blocks the deploy). The banner at the top of pages is gone; the first
+  draft in a browser session shows "Saved as draft. Deploy to apply."
 
 - **Time to finish**: a new card in Settings, **Time limits**, holds a
   time after starting (for example 3 days) and/or a date to finish before,

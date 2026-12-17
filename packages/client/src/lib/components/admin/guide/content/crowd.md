@@ -61,11 +61,11 @@ A crowd's coders don't sign in: they open the link and start right away.
 
 ## Recruiting {#crowd-recruit}
 
-<!-- page: Links, state: crowd-deployed, mark: recruiter -->
+<!-- page: Coders, state: crowd-deployed, mark: study-link -->
 
-The **Links** page has the study's link. Share it, or give it to whoever recruits your participants.
+The top of the **Coders** page has the study's link. Share it, or give it to whoever recruits your participants.
 
-- A **recruiter page** shows a recruiter, such as a panel company, what they need: the link with its URL parameters, where participants go at the end, and how many started and finished.
+- **Recruiter page**, next to the link, gives a recruiter, such as a panel company, a page with what they need: the link with its URL parameters, where participants go at the end, and how many started and finished.
 - It shows no answers and nothing about who the participants are. Anyone with its address can open it.
 
 ## Another device {#crowd-continue}

@@ -122,12 +122,13 @@ test("the coders show; assigning units adds them to coders, keeping the test uni
     ].sort(),
   );
 
-  // Deployed: the study's one link on the Links page
+  // Deployed: the study's one link, on the Deploy page and the Coders page
   await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy", exact: true }).click();
   await page.getByRole("main").getByRole("button", { name: "Deploy", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Deployed" })).toBeVisible();
-  await page.getByRole("button", { name: "Links", exact: true }).click();
-  await expect(page.getByRole("cell", { name: "Open link", exact: true })).toBeVisible();
+  await expect(page.getByText(/Coders you added find the study on their Code page/)).toBeVisible();
+  await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Coders", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
   expect(await list(request, `/study/${study.id}/links`)).toHaveLength(1);
 });
 

@@ -22,7 +22,8 @@ export function useStudyLinks(client: ResearcherApi) {
   const study = useStudyQuery(client).data;
   const version = useDesignVersionQuery(client, deployment?.designVersionId ?? null).data;
   const session = sessionItem((version ? designItems(version) : []) as TopLevelItem[]);
-  const urlParams = linkParamPlaceholders(linkParams(session, study?.participantParam ?? null));
+  const params = linkParams(session, study?.participantParam ?? null);
+  const urlParams = linkParamPlaceholders(params);
   const linkOf = (link: LinkResponse) => codeLinkWithParams(study?.publicId ?? "", link.secret, urlParams);
   const links = linksQuery.data ?? [];
   return {
@@ -30,7 +31,7 @@ export function useStudyLinks(client: ResearcherApi) {
     deployed: !!deployment,
     study,
     session,
-    urlParams,
+    params,
     linkOf,
     active: links.filter((l) => !l.retiredAt),
     retired: links.filter((l) => l.retiredAt),

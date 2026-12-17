@@ -786,7 +786,7 @@ scope)` re-runs QuickJS only when the script or one of those values
 
 `components/admin/AdminApp.tsx` is a shell with the study's pages: Overview, Units, Questions
 (the design editor; its id and URL are `Design` and `/design`), Coders, Deploy (with the
-deploy history), Links, Results, Settings. It uses a `ResearcherApi`
+deploy history), Results, Settings. It uses a `ResearcherApi`
 (`api/httpResearcherApi.ts`).
 
 **Where things are.** A component per file; a page's parts are in a folder
@@ -796,7 +796,7 @@ versions, the backup), each with its tests.
 
 | Folder under `components/admin/`                                              | Holds                                                                                                                                                                                                                                                                                                                        |
 | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `study/`                                                                      | A study's shell: `StudyAdminView.tsx` (loads the study; "doesn't exist, or no access" for a 404), `StudyHeader.tsx`, `PresenceIndicator.tsx`, `StudyPage.tsx`, `useSaveBeforeLeaving.ts`                                                                                                                                     |
+| `study/`                                                                      | A study's shell: `StudyAdminView.tsx` (loads the study; "doesn't exist, or no access" for a 404), `StudyHeader.tsx` (with **Deploy changes**), `DraftToast.tsx`, `PresenceIndicator.tsx`, `StudyPage.tsx`, `useSaveBeforeLeaving.ts`                                                                                                                                     |
 | `studyList/`                                                                  | The studies list's cards (with the study's kind, and a row menu: **Copy…**, **Delete…**), the create menu and dialog (`CreateStudyDialog.tsx`, `KindChoice.tsx`), `CopyStudyDialog.tsx`, `DeleteStudyDialog.tsx`                                                                                                                                                                                                                                                |
 | `account/`                                                                    | `ResearcherGate.tsx`, `AccountMenu.tsx`, `ResearcherAccess.tsx`, `DeleteAccountDialog.tsx`                                                                                                                                                                                                                                   |
 | `server/`                                                                     | The server admin page, a tab per file (`UsersTab.tsx`, `PlansTab.tsx`, `RequestsTab.tsx`, `StudiesTab.tsx`)                                                                                                                                                                                                                  |
@@ -885,8 +885,8 @@ confirmLabel, destructive })) ) return;`. Closing the dialog cancels;
 
 The lists: the Coders table (`coders/CodersTable.tsx`), the design tree
 (`DesignTreeView.tsx`), the options of a question (`OptionsEditor.tsx`),
-the units (`units/UnitsList.tsx`) and the links (`links/LinkTable.tsx`).
-The links have no selection (a study has one or a few).
+and the units (`units/UnitsList.tsx`). The study's one link has a row
+menu of its own (`RowMenu`, at the top of Coders).
 
 An action (`listAction.ts`, `ListAction`) is a label, an optional icon,
 whether it is off, and whether it deletes (red); the same action list fills
@@ -1019,7 +1019,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     the ids of existing steps. Steps show in the file's order.
   - The first line under the heading may be an HTML comment with what the
     step shows; without it the step is text only.
-    - `page`: `Overview`, `Units`, `Design`, `Coders`, `Deploy`, `Links`,
+    - `page`: `Overview`, `Units`, `Design`, `Coders`, `Deploy`,
       `Results` (the answers per question), `Download`, or a page coders
       see: `Coding` (the coding screen, run in memory, so it can be used),
       `Continue` (its "Continue on another device" panel) or `Finished`
@@ -1243,13 +1243,24 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   coders lack an email address (`coders/CoderSetChecks.tsx`), and how many
   units have no coder (`coders/UnassignedNotice.tsx`), with the way to the
   Coders page, and when how coders get units changed on the Coders page,
-  that deploying applies it (`pending.distribution`; the pending bar and
-  the deploy history name it too). The first deploy asks when coders'
+  that deploying applies it (`pending.distribution`; the menu's **Deploy
+  changes** and the deploy history name it too). The first deploy asks when coders'
   sessions close (`deploy/FirstDeploySettings.tsx`), and recommends by
   who the coders are: keeping the session open for a team, three hours
   for a crowd. Below, it lists every deploy with its design version's note
   (`DeployHistory.tsx`). Coders switch to the new version on their next
-  request (§2).
+  request (§2). Once live, under "The study is live", how coders join
+  (`deploy/HowCodersJoin.tsx`), by who they are: a crowd's "Share this
+  link", with the participant id and required URL parameters it must
+  carry (or "no id needed"); a team's Code page or the link, or with
+  sign-up anyone with the link (at the domain); with **More on the Coders
+  page**. After later deploys, only the link with **Copy link**.
+  While a deployed study has pending changes (`admin/deployState.ts`), the
+  menu's Deploy button is a filled **Deploy changes**; its tooltip lists
+  them, and a red dot (and the tooltip) says when the deploy check blocks
+  them. No banner: the first time in a browser session that a change
+  waits, a toast says "Saved as draft. Deploy to apply."
+  (`study/DraftToast.tsx`).
 - **Question forms** (`VariableTypeForm.tsx` picks the form per type in
   `variableType/`; `ItemForm.tsx`, with end items, stop items
   (`StopItemFields.tsx`: reason, rules over the loop's questions above it,
@@ -1377,30 +1388,30 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   person to coders**. **Save** saves them (`PUT /study/:id`); they apply
   at once. How coders join, the most coders and a crowd's participant id
   are in the Coders page's setup.
-- **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
-  label ("Open link"), uses, status and the URL
-  parameters they take (copied with placeholders). Per link, **Copy link**
-  on its row, and in its menu (§7, **Lists**) **New link…** (a new secret),
-  **Revoke…** and **Reopen**; no settings of their own.
-  Retired links are listed apart. There is no "create": deploying makes
-  the study's link. A crowd's study also has the **Recruiter page**
-  (`links/RecruiterSection.tsx`): **Make a recruiter page**, then its
-  address with **Copy address**, **Open**, **New address** (after asking:
-  the old one stops working) and **Turn off**. The page
-  (`/recruit/<publicId>#<secret>`, `pages/RecruiterPage.tsx`) is for whoever
-  recruits participants: the public title and whether the study is open,
-  the open link with its required URL parameters as placeholders
-  (`codeLinkWithParams`, contracts `linkParams`, as on the Links page), each
-  URL parameter with what it takes, where each ending sends participants,
-  and the sessions started, completed, screened out, stopped and not ended,
-  in all and per day for the last 14 days, with **Refresh**. A wrong or old
-  address shows "Nothing here".
 - **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): one
   page. Open deletion requests put a notice at the top ("2 coders ask to
   delete their answers", linking to **Coders' data** below). First the
-  link coders join by (`coders/StudyLink.tsx`): **Copy link**, its status,
-  and **Links page** (which revokes, reopens and renews it); before the
-  first deploy "deploying makes it". Once coders are in, one line: "8
+  link coders join by (`coders/StudyLink.tsx`, `links/`): the study's one
+  link (deploying makes it; there is no "create"), copied with its
+  required URL parameters as placeholders (`codeLinkWithParams`, contracts
+  `linkParams`), its status, and its menu (`links/useLinkActions.ts`):
+  **New link…** (a new secret, after asking: the old one stops working),
+  **Revoke…**, **Reopen**, and **Earlier links (N)**, the retired ones in
+  a dialog (they show "This link is no longer active"). A crowd's also has
+  **Link with values…** (`links/LinksPerValue.tsx`: for a URL parameter
+  with listed values, the link per value, built in the browser) and
+  **Recruiter page** (`links/RecruiterDialog.tsx`: **Make a recruiter
+  page**, then its address with **Copy address**, **Open**, **New
+  address** (after asking) and **Turn off**). The recruiter page
+  (`/recruit/<publicId>#<secret>`, `pages/RecruiterPage.tsx`) is for
+  whoever recruits participants: the public title and whether the study is
+  open, the link with its required URL parameters as placeholders, each
+  URL parameter with what it takes, where each ending sends participants,
+  and the sessions started, completed, screened out, stopped and not
+  ended, in all and per day for the last 14 days, with **Refresh**. A
+  wrong or old address shows "Nothing here". Before the first deploy, a
+  line: "Your study gets its link when you deploy it", with the way to
+  **Deploy**. Once coders are in, one line: "8
   coders are in; 5 can still continue" (`coders/codersInText.ts`: a coder
   can continue while their access is open).
 

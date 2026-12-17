@@ -6,7 +6,7 @@ summary: Joining, the Code page, the coding screen, moving back and forward, sav
 ---
 
 Coders open the study's link. How they get in depends on who the coders
-are (see [Links](links.md#a-team-or-a-crowd)):
+are (see [The study's link](links.md#a-team-or-a-crowd)):
 
 - **A crowd**: they start right away, without an account.
 - **A team**: they [sign in](links.md#login) first. The first time, a

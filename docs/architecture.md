@@ -1152,7 +1152,7 @@ the contract schemas), `login.test.ts` login against a mock provider. The
     Researcher status is computed on demand.
 12. **Unit cache** for the researcher UI (IndexedDB).
 13. **Sample size targets**: coders per condition,
-    shown on the Links page.
+    shown on the Coders page.
 14. **Planned** (`plans/README.md` lists them): question loops and value
     branches, the design viewer, the results viewer, final answers,
     projects, recruitment and the study report, file storage, encrypting
