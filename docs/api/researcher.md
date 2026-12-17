@@ -194,6 +194,7 @@ also has `requestId`):
 | [getUnit](#getunit) | `GET /study/:studyId/units/:id` | READ | – | `UnitResponseSchema` |
 | [createUnits](#createunits) | `POST /study/:studyId/units` | WRITE | `UnitsCreateBodySchema` | `UnitResponseSchema[]` |
 | [deleteUnit](#deleteunit) | `DELETE /study/:studyId/units/:id` | WRITE | – | – |
+| [restoreUnits](#restoreunits) | `POST /study/:studyId/units/restore` | WRITE | `UnitsRestoreBodySchema` | `UnitResponseSchema[]` |
 | [listSetGroups](#listsetgroups) | `GET /study/:studyId/sets` | READ | – | `SetGroupResponseSchema[]` |
 | [putSetGroup](#putsetgroup) | `PUT /study/:studyId/sets/:group` | WRITE | `SetGroupWriteSchema` | `SetGroupResponseSchema` |
 | [putSetGroupFromColumn](#putsetgroupfromcolumn) | `POST /study/:studyId/sets/:group/from-column` | WRITE | `SetsFromColumnSchema` | `SetGroupResponseSchema` |
@@ -995,8 +996,10 @@ unit data: the client's CSV upload writes them with
 
 ### listUnits
 
-`GET /study/:studyId/units` → `{ units: UnitMetaSchema[], next? }` (a [list](README.md#lists)): id, external id and content
-hash of every unit, without data, in id order. Read in pages in the
+`GET /study/:studyId/units` → `{ units: UnitMetaSchema[], next? }` (a [list](README.md#lists)): id, external id, content
+hash, `coded` and `deployed` (coders get it) of every unit of the draft,
+without data, in id order; `?removed=true`: of the removed units
+([deleteUnit](#deleteunit)). Read in pages in the
 database: an `after` that is no unit (deleted since) continues with the
 units after it.
 
@@ -1032,11 +1035,14 @@ units by id, the units with the [unit ids given](#filtering-by-unit)
 conditions a unit must all meet) keeps the units whose columns match:
 `{ field, op: "equals", value }` (the value as text; `""`: no value),
 `{ field, op: "contains", value }` (ignoring case), `{ field, op: "range",
-min?, max? }` (number values, both ends included).
+min?, max? }` (number values, both ends included). `removed=true`: the
+removed units instead, with their last content (with `filter`; not
+`column`, `set` or `units`).
 
 ### getUnit
 
-`GET /study/:studyId/units/:id` → `UnitResponseSchema`, with `data`.
+`GET /study/:studyId/units/:id` → `UnitResponseSchema`, with `data`: a unit
+of the draft, or a removed one with its last content.
 
 ### createUnits
 
@@ -1075,9 +1081,26 @@ unit data, and no unit field.
 ### deleteUnit
 
 `DELETE /study/:studyId/units/:id` → 204. Takes the unit out of the draft
-(coders keep it until the next deploy). A unit that was deployed or coded
-is kept for those, and comes back when uploaded again. Deleting the last
-unit resets the fields.
+and its sets (coders keep it until the next deploy). A unit nobody coded
+that isn't deployed is deleted. A coded or deployed unit (`coded`,
+`deployed`) is *removed*: from the next deploy coders no longer get it and
+it counts for no coder's units or progress; its versions and answers stay,
+and so does its content, for [restoreUnits](#restoreunits). A removed unit
+nobody coded is deleted at that deploy. Uploading a unit with a removed
+unit's id restores it with the uploaded content. The study's history says
+`unit_deleted` or `unit_removed`. Deleting the last unit resets the fields.
+
+### restoreUnits
+
+`POST /study/:studyId/units/restore` (`{ ids }`, `UnitsRestoreBodySchema`,
+up to 1,000) → `UnitResponseSchema[]`. Puts removed units back in the draft
+with their last content, in the study's unit fields (null in a field it
+lacks; a value of a field the study no longer has is dropped); from the
+next deploy coders get them again ([getPendingChanges](#getpendingchanges)
+counts them as `restored`). Not their sets. 404 when an id is not a
+removed unit of the study; 400 when a value no longer fits its field's
+type (upload the unit again instead); 403 `limit_reached` past the
+study's limits. Permission as [deleteUnit](#deleteunit).
 
 **Set columns.** Three unit columns have a fixed name and meaning, the
 role columns (`docs/architecture.md` §6): `coder_set` (who
@@ -1643,7 +1666,8 @@ written; a study without errors is not refused here.
 
 `GET /study/:studyId/deployment/pending` → `PendingChangesSchema`: what
 deploying the drafts would change: `units` (`added`, `changed`, `removed`,
-and whether the `sets` differ; all added before the first deploy),
+`restored`: removed units back in the study, and whether the `sets`
+differ; all added before the first deploy),
 `designVersionId`, the latest design version if it isn't the deployed one,
 and `distribution`, whether the draft distribution differs from the
 deployed one.
@@ -1756,8 +1780,9 @@ match both; unknown ids match nothing. Paging works as without them.
 `GET /study/:studyId/unit-versions?after=&limit=&units=&unitVersions=` → `UnitVersionPageSchema`:
 units as coders saw them (`architecture.md` §8.4), one row per version:
 the unit's id and `externalId`, a `hash`, the `data` shown (only the
-fields the design used), and when it was first shown. Paged like
-annotations. Join answers on `unitVersionId`.
+fields the design used), when it was first shown, and `removed`: the unit
+is not among the study's deployed units. Paged like annotations. Join
+answers on `unitVersionId`.
 
 ### listDevices
 
@@ -1797,7 +1822,8 @@ ordinal and interval alpha. Measures:
 `GET /study/:studyId/results/units` → `ResultsUnitsSchema`: per loop, the
 units two or more coders answered, with `disagreement`: per question the
 share of pairs of coders whose answers aren't identical, averaged over the
-loop's questions. Most disagreement first.
+loop's questions, and `removed` (the unit is no longer in the study).
+Most disagreement first.
 
 ### getResultUnit
 

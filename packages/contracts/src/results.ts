@@ -87,6 +87,8 @@ export const ResultUnitSchema = z.object({
   coders: z.number().int().positive(),
   /** Averaged over the loop's questions: the share of pairs of coders who answered differently. */
   disagreement: z.number().min(0).max(1),
+  /** The unit is removed: not among the study's deployed units. */
+  removed: z.boolean(),
 });
 export type ResultUnit = z.infer<typeof ResultUnitSchema>;
 

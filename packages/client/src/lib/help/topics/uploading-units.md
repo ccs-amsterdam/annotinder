@@ -147,13 +147,21 @@ already exist**: for fixing a typo. **Coded** units need a second tick,
 
 Avoid this in a running study, and report it if you do.
 
-## Looking at and deleting units
+## Looking at, deleting and removing units
 
 Click a unit's id to see all its fields. Each unit has a menu (**⋯**, or
-a right-click on the row): **Show**, **Reset answers…** and **Delete…**;
-coded units can't be deleted (a lock shows). Tick units (Shift for a
-range; on a phone, press a row long, then tap others) to reset or delete
-them all from the bar above the table.
+a right-click on the row): **Show**, **Reset answers…** and **Delete…**.
+Tick units (Shift for a range; on a phone, press a row long, then tap
+others) to reset or delete them all from the bar above the table.
+
+A unit that was coded (a lock shows) or deployed is **removed** instead
+(**Remove…**): from the next deploy coders no longer get it, and it no
+longer counts for anyone's units or progress. Its answers stay, in the
+results and the download (units.csv marks it `removed`). Removed units
+are under **Removed** next to **All units**: **Restore** brings one back,
+with its last content, from the next deploy. Its sets don't come back:
+put it in them again. Uploading a unit with the same id restores it too,
+with the uploaded content.
 
 ## What coders get
 

@@ -16,8 +16,9 @@ You edit a draft; coders only see your changes once you deploy.
 Every saved version gets a number (v1, v2, ...). Deployed versions never
 change, so every answer stays linked to the version it was given under.
 
-**Units and sets are drafts too.** Uploading, replacing or deleting units
-and changing sets only reaches coders when you deploy. A bar at the top of
+**Units and sets are drafts too.** Uploading, replacing, deleting,
+removing or restoring units and changing sets only reaches coders when you
+deploy. A bar at the top of
 the study says what isn't deployed yet.
 
 ## Saving

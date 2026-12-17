@@ -287,7 +287,7 @@ describe("coders", () => {
     ).json()) as { version: number; changes: unknown }[];
     expect(versions[0]).toMatchObject({
       version: deployed.version,
-      changes: { design: false, units: { added: 0, changed: 0, removed: 0, sets: true } },
+      changes: { design: false, units: { added: 0, restored: 0, changed: 0, removed: 0, sets: true } },
     });
     // With the release (and commit) it ran on
     expect(versions[0]).toMatchObject({ client: { release: RELEASE, commit: expect.any(String) } });
@@ -306,7 +306,7 @@ describe("coders", () => {
     const pending = (await (
       await server.request("/api/study/1/deployment/pending", { headers: adminHeaders })
     ).json()) as { units: object };
-    expect(pending.units).toEqual({ added: 1, changed: 0, removed: 0, sets: false });
+    expect(pending.units).toEqual({ added: 1, restored: 0, changed: 0, removed: 0, sets: false });
     expect(await c.next()).toBeNull();
     await deployDrafts();
     expect((await c.next())!.externalId).toBe("unit-new");

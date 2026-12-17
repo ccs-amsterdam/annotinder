@@ -24,7 +24,7 @@ import {
 import { and, asc, eq, inArray, isNotNull, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
 import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
-import { anyOf } from "../db/sql.js";
+import { anyOf, unitDeployed } from "../db/sql.js";
 import { coderSessions, coders, deployments, studies, unitLeases } from "../db/schema/index.js";
 import type { CoderLogin } from "../runtime/types.js";
 import { dropUnusedShadowUsers, emailAtDomain, usersForEmails } from "./accounts.js";
@@ -639,7 +639,7 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       LEFT JOIN coded k ON k.coder = l.coder AND k.unit_id = l.unit_id
       WHERE k.unit_id IS NULL GROUP BY l.coder
     ),
-    done AS (SELECT coder, count(*)::int AS n FROM coded GROUP BY coder),
+    done AS (SELECT coder, count(*)::int AS n FROM coded k WHERE ${unitDeployed(sql.raw("k.unit_id"))} GROUP BY coder),
     started AS (
       SELECT coder, count(*)::int AS n FROM coder_sessions
       WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) GROUP BY coder

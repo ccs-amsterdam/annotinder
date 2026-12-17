@@ -30,7 +30,9 @@ function whatHappens(plan: DeploymentPlan, live: boolean): string[] {
   if (plan.changes.distribution) said.push("How coders get units changes (the study's Coders page).");
   const u = plan.changes.units;
   if (u)
-    said.push(`Units: ${u.added} added, ${u.changed} changed, ${u.removed} removed${u.sets ? ", sets changed" : ""}.`);
+    said.push(
+      `Units: ${u.added} added, ${u.changed} changed, ${u.removed} removed, ${u.restored} restored${u.sets ? ", sets changed" : ""}.`,
+    );
   if (live && !plan.changes.design && !u && !plan.changes.distribution)
     said.push("Nothing changes: the design, units and which units coders get are deployed already.");
   said.push(

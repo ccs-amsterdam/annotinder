@@ -1,7 +1,7 @@
 import { sql, type AnyColumn, type SQL, type SQLWrapper, type Table } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { AccountRole, Role, ServedKind, UnitData } from "@annotinder/contracts";
-import { roles, unitDraft, unitFieldNames, unitValues, unitVersionFields, users } from "./schema/index.js";
+import { roles, unitDraft, unitFieldNames, units, unitValues, unitVersionFields, users } from "./schema/index.js";
 
 // SQL expressions used inside queries: role resolution and unit data. They
 // are TypeScript functions that build SQL (not functions in the database),
@@ -100,6 +100,17 @@ export function unitDraftData(unitId: SQLWrapper | number): SQL<UnitData> {
     JOIN ${unitValues} ON ${unitValues.id} = ${unitDraft.valueId}
     WHERE ${unitDraft.unitId} = ${unitId}`;
   return sql<UnitData>`(${body})`;
+}
+
+/** `units.id` with its table: drizzle leaves the table out in a query of one table. */
+export const unitsId = sql`${units}.id`;
+
+/**
+ * Whether coders get a unit: it has a current version (not: it is removed,
+ * or not deployed yet). `unitId` qualified (`unitsId`): a bare `id` would be the version's.
+ */
+export function unitDeployed(unitId: SQLWrapper): SQL<boolean> {
+  return sql<boolean>`EXISTS (SELECT 1 FROM unit_versions cv WHERE cv.unit_id = ${unitId} AND cv.to_deploy IS NULL)`;
 }
 
 /** A unit version's data (field name -> value). */

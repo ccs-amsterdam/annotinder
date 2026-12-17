@@ -73,7 +73,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 18 },
+      { n: 19 },
     ]);
     // 0.9.0's experts are a team; a new study says what it is
     expect((await client.query(`SELECT kind FROM studies`)).rows).toEqual([{ kind: "team" }]);
@@ -718,6 +718,28 @@ describe("migrations", () => {
       { name: "before", step_up: true, second_factor: false },
       { name: "after", step_up: false, second_factor: false },
     ]);
+    await db.close();
+  }, 30_000);
+
+  it("a removed unit gets its latest version as its draft copy; deploys restored no units", async () => {
+    const db = await PGlite.create();
+    for (const tag of tagsBefore("0018_removed_units")) await migrate(db, tag);
+    await db.exec(`
+      INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'crowd');
+      INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 13, '[]');
+      INSERT INTO unit_field_names (study_id, name) VALUES (1, 'text');
+      INSERT INTO unit_values (study_id, hash, value) VALUES (1, 'a', '"old"'), (1, 'b', '"new"');
+      INSERT INTO units (study_id, external_id, in_draft, coded) VALUES (1, 'gone', false, true), (1, 'here', true, true);
+      INSERT INTO unit_versions (study_id, unit_id, from_deploy, to_deploy) VALUES (1, 1, 1, 1), (1, 1, 2, 2), (1, 2, 1, NULL);
+      INSERT INTO unit_version_fields (version_id, field_id, value_id) VALUES (1, 1, 1), (2, 1, 2), (3, 1, 1);
+      INSERT INTO deployment_versions (study_id, version, design_version_id, changes, client_release, client_commit)
+        VALUES (1, 1, 1, '{"design": true, "units": {"added": 2, "changed": 0, "removed": 0, "sets": false}, "distribution": true}', 'x', 'y'),
+          (1, 2, 1, '{"design": false, "units": null, "distribution": true}', 'x', 'y');`);
+    await migrate(db, "0018_removed_units");
+    expect((await db.query(`SELECT unit_id, value_id FROM unit_draft`)).rows).toEqual([{ unit_id: 1, value_id: 2 }]);
+    expect((await db.query(`SELECT changes->'units' AS units FROM deployment_versions ORDER BY version`)).rows).toEqual(
+      [{ units: { added: 2, restored: 0, changed: 0, removed: 0, sets: false } }, { units: null }],
+    );
     await db.close();
   }, 30_000);
 

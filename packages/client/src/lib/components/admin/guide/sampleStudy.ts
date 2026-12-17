@@ -84,7 +84,11 @@ const withKind = (state: SampleState, kind: StudyKind): SampleState => ({
   study: { ...state.study, kind },
   distribution: defaultDistribution(kind),
 });
-const deployed = (state: SampleState): SampleState => ({ ...state, deployed: true });
+const deployed = (state: SampleState): SampleState => ({
+  ...state,
+  deployed: true,
+  units: state.units.map((u) => ({ ...u, deployed: true })),
+});
 const withItems = (state: SampleState, ...items: object[]): SampleState => ({
   ...state,
   items: items as unknown as TopLevelItem[],
@@ -119,6 +123,7 @@ const STEPS = {
         id: i + 1,
         externalId: `h${i + 1}`,
         coded: false,
+        deployed: false,
         data: { headline, body },
       })),
     }),

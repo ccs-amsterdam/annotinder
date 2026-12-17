@@ -66,6 +66,14 @@ export function UnitsView({
                   >
                     {u.externalId}
                   </button>
+                  {u.removed && (
+                    <span
+                      className="ml-1.5 text-xs text-muted-foreground"
+                      title="Removed from the study: coders don't get it"
+                    >
+                      removed
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-1.5 text-muted-foreground">{labels.loopTitle(u.loop)}</td>
                 <td className="px-3 py-1.5 text-right tabular-nums">{u.coders}</td>

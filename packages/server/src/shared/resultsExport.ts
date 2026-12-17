@@ -16,7 +16,7 @@ import { coders, deployments, designVersions, sessionDevices, studies, units as 
 import { collectLoops } from "../runtime/designItems.js";
 import { DbStore } from "../runtime/dbStore.js";
 import { loadStops } from "../runtime/stops.js";
-import { answerWithoutUnitText, anyOf, unitDataHash, unitKindOf, unitVersionData } from "../db/sql.js";
+import { answerWithoutUnitText, anyOf, unitDataHash, unitKindOf, unitDeployed, unitVersionData } from "../db/sql.js";
 import { listCoderDeletions } from "./coderDeletion.js";
 import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
@@ -49,9 +49,10 @@ export interface ExportOptions {
 
 /**
  * Raised when what an export of the same data holds changes, so exports kept from before are made again (2: spans
- * without their text without `units:read`; 3: the unit kind of answers without a record of the unit handed out).
+ * without their text without `units:read`; 3: the unit kind of answers without a record of the unit handed out;
+ * 4: whether a unit version's unit is removed).
  */
-const EXPORT_REVISION = 3;
+const EXPORT_REVISION = 4;
 
 /**
  * What an export of the study holds, as a short hash: it changes when
@@ -103,9 +104,9 @@ const answersQuery = (studyId: number, withUnitText: boolean): SQL => sql`
  * first; without `withData`, without `data` (the ids and hash still join the answers).
  */
 const unitsQuery = (studyId: number, withData: boolean): SQL => sql`
-  SELECT id, "unitId", "externalId", ${unitDataHash(sql.raw("data"))} AS hash${withData ? sql`, data` : sql``}, created FROM (
+  SELECT id, "unitId", "externalId", ${unitDataHash(sql.raw("data"))} AS hash${withData ? sql`, data` : sql``}, created, removed FROM (
     SELECT v.id, v.unit_id AS "unitId", u.external_id AS "externalId",
-      ${unitVersionData(sql.raw("v.id"))} AS data, v.created
+      ${unitVersionData(sql.raw("v.id"))} AS data, v.created, NOT ${unitDeployed(sql.raw("v.unit_id"))} AS removed
     FROM unit_versions v JOIN units u ON u.id = v.unit_id
     WHERE v.study_id = ${studyId}
   ) versions ORDER BY id`;

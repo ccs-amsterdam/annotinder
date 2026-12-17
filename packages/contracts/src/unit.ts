@@ -14,6 +14,8 @@ export const UnitResponseSchema = z.object({
    * `overwriteCoded`): what coders saw is kept as unit versions.
    */
   coded: z.boolean(),
+  /** Coders get this unit (it has a current version). A coded or deployed unit is removed, not deleted. */
+  deployed: z.boolean(),
 });
 export type UnitResponse = z.infer<typeof UnitResponseSchema>;
 
@@ -32,8 +34,16 @@ export const UnitMetaSchema = z.object({
   hash: z.string(),
   /** A coder answered about this unit (see `UnitResponseSchema`). */
   coded: z.boolean(),
+  /** Coders get this unit (see `UnitResponseSchema`). */
+  deployed: z.boolean(),
 });
 export type UnitMeta = z.infer<typeof UnitMetaSchema>;
+
+/** Body for `POST /units/restore`: removed units to put back in the draft. */
+export const UnitsRestoreBodySchema = z.object({
+  ids: z.array(IdSchema).min(1).max(1000),
+});
+export type UnitsRestoreBody = z.infer<typeof UnitsRestoreBodySchema>;
 
 export const UnitCreateSchema = z.object({
   externalId: z.string().min(1),

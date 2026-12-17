@@ -77,7 +77,9 @@ coders.csv       A row per coder of the study, also the ones who haven't
                  and created. Join sessions on coder.
 units.csv        The units as deployed, a row per version: a unit replaced
                  after it was coded has a row per version (deployed: when).
-                 A version holds the fields the deployed design used (what
+                 removed: true for a unit taken out of the study (removed
+                 on the Units page): coders no longer get it, and its
+                 answers stay in annotations.csv. A version holds the fields the deployed design used (what
                  coders saw, and right answers). Join annotations on
                  unit_version_id.
                  Then the deployed set columns (coder_set, part_set,

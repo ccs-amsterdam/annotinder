@@ -12,7 +12,13 @@ import {
 import { RecipeSchema } from "../recipe.js";
 import { listResponse, SearchListQuerySchema } from "../paging.js";
 import { DesignWriteSchema, DesignVersionSchema, DesignVersionMetaSchema } from "../design/designVersion.js";
-import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSchema } from "../unit.js";
+import {
+  UnitsCreateBodySchema,
+  UnitsRestoreBodySchema,
+  UnitMetaSchema,
+  UnitPageSchema,
+  UnitResponseSchema,
+} from "../unit.js";
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
 import { SetGroupResponseSchema, SetGroupWriteSchema, SetsFromColumnSchema } from "../sets.js";
 import { DistributionResponseSchema, DistributionWriteSchema } from "../distribution.js";
@@ -311,6 +317,7 @@ export const researcherEndpoints = {
   },
   deleteDesignVersion: { method: "DELETE", path: "/study/:studyId/design/:id", request: z.void(), response: z.void() },
 
+  /** Query `removed=true`: the removed units instead of the draft's. */
   listUnits: {
     method: "GET",
     path: "/study/:studyId/units",
@@ -337,7 +344,8 @@ export const researcherEndpoints = {
   },
   /**
    * Query: `offset`, `limit` (max 200), `column` (a set column) with `set` (that set's units, in its order),
-   * and `filter` (JSON, `UnitFilterSchema`: the units whose columns meet every condition).
+   * and `filter` (JSON, `UnitFilterSchema`: the units whose columns meet every condition);
+   * `removed=true`: the removed units (with `filter`, not `column`).
    */
   listUnitPage: { method: "GET", path: "/study/:studyId/units/page", request: z.void(), response: UnitPageSchema },
   getUnit: { method: "GET", path: "/study/:studyId/units/:id", request: z.void(), response: UnitResponseSchema },
@@ -347,7 +355,15 @@ export const researcherEndpoints = {
     request: UnitsCreateBodySchema,
     response: z.array(UnitResponseSchema),
   },
+  /** Deletes a unit nobody coded that isn't deployed; removes a coded or deployed one (`restoreUnits` puts it back). */
   deleteUnit: { method: "DELETE", path: "/study/:studyId/units/:id", request: z.void(), response: z.void() },
+  /** Puts removed units back in the draft, with their last content; not their sets. */
+  restoreUnits: {
+    method: "POST",
+    path: "/study/:studyId/units/restore",
+    request: UnitsRestoreBodySchema,
+    response: z.array(UnitResponseSchema),
+  },
 
   /** The draft's set columns (with a role: `coder_set`, `part_set`, `test_set`; a crowd's group sets), each with its sets in order; `?live=true`: the deployed ones. */
   listSetGroups: {

@@ -2,7 +2,7 @@ import { type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { unzipSync, strFromU8 } from "fflate";
 import type { StudyResponse } from "@annotinder/contracts";
-import { answers, api, createStudy, fromExample, list, question, studyLink } from "./helpers";
+import { answers, api, createStudy, fromExample, list, publicSwipe, question, studyLink } from "./helpers";
 
 // The researcher UI, in a real browser (development login).
 
@@ -212,4 +212,57 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
   // 8. The download has them
   const files = await downloadZip(page);
   expect(csvRows(files["annotations.csv"])).toHaveLength(1 + 3);
+});
+
+test("a coded unit removed is not served after the deploy, restored it is back; the download marks it", async ({
+  page,
+  request,
+  browser,
+}) => {
+  const { study, link } = await publicSwipe(request, 2);
+  const swipeQuestion = "Is this headline good news or bad news?";
+  const deployUnits = async () => {
+    const { designVersionId } = await api<{ designVersionId: number }>(request, "GET", `/study/${study.id}/deployment`);
+    await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId, units: true });
+  };
+  /** A new coder codes all they get: the headlines they were shown. */
+  const codeAll = async () => {
+    const coder = await (await browser.newContext()).newPage();
+    await coder.goto(link);
+    const shown: string[] = [];
+    for (;;) {
+      const done = coder.getByText(/completed|Thank you/i).first();
+      await expect(coder.getByText(swipeQuestion).first().or(done)).toBeVisible();
+      if (await done.isVisible()) return shown;
+      const headline = await coder.getByRole("heading", { name: /^Headline/ }).textContent();
+      shown.push(headline!);
+      await coder.keyboard.press("ArrowRight");
+      await expect(coder.getByRole("heading", { name: headline! })).toHaveCount(0);
+    }
+  };
+  expect((await codeAll()).sort()).toEqual(["Headline 1", "Headline 2"]);
+
+  await page.goto(`/research/studies/${study.id}/units`);
+  await page.getByRole("button", { name: "Actions for h1" }).click();
+  await page.getByRole("menuitem", { name: "Remove…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("button", { name: "Actions for h1" })).toHaveCount(0);
+  await deployUnits();
+  expect(await codeAll()).toEqual(["Headline 2"]);
+  // Its answers stay, and the download marks it
+  expect((await answers(request, study.id)).filter((a) => a.externalId === "h1")).toHaveLength(1);
+  const units = csvRows((await downloadZip(page))["units.csv"]).map((row) => row.split(","));
+  const removed = units[0].indexOf("removed");
+  expect(units.slice(1).map((row) => [row[1], row[removed]])).toEqual([
+    ["h1", "true"],
+    ["h2", "false"],
+  ]);
+
+  await page.getByRole("button", { name: "Units", exact: true }).click();
+  await page.getByRole("button", { name: /^Removed/ }).click();
+  await page.getByRole("button", { name: "Actions for h1" }).click();
+  await page.getByRole("menuitem", { name: "Restore" }).click();
+  await expect(page.getByText("No removed units.")).toBeVisible();
+  await deployUnits();
+  expect((await codeAll()).sort()).toEqual(["Headline 1", "Headline 2"]);
 });

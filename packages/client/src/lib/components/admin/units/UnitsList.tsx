@@ -1,14 +1,23 @@
 import { useState } from "react";
 import type { SetGroupResponse, UnitField, UnitResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useDeleteUnitsMutation, useStudyKind } from "../../../admin/queries";
+import { useDeleteUnitsMutation, useRestoreUnitsMutation, useStudyKind } from "../../../admin/queries";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { SelectionBar } from "../../lists/SelectionBar";
 import type { UnitSelection } from "./useUnitSelection";
 import { ResetAnswersDialog, type ResetScope } from "../ResetAnswersDialog";
 import { PutInSet } from "./PutInSet";
 import type { ShownSet } from "./SetsBar";
-import { selectedUnitActions, unitActions, type UnitHandlers, type UnitRef } from "./UnitActions";
+import {
+  deleteQuestion,
+  removedUnitActions,
+  selectedRemovedActions,
+  selectedUnitActions,
+  unitActions,
+  unitsText,
+  type UnitHandlers,
+  type UnitRef,
+} from "./UnitActions";
 import { UnitDialog } from "./UnitDialog";
 import { UnitKindDialog } from "./UnitKindDialog";
 import { UnitAnswersDialog } from "./UnitAnswersDialog";
@@ -16,10 +25,6 @@ import type { AnswerKind } from "./AnswerKeyDialog";
 import { kindOf } from "../../../admin/testUnits";
 import { UnitTable } from "./UnitTable";
 import { useSetChange } from "./useSetChange";
-
-const codedText = (coded: number) => (coded === 1 ? "1 coded unit stays" : `${coded} coded units stay`);
-const unitsText = (units: UnitRef[]) =>
-  units.length === 1 ? `unit "${units[0].externalId}"` : `${units.length} units`;
 
 /**
  * The units table, a list as docs/client.md, "Lists", describes: each
@@ -36,6 +41,7 @@ export function UnitsList({
   current,
   loading,
   selection,
+  removed = false,
 }: {
   client: ResearcherApi;
   /** The page shown. */
@@ -50,6 +56,8 @@ export function UnitsList({
   loading: boolean;
   /** The selected units (`useUnitSelection`): the page keeps them, for its dialogs. */
   selection: UnitSelection;
+  /** The removed units are shown: they can only be shown and restored. */
+  removed?: boolean;
 }) {
   const selected = allUnits.filter((u) => selection.isSelected(String(u.id)));
   const ids = selected.map((u) => u.id);
@@ -60,6 +68,7 @@ export function UnitsList({
   const change = useSetChange(client, groups);
   const crowd = useStudyKind(client) === "crowd";
   const remove = useDeleteUnitsMutation(client);
+  const restore = useRestoreUnitsMutation(client);
   const confirm = useConfirm();
 
   const on: UnitHandlers = {
@@ -74,22 +83,18 @@ export function UnitsList({
         selection.clear,
       ),
     onReset: (chosen) => setResetting({ unitIds: chosen.map((u) => u.id), label: unitsText(chosen) }),
-    onDelete: async (chosen, coded) => {
-      const ask = {
-        title: `Delete ${unitsText(chosen)}?`,
-        text: coded > 0 ? `${codedText(coded)}: coded units can't be deleted.` : undefined,
-        confirmLabel: "Delete",
-        destructive: true,
-      };
-      if (await confirm(ask)) remove.mutate(chosen.map((u) => u.id));
+    onDelete: async (chosen) => {
+      if (await confirm(deleteQuestion(chosen))) remove.mutate(chosen.map((u) => u.id));
     },
+    onRestore: (chosen) => restore.mutate(chosen.map((u) => u.id)),
   };
-  const error = change.error ?? remove.error;
+  const error = change.error ?? remove.error ?? restore.error;
+  const barActions = removed ? selectedRemovedActions(selected, on) : selectedUnitActions(selected, current, on);
 
   return (
     <>
-      <SelectionBar count={ids.length} actions={selectedUnitActions(selected, current, on)} onClear={selection.clear}>
-        <PutInSet ids={ids} groups={groups} current={current} change={change} crowd={crowd} />
+      <SelectionBar count={ids.length} actions={barActions} onClear={selection.clear}>
+        {!removed && <PutInSet ids={ids} groups={groups} current={current} change={change} crowd={crowd} />}
       </SelectionBar>
       {error && <p className="text-sm text-destructive">{error.message}</p>}
       <UnitTable
@@ -99,7 +104,9 @@ export function UnitsList({
         cells={cells}
         isPractice={(id) => kindOf(groups, id) === "practice"}
         selection={selection}
-        actions={(unit) => unitActions(unit, kindOf(groups, unit.id), current, on)}
+        actions={(unit) =>
+          removed ? removedUnitActions(unit, on) : unitActions(unit, kindOf(groups, unit.id), current, on)
+        }
         onShow={on.onShow}
         loading={loading}
       />

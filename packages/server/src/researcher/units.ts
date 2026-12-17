@@ -4,7 +4,9 @@ import {
   CODER_SET,
   DEFAULT_LIST_LIMIT,
   ListQuerySchema,
+  QueryFlagSchema,
   UnitsCreateBodySchema,
+  UnitsRestoreBodySchema,
   addedFields,
   checkUnitData,
   fieldUsage,
@@ -75,11 +77,45 @@ export function units(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
 
-  // Ids, data hashes and whether coded; never data or coders: studies:read
-  // (MCP's set_sets maps the researcher's unit ids to these ids with it)
+  // Ids, data hashes and whether coded and deployed; never data or coders: studies:read
+  // (MCP's set_sets maps the researcher's unit ids to these ids with it). `removed`: the removed units.
   app.get("/study/:studyId/units", requireStudyUser(server, "READ", "studies:read"), async (c) => {
-    const { after, limit = DEFAULT_LIST_LIMIT } = parseQuery(c, ListQuerySchema);
-    return c.json(pageOfRows("units", await draftUnitMetas(db, c.get("studyId"), { after, limit: limit + 1 }), limit));
+    const {
+      after,
+      limit = DEFAULT_LIST_LIMIT,
+      removed,
+    } = parseQuery(c, ListQuerySchema.extend({ removed: QueryFlagSchema }));
+    const metas = await draftUnitMetas(db, c.get("studyId"), { after, limit: limit + 1 }, removed);
+    return c.json(pageOfRows("units", metas, limit));
+  });
+
+  // Removed units back into the draft (docs/architecture.md §8.4) with their
+  // last content, in the study's unit fields (null where it has none); not
+  // their sets. From the next deploy coders get them again.
+  app.post("/study/:studyId/units/restore", requireStudyUser(server, "WRITE"), async (c) => {
+    const { ids } = await parseJson(c, UnitsRestoreBodySchema);
+    const studyId = c.get("studyId");
+    const removed = await draftUnits(db, studyId, { ids, removed: true });
+    const found = new Set(removed.map((u) => u.id));
+    const missing = ids.filter((id) => !found.has(id));
+    if (missing.length > 0)
+      return c.json({ error: `Not removed units of this study: ${missing.slice(0, 10).join(", ")}` }, 404);
+    const fields = await getUnitFields(db, studyId);
+    const restored = removed.map((u) => ({
+      externalId: u.externalId,
+      data: Object.fromEntries(fields.map((f) => [f.name, u.data[f.name] ?? null])),
+    }));
+    for (const unit of restored) {
+      const problem = checkUnitData(unit.data, fields);
+      if (problem) return c.json({ error: `Unit '${unit.externalId}': ${problem}; upload it again instead` }, 400);
+    }
+    await checkUnitUpload(db, studyId, restored, restored.length);
+    const rows = await db.transaction(async (tx) => {
+      const saved = await saveUnits(tx, studyId, restored);
+      return draftUnits(tx, studyId, { ids: [...saved.values()] });
+    });
+    noteChange(c, "units_restored", { units: rows.length });
+    return c.json(rows.map(toUnitResponse));
   });
 
   // Into the draft (docs/architecture.md §8.4): coders get the units when they

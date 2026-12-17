@@ -7,6 +7,7 @@ const unit = (id: number, data: UnitResponse["data"]): UnitResponse => ({
   externalId: `u${id}`,
   data,
   coded: false,
+  deployed: false,
 });
 const units = [unit(1, { text: "a", answer_tone: "1", n: 3 }), unit(2, { text: "b", answer_tone: null, n: null })];
 const fields: UnitField[] = [

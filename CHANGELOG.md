@@ -40,6 +40,9 @@ under one version.
   a URL parameter renamed because an item has its name takes its
   sessions' values along. Studies made before count as set up on the
   Coders page (migration `0017_coders_setup`).
+- **Units taken out of the draft are removed units** (migration
+  `0018_removed_units`): each keeps its latest version as its content, so
+  it can be restored from the Units page.
 - **"Until coders agree" becomes a "Stop this unit" item** (migration and
   data step `0008_until_to_stop_items`) at the end of each unit block that
   asks the agreement question, in the latest and the deployed design
@@ -213,6 +216,15 @@ under one version.
   named like a set, the page offers this.
 - **The Units page filters the units** by their columns (a value, a text
   in it, a range of numbers), next to the sets.
+- **Coded units can be removed**: **Remove…** on the Units page takes a
+  coded or deployed unit out of the study from the next deploy (no coder
+  gets it, and it counts for no one's units or progress); its answers
+  stay. Removed units are listed under **Removed**, where **Restore** brings
+  them back with their last content (not their sets) from the next deploy;
+  uploading one again also restores it. A selection of both deletes the
+  uncoded units and removes the others, after one question. Pending
+  changes and the deploy history say how many units are removed and
+  restored, and the download's units.csv has a `removed` column.
 - **One dialog divides units**: **Distribute units over coders** (a
   team), **Make groups** (a crowd) and **Split into parts**, in
   **Create special set…** on **Units**. It takes all units, the selected
@@ -464,6 +476,13 @@ under one version.
   takes the field out of the data (409 `column_in_use` while the design
   uses it). A unit version holds only the fields the deployed design uses.
   The results export's `sets.jsonl` holds the deployed sets.
+- **Removed units**: `DELETE /study/:id/units/:id` removes a coded or
+  deployed unit (it keeps its content); `POST /study/:id/units/restore`
+  (`{ ids }`) restores removed units; `GET /units` and `GET /units/page`
+  take `removed=true`. `UnitResponse` and `UnitMeta` have `deployed`,
+  `UnitChanges` has `restored`, a unit version (`unit-versions`, the
+  results export's `units.jsonl`) and a result unit (`results/units`)
+  have `removed`. History entries `unit_removed`, `units_restored`.
 - **Dividing units**: `POST /study/:id/sets/:group/divide`
   (`DivideUnitsSchema`) divides units over a column's sets or the coder
   set's coders; `GET /study/:id/units/page` takes `filter` (JSON,

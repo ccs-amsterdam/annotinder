@@ -26,7 +26,7 @@ keep theirs. A change to another column (a note) makes no new version. A
 design that starts using another column makes new versions, at that
 deploy, of the units with a value in it. This matters for
 [spans](span.md), whose positions refer to the text they were made on.
-Unit edits make no version until deployed; deleting a unit with answers
+Unit edits make no version until deployed; removing a unit with answers
 keeps its versions for those answers.
 
 ## Answers are not rewritten

@@ -273,6 +273,7 @@ export const CoderResponseSchema = z.object({
   assigned: z.number().int().nonnegative().nullable(),
   assignedDraft: z.number().int().nonnegative().nullable(),
   draftDiffers: z.boolean(),
+  /** The deployed units they answered (not removed ones). */
   done: z.number().int().nonnegative(),
   remaining: z.number().int().nonnegative().nullable(),
   /** Their own most units per part where units are divided automatically (null: the study's `unitsPerCoder.max`). */

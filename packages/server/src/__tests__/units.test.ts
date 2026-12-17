@@ -48,7 +48,9 @@ describe("draft units", () => {
     const study = await studyWithUnits("listed");
     const withData = await draftUnits(db, study);
     const metas = await draftUnitMetas(db, study);
-    expect(metas).toEqual(withData.map(({ id, externalId, hash, coded }) => ({ id, externalId, hash, coded })));
+    expect(metas).toEqual(
+      withData.map(({ id, externalId, hash, coded, deployed }) => ({ id, externalId, hash, coded, deployed })),
+    );
     expect(metas[0]!.hash).toMatch(/^[0-9a-f]{64}$/);
     const listed = (await (await app.request(`/api/study/${study}/units`, { headers })).json()) as { units: unknown[] };
     expect(listed.units).toEqual(metas);

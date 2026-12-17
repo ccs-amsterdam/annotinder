@@ -278,7 +278,8 @@ export function codersTable(
 
 /**
  * The unit versions answers were given on: a row per version (a unit
- * replaced after it was coded has several), with the fields as shown (none
+ * replaced after it was coded has several), whether its unit is removed
+ * (not among the deployed units), with the fields as shown (none
  * in an export made without the units' data), each set column (`groups`:
  * the deployed ones) as set cells (`{"pre": 1}`, as uploaded), and the
  * reasons of the stop items that hold for the unit (`stopped`, when any
@@ -301,6 +302,7 @@ export function unitsTable(
       "unit_id",
       "hash",
       "deployed",
+      "removed",
       ...fields,
       ...columns.map((c) => c.name),
       ...(stops.length > 0 ? ["stopped"] : []),
@@ -310,6 +312,7 @@ export function unitsTable(
       v.externalId,
       v.hash,
       time(v.created),
+      String(v.removed),
       ...fields.map((f) => fieldCell(v.data?.[f])),
       ...columns.map((c) => {
         const cell = c.cells.get(v.unitId);

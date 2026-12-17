@@ -859,8 +859,8 @@ field the design uses exists, and warns when its type doesn't fit the use
 - **Values** (`unit_values`): each field value once per study, by content
   (sha256). Field names are numbered per study (`unit_field_names`).
 - **The draft** (`unit_draft`): each unit's working copy, overwritten freely;
-  `units.in_draft` says whether a unit is in it. Uploads, deletes and set
-  changes only change the draft.
+  `units.in_draft` says whether a unit is in it. Uploads, deletes, removes,
+  restores and set changes only change the draft.
 - **Versions** (`unit_versions`, `unit_version_fields`) are made only by
   deploys: a deploy that changes a unit closes its version (`to_deploy`) and
   opens a new one (`from_deploy`). A version holds the fields the deployed
@@ -877,8 +877,21 @@ field the design uses exists, and warns when its type doesn't fit the use
   server). Every answer points to the unit version its coder saw
   (`annotation_values.unit_version_id`) and its design version.
 - **Replacing a coded unit** needs `overwriteCoded`: a new version at the next
-  deploy; earlier answers keep theirs, so spans always match their text. A
-  unit with versions or answers is never deleted, only taken out of the draft.
+  deploy; earlier answers keep theirs, so spans always match their text.
+- **Deleting and removing.** Deleting a unit takes it out of the draft and
+  its draft sets. A unit without versions or answers is deleted; a coded
+  or deployed one is *removed* (`in_draft` false): it keeps its draft copy,
+  versions and answers. From the next deploy its version is closed, so no
+  coder gets it and it counts for no distribution, progress or units left
+  (those read the current versions and the deployed sets); a removed unit
+  nobody coded is then deleted (`deleteReplacedUnits`). The Units page lists
+  removed units apart (`?removed=true`). **Restore**
+  (`POST /units/restore`) puts them back in the draft with their draft
+  copy, in the current unit fields, without their sets (a set membership
+  ends at removal, so the deployed sets never hold a removed unit); so
+  does uploading a unit with the same id, with the uploaded content. A
+  deploy counts them as `restored`. The results export marks a unit
+  version whose unit is removed (`removed`).
 
 ### 8.5 Live updates
 

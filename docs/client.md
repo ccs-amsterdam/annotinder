@@ -1325,11 +1325,15 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   **Show**, **Right answers…** (a practice or check unit:
   `UnitAnswersDialog.tsx`, the answer-key dialog of the first unit block
   that checks that kind), **Kind…** (`UnitKindDialog.tsx`: normal or a test set),
-  **Remove from** the set shown, **Reset answers…** and **Delete…** (not
-  for a coded unit); the selected units have all but the first two, and
-  **Put in set** (`units/PutInSet.tsx`), in the bar. Deleting
-  several sends a request per unit; coded ones stay. A coded unit is replaced only by
-  uploading it again, after a warning.
+  **Remove from** the set shown, **Reset answers…** and **Delete…**
+  (**Remove…** for a coded or deployed unit, **Delete or remove…** for a
+  selection of both: one question with how many of each, `deleteQuestion`);
+  the selected units have all but the first two, and **Put in set**
+  (`units/PutInSet.tsx`), in the bar. Deleting several sends a request per
+  unit. **Removed** next to **All units** lists the removed units
+  (`?removed=true`), each with **Show** and **Restore**, and **Restore**
+  for the selected ones. A coded unit is replaced only by uploading it
+  again, after a warning.
 - **Overview** (`overview/`), kept simple: live/paused/not deployed with
   the live and draft versions; the study in one card of facts (who the coders are, "a team, signing in" or
   "a crowd, by the link", and how many started;

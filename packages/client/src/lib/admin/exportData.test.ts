@@ -491,6 +491,7 @@ describe("data download", () => {
       externalId: `u${unitId}`,
       hash: "h",
       created: at,
+      removed: false,
     }));
     const groups = [
       { name: "coder_set", sets: [{ name: "k7m2q9xt", unitIds: [1, 2], ordered: false }] },
@@ -532,28 +533,28 @@ describe("data download", () => {
 
   it("lists the unit versions answers were given on", () => {
     const versions = [
-      { id: 7, unitId: 1, externalId: "u1", hash: "h1", data: { text: "old" }, created: at },
-      { id: 8, unitId: 1, externalId: "u1", hash: "h2", data: { text: "new" }, created: at },
-      { id: 9, unitId: 2, externalId: "u2", hash: "h3", data: { text: "never coded" }, created: at },
+      { id: 7, unitId: 1, externalId: "u1", hash: "h1", data: { text: "old" }, created: at, removed: true },
+      { id: 8, unitId: 1, externalId: "u1", hash: "h2", data: { text: "new" }, created: at, removed: true },
+      { id: 9, unitId: 2, externalId: "u2", hash: "h3", data: { text: "never coded" }, created: at, removed: false },
     ];
     const answered = [
       { ...row(1, 1, "q", { done: true, skip: false }), unitVersionId: 7 },
       { ...row(1, 2, "q", { done: true, skip: false }), unitVersionId: 8 },
     ];
     expect(unitsTable(versions, answered)).toEqual({
-      headers: ["unit_version_id", "unit_id", "hash", "deployed", "text"],
+      headers: ["unit_version_id", "unit_id", "hash", "deployed", "removed", "text"],
       rows: [
-        ["7", "u1", "h1", at.toISOString(), "old"],
-        ["8", "u1", "h2", at.toISOString(), "new"],
+        ["7", "u1", "h1", at.toISOString(), "true", "old"],
+        ["8", "u1", "h2", at.toISOString(), "true", "new"],
       ],
     });
     // An export without the units' data (no units:read): the id columns only
     const withoutData = versions.map(({ data, ...v }) => (void data, v));
     expect(unitsTable(withoutData, answered)).toEqual({
-      headers: ["unit_version_id", "unit_id", "hash", "deployed"],
+      headers: ["unit_version_id", "unit_id", "hash", "deployed", "removed"],
       rows: [
-        ["7", "u1", "h1", at.toISOString()],
-        ["8", "u1", "h2", at.toISOString()],
+        ["7", "u1", "h1", at.toISOString(), "true"],
+        ["8", "u1", "h2", at.toISOString(), "true"],
       ],
     });
     // Units a stop item holds for: its reasons

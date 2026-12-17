@@ -119,6 +119,8 @@ export const STUDY_CHANGES = [
   "design_version_deleted",
   "units_uploaded",
   "unit_deleted",
+  "unit_removed",
+  "units_restored",
   "unit_fields_changed",
   "sets_changed",
   "sets_deleted",

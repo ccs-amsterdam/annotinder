@@ -41,6 +41,7 @@ const stubClient: ResearcherApi = {
   getUnit: () => new Promise(() => {}),
   createUnits: () => new Promise(() => {}),
   deleteUnit: () => new Promise(() => {}),
+  restoreUnits: () => new Promise(() => {}),
   listSetGroups: () => new Promise(() => {}),
   putSetGroup: () => new Promise(() => {}),
   putSetGroupFromColumn: () => new Promise(() => {}),
