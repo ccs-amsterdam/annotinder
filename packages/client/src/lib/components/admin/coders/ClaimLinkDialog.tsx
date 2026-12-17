@@ -1,7 +1,6 @@
-import { useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
-import { claimLinkPath, coderLabel, type CoderResponse } from "@annotinder/contracts";
+import { CLAIM_LINK_DAYS, claimLinkPath, coderLabel, type CoderResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyQuery } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
@@ -11,8 +10,8 @@ import { useCopied } from "../links/useCopied";
 
 /**
  * "Copy claim link" for a team's coder not linked to an account
- * (docs/coder-identity.md §5): opening it makes a new link, which replaces
- * the coder's earlier one, to copy and send them.
+ * (docs/coder-identity.md §5): **Make link** makes a new one, which
+ * replaces the coder's earlier one, to copy and send them.
  */
 export function ClaimLinkDialog({
   client,
@@ -25,8 +24,6 @@ export function ClaimLinkDialog({
 }) {
   const deployment = useStudyQuery(client).data?.publicId;
   const make = useMutation({ mutationFn: () => client.makeClaimLink(coder.coder) });
-  const { mutate } = make;
-  useEffect(() => mutate(), [mutate]);
   const link = make.data && deployment && `${window.location.origin}${claimLinkPath(deployment, make.data.token)}`;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -35,12 +32,17 @@ export function ClaimLinkDialog({
           <DialogTitle>Claim link for {coderLabel(coder)}</DialogTitle>
           <DialogDescription>
             Whoever signs in through this link becomes this coder, with the email address they sign in with. It works
-            once, for 30 days. An earlier claim link for this coder no longer works.
+            once, for {CLAIM_LINK_DAYS} days. An earlier claim link for this coder no longer works.
           </DialogDescription>
         </DialogHeader>
         {make.isError && <p className="text-xs text-destructive">{make.error.message}</p>}
-        {make.isPending && <p className="text-sm text-muted-foreground">Making the link…</p>}
-        {link && <CopyField link={link} />}
+        {link ? (
+          <CopyField link={link} />
+        ) : (
+          <Button size="sm" className="self-start" disabled={make.isPending} onClick={() => make.mutate()}>
+            Make link
+          </Button>
+        )}
       </DialogContent>
     </Dialog>
   );

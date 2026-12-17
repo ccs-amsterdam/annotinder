@@ -207,7 +207,7 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
     duplicateCoders(emails, present(existing.map((c) => c.email))),
   );
   await checkNewCoders(db, studyId, { added: body.coders.length, code: "limit_reached" });
-  const logins = await usersForEmails(db, emails.map(lower));
+  const logins = await loginsFor(db, studyId, emails.map(lower));
   const created = await insertCoders(
     db,
     studyId,
@@ -219,6 +219,31 @@ export async function createCoders(db: Db, studyId: number, body: CodersCreate):
     })),
   );
   return created.map((c) => c.coder);
+}
+
+/**
+ * The logins of these (lowercase) addresses (`usersForEmails`); 409
+ * `coder_exists` for one that is a coder of the study already (but
+ * `except`), by another address it has now.
+ */
+async function loginsFor(db: Db, studyId: number, emails: string[], except?: string): Promise<Map<string, number>> {
+  const logins = await usersForEmails(db, emails);
+  const theirs = await db
+    .select({ userId: coders.userId })
+    .from(coders)
+    .where(
+      and(
+        eq(coders.studyId, studyId),
+        anyOf(coders.userId, [...logins.values()]),
+        except ? sql`${coders.coder} <> ${except}` : undefined,
+      ),
+    );
+  const taken = new Set(theirs.map((c) => c.userId));
+  refuseTakenByOthers(
+    "email addresses whose account is another coder's already",
+    emails.filter((e) => taken.has(logins.get(e)!)),
+  );
+  return logins;
 }
 
 /** Links the study's coders who sign in and have an address but no login to the login of their address (an imported study). */
@@ -288,7 +313,7 @@ export async function updateCoder(db: Db, studyId: number, coder: string, patch:
   const email = patch.email !== undefined && lower(patch.email) !== found.email ? lower(patch.email) : undefined;
   const changes = {
     ...(patch.name !== undefined ? { name: patch.name } : {}),
-    ...(email !== undefined ? await newAddress(db, email) : {}),
+    ...(email !== undefined ? await newAddress(db, studyId, coder, email) : {}),
     ...(patch.pseudoId !== undefined ? { pseudoId: patch.pseudoId } : {}),
   };
   if (Object.keys(changes).length === 0) return;
@@ -300,8 +325,8 @@ export async function updateCoder(db: Db, studyId: number, coder: string, patch:
 }
 
 /** What a coder's new (lowercase) address changes: their login is that of the address, not confirmed, without a claim link. */
-async function newAddress(db: Db, email: string) {
-  const logins = await usersForEmails(db, [email]);
+async function newAddress(db: Db, studyId: number, coder: string, email: string) {
+  const logins = await loginsFor(db, studyId, [email], coder);
   return { email, userId: logins.get(email)!, emailVerifiedAt: null, claimKeyHash: null, claimExpiresAt: null };
 }
 

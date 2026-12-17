@@ -1261,7 +1261,9 @@ spaces at its ends, control characters, `;` or `#`, 400 otherwise; not
 unique), and else taken from the coder's login at their first sign-in.
 Each coder is linked to the login of their address: its account, else a
 shadow user that the owner's first login takes over
-(`docs/coder-identity.md` §2).
+(`docs/coder-identity.md` §2); an address whose account is a coder of the
+study already (by another address it has now) is refused with 409
+`coder_exists` too.
 All or nothing: an email address that is given twice,
 or that a coder of the study has already (ignoring case), refuses the
 request with 409 `coder_exists`, naming them (another coder's only to who

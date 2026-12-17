@@ -75,6 +75,10 @@ describe("a team's coders are linked to logins", () => {
     useServer(restart());
     await signIn("new", "a.devries@work.nl");
     expect((await session("new")).body.session.coder).toBe(first.session.coder);
+    // Her account's new address names no other coder
+    const again = await researcher("POST", "/coders", { coders: [{ email: "a.devries@work.nl" }] });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toMatchObject({ code: "coder_exists" });
   });
 
   it("follow the researchers' address: a new one relinks the coder and drops the old shadow user", async () => {
