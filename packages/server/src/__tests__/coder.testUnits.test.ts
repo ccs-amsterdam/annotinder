@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { CoderProgress } from "@annotinder/contracts";
-
+import { query } from "./testDb.js";
 import {
   adminHeaders,
+  db,
   server,
   signedInCoder,
   coder,
@@ -102,14 +103,16 @@ describe("practice and check units", () => {
     expect(after.ended).toMatchObject({ check: "loop_1", unit: { loop: "loop_1", id: g2.id }, outcome: "screenout" });
     expect(after).toMatchObject({ checkEnd, access: "screened_out" });
     // Each answer says what its unit was to the coder then
-    const page = await server.request("/api/study/1/annotations", { headers: adminHeaders });
-    const kinds = ((await page.json()) as { annotations: { externalId: string; unitKind: string }[] }).annotations;
-    expect(Object.fromEntries(kinds.map((a) => [a.externalId, a.unitKind]))).toMatchObject({
-      p1: "practice",
-      "unit-1": "none",
-      g1: "check",
-      g2: "check",
-    });
+    const kinds = async () => {
+      const page = await server.request("/api/study/1/annotations", { headers: adminHeaders });
+      const rows = ((await page.json()) as { annotations: { externalId: string; unitKind: string }[] }).annotations;
+      return Object.fromEntries(rows.map((a) => [a.externalId, a.unitKind]));
+    };
+    const served = { p1: "practice", "unit-1": "none", g1: "check", g2: "check" };
+    expect(await kinds()).toMatchObject(served);
+    // Answers without a record of the unit handed out (from before it was kept): the unit's test set now
+    await query(db, "DELETE FROM unit_serves");
+    expect(await kinds()).toMatchObject(served);
     // The Coders page (Sessions) counts the test units each coder finished
     const coders = (await listOf("sessions")) as {
       ended: unknown;

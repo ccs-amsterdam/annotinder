@@ -3,7 +3,6 @@ import {
   PART_SET,
   TEST_SET,
   answerKeyProblems,
-  coderDetailParams,
   coderSetChecks,
   collectQuestions,
   deployIssue,
@@ -51,9 +50,9 @@ function columnsOf(groups: SetGroupResponse[]) {
 /**
  * Checks of a design about to be deployed, with the distribution, against
  * the units' columns with a role and a crowd's participant id, as deploy issues.
- * Errors: a set per coder without `coder_set`, coders with a set without
- * an email address; coders' groups the design reads without their group
- * set, group sets in a team, and URL parameters that are coder details in a team. Warnings: parts no loop shows and loop parts no unit has, units
+ * Errors: a set per coder without `coder_set`; coders' groups the design reads without their group
+ * set, and group sets in a team. Warnings: a team's coders linked to no login, parts no loop shows
+ * and loop parts no unit has, units
  * no coder gets, test units a loop checks without them or without right
  * answers that fit, and a return link with a participant id the link
  * doesn't carry.
@@ -81,9 +80,9 @@ export async function assignmentChecks(
   // A team's survey (no unit blocks) needs no sets
   const ownUnits = distribution.mode === "own" && loops.length > 0;
   const issues = [
-    ...(ownUnits ? ownUnitsChecks(coders, await signInCoders(db, studyId)) : []),
+    ...(ownUnits && coders.length === 0 ? [deployIssue("no_coder_set", {})] : []),
+    ...(who.kind === "team" ? accountChecks(await signInCoders(db, studyId)) : []),
     ...groupChecks(who.kind, groupSets, designGroupSets(items)),
-    ...coderDetailChecks(who.kind, items),
     ...partChecks(loops, parts),
     ...participantIdChecks(items, participantParam, who.redirectUrls ?? {}),
   ];
@@ -106,16 +105,12 @@ export async function assignmentChecks(
 }
 
 /**
- * Assigning units (team mode own) needs a `coder_set` column, and its coders (`coders`:
- * the column's values) sign in: one linked to no login codes once they used
- * their claim link (contracts `coderSetChecks`). `known`: the study's coders who sign in.
+ * A team's coders sign in: one linked to no login (no address, no
+ * account) can't code until they used their claim link (contracts
+ * `coderSetChecks`), whether or not they have units.
  */
-function ownUnitsChecks(coders: string[], known: { coder: string; userId: number | null }[]): DeployIssue[] {
-  if (coders.length === 0) return [deployIssue("no_coder_set", {})];
-  const byId = new Map(known.map((c) => [c.coder, c]));
-  return coderSetChecks(
-    coders.map((coder) => ({ coder, linked: byId.has(coder) ? byId.get(coder)!.userId !== null : undefined })),
-  );
+function accountChecks(known: { coder: string; userId: number | null }[]): DeployIssue[] {
+  return coderSetChecks(known.map(({ coder, userId }) => ({ coder, linked: userId !== null })));
 }
 
 /** A return link (an end's redirect) that uses `$session.participant_id` while the study's link carries none. */
@@ -147,12 +142,6 @@ function groupChecks(kind: StudyKind, sets: string[], read: string[]): DeployIss
   }
   const unknown = read.filter((set) => !sets.includes(set));
   return unknown.length > 0 ? [deployIssue("groups_unknown", { sets: unknown })] : [];
-}
-
-/** A team's design has no URL parameters that are coder details: only a crowd's coders come by the link. */
-function coderDetailChecks(kind: StudyKind, items: DesignItem[]): DeployIssue[] {
-  const params = coderDetailParams(items).map((p) => p.name);
-  return kind === "team" && params.length > 0 ? [deployIssue("coder_details_in_team", { params })] : [];
 }
 
 /** Every loop shows one part (a loop without a part shows them all). */

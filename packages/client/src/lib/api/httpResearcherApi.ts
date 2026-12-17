@@ -71,6 +71,7 @@ import {
   type ApiKeyResponse,
   type ApiKeyCreated,
   type LoginSession,
+  type Connection,
   type EndedSessions,
   type ApiKeyWrite,
   type ApiKeyEdit,
@@ -138,6 +139,8 @@ export interface UnitPageQuery {
   column?: string;
   set?: string;
   filter?: UnitFilter;
+  /** The removed units instead (not with `column`). */
+  removed?: boolean;
 }
 
 export type StepUpNeed = "recent" | "secondFactor";
@@ -196,6 +199,10 @@ export interface ResearcherApi {
   loginUrl(returnTo: string, options?: LoginUrlOptions): string;
   /** Who the client is authenticated as. */
   getMe(): Promise<MeResponse>;
+  /** The user's connections (docs/coder-identity.md §5): name and address where they may see them, and their own tags. */
+  listConnections(): Promise<Connection[]>;
+  /** Replaces the user's own tags on a connection; returns them as saved. */
+  putConnectionTags(userId: number, tags: string[]): Promise<string[]>;
   /** The browsers the user is logged in on (`current`: this one). */
   listLoginSessions(): Promise<LoginSession[]>;
   /** Ends another of the user's sessions, and its login at the provider. */
@@ -258,7 +265,8 @@ export interface ResearcherApi {
   updateDesignVersion(id: number, body: DesignWrite): Promise<DesignVersion>;
   deleteDesignVersion(id: number): Promise<void>;
 
-  listUnits(): Promise<UnitMeta[]>;
+  /** The draft's units, or (`removed`) the removed ones. */
+  listUnits(removed?: boolean): Promise<UnitMeta[]>;
   /** The study's unit fields (set by the first upload); empty without units. */
   getUnitFields(): Promise<UnitField[]>;
   putUnitFields(fields: UnitField[]): Promise<UnitField[]>;
@@ -267,7 +275,10 @@ export interface ResearcherApi {
   listUnitPage(query: UnitPageQuery): Promise<UnitPage>;
   getUnit(id: number): Promise<UnitResponse>;
   createUnits(body: UnitsCreateBody): Promise<UnitResponse[]>;
+  /** Deletes a unit, or removes it if coded or deployed. */
   deleteUnit(id: number): Promise<void>;
+  /** Puts removed units back in the draft. */
+  restoreUnits(ids: number[]): Promise<UnitResponse[]>;
 
   /** The set columns (coder_set, part_set, test_set, and a crowd's group sets), each with its sets. */
   listSetGroups(live?: boolean): Promise<SetGroupResponse[]>;
@@ -548,6 +559,16 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(researcherEndpoints.getMe.path);
   }
 
+  async listConnections(): Promise<Connection[]> {
+    return this.request(researcherEndpoints.listConnections.path);
+  }
+
+  async putConnectionTags(userId: number, tags: string[]): Promise<string[]> {
+    const path = researcherEndpoints.putConnectionTags.path.replace(":userId", String(userId));
+    const saved = await this.request<{ tags: string[] }>(path, { method: "PUT", body: JSON.stringify({ tags }) });
+    return saved.tags;
+  }
+
   async listLoginSessions(): Promise<LoginSession[]> {
     return this.request(researcherEndpoints.listLoginSessions.path);
   }
@@ -814,9 +835,10 @@ export class HttpResearcherApi implements ResearcherApi {
     );
   }
 
-  async listUnits(): Promise<UnitMeta[]> {
+  async listUnits(removed = false): Promise<UnitMeta[]> {
     const studyId = this.requireStudyId();
-    return this.listAll(researcherEndpoints.listUnits.path.replace(":studyId", String(studyId)), "units");
+    const path = researcherEndpoints.listUnits.path.replace(":studyId", String(studyId));
+    return this.listAll(removed ? `${path}?removed=true` : path, "units");
   }
 
   async getUnitFields(): Promise<UnitField[]> {
@@ -837,6 +859,7 @@ export class HttpResearcherApi implements ResearcherApi {
       params.set("set", query.set);
     }
     if (query.filter && query.filter.length > 0) params.set("filter", unitFilterParam(query.filter));
+    if (query.removed) params.set("removed", "true");
     return this.request(`${this.studyPath(researcherEndpoints.listUnitPage.path)}?${params}`);
   }
 
@@ -863,6 +886,13 @@ export class HttpResearcherApi implements ResearcherApi {
         method: "DELETE",
       },
     );
+  }
+
+  async restoreUnits(ids: number[]): Promise<UnitResponse[]> {
+    return this.request(this.studyPath(researcherEndpoints.restoreUnits.path), {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    });
   }
 
   async listSetGroups(live = false): Promise<SetGroupResponse[]> {

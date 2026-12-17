@@ -66,7 +66,9 @@ You don't need an account. Per study, the server stores:
 | Other link details | Only the ones the study is set up to keep (for example a condition, or a panel's session id); the researcher can keep some of them with you as a coder, marked as personal data or not |
 | Your email address, entered by the researcher | In a study where coders log in, the researcher can enter your name and email address (people the researcher asked to code), so that you can log in for the study; it links you to the account of that address. It is then stored before you ever log in; when you first log in with it where the study requires that, we note when (so the researcher knows the address is right). The researcher can change or remove it, and it is deleted when the researcher deletes you from the study. The researcher should have told you so `[SEE REVIEWER NOTE 9]` |
 | Your email address, from logging in | Only in a study where coders log in: the researcher added you by your email address, or you signed up for the study with it; the researcher sees it in the results. In other studies you don't log in: being logged in on this server (for something else) doesn't count, and your address is not stored with the study `[SEE REVIEWER NOTE 8]` |
-| A request to delete | If you stop for good and ask for your answers to be deleted, then or later with the deletion link you got (§8) |
+| Joining and leaving | In a study where coders log in: when you joined (you press **Join** after seeing the study's researchers; nothing is stored before), and when you left it, if you did |
+| Who you did team studies with | In a study where coders log in, joining connects you with the study's researchers: you see each other's name and email address while you share a team study, or always if you choose so in your **Team settings**. The connection stays after the study; otherwise each of you sees only a number for the other. Researchers can add private tags to their connections, which only they see. Studies where you take part anonymously connect you with no one |
+| A request to delete | If you stop for good and ask for your answers to be deleted, then or later with the deletion link you got, or if you leave a team study and ask for your data to be deleted (§8) |
 
 If you log in, you also get an account like a researcher's (below), without
 the right to create studies: your logins are then in the security log, with
@@ -197,7 +199,9 @@ it to another AnnoTinder server.
 
 - **Coders and participants.** You can stop a study for good at any
   time. When you do, you get a link with which you can ask for your
-  answers to be deleted, then or later; keep it if you may want that. The
+  answers to be deleted, then or later; keep it if you may want that. In
+  a study where coders log in, you can also leave it on your Code page
+  and ask for your data to be deleted there; the page says when it is. The
   link works without logging in, and whoever has it can make the request.
   The researcher sees the request and carries it out. A record that a
   deletion happened is kept, so that the researcher can also remove you

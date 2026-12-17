@@ -224,7 +224,8 @@ describe("results export", () => {
     };
     const without = await unitsWith(["studies:read", "results:read"]);
     expect(without.length).toBeGreaterThan(0);
-    for (const u of without) expect(Object.keys(u).sort()).toEqual(["created", "externalId", "hash", "id", "unitId"]);
+    for (const u of without)
+      expect(Object.keys(u).sort()).toEqual(["created", "externalId", "hash", "id", "removed", "unitId"]);
     const withData = await unitsWith(["studies:read", "units:read", "results:read"]);
     expect(withData.map((u) => u.id)).toEqual(without.map((u) => u.id));
     for (const u of withData) expect(u.data).toHaveProperty("headline");

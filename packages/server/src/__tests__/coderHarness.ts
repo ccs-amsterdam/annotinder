@@ -310,9 +310,13 @@ export async function draftUnit(id: number): Promise<{ externalId: string; data:
 /**
  * Adds coders to study 1's team by name (those there already stay as they
  * are; a crowd becomes a team first); `email`: what they sign in with
- * (default name@example.org).
+ * (default name@example.org). They have joined, as if on the join screen,
+ * unless `joined: false`.
  */
-export async function addCoders(coders: (string | { name: string; email?: string })[]): Promise<void> {
+export async function addCoders(
+  coders: (string | { name: string; email?: string })[],
+  { joined = true }: { joined?: boolean } = {},
+): Promise<void> {
   const [study] = await query<{ kind: string }>(db, "SELECT kind FROM studies WHERE id = 1");
   if (study?.kind !== "team") await setWho({ kind: "team" });
   const known = await coderIds();
@@ -327,6 +331,7 @@ export async function addCoders(coders: (string | { name: string; email?: string
     body: JSON.stringify({ coders: fresh }),
   });
   expect(res.status, await res.clone().text()).toBe(201);
+  if (joined) await query(db, "UPDATE coders SET joined_at = now() WHERE study_id = 1 AND joined_by = 'invited'");
 }
 
 /** Study 1's coders with their details (names, email addresses, participant ids). */
@@ -367,6 +372,21 @@ export async function signIn(device: string, email: string): Promise<void> {
     cookies: new Map([["annotinder_session", await createSession(db, user.id, CODER_LOGIN)]]),
     linkSecret: null,
   });
+}
+
+/**
+ * A request of a device's login to the coder routes outside a deployment
+ * (`/api/coder/...`, e.g. `join`), with its login cookie if it has one.
+ */
+export async function accountCall(device: string, method: string, path: string, body?: object) {
+  const cookie = [...(devices.get(device)?.cookies ?? [])].map(([k, v]) => `${k}=${v}`).join("; ");
+  const res = await server.request(`/api/coder/${path}`, {
+    method,
+    headers: { "content-type": "application/json", "x-annotinder": "1", ...(cookie ? { cookie } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const text = await res.text();
+  return { status: res.status, body: (text ? JSON.parse(text) : null) as Record<string, unknown> & { code?: string } };
 }
 
 /** The coder named `name` on device `device` (default: their name): signed in with their address, on the study's link. */

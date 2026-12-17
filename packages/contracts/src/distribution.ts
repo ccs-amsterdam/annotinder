@@ -116,10 +116,16 @@ export const DistributionWriteSchema = z.object({
 });
 export type DistributionWrite = z.infer<typeof DistributionWriteSchema>;
 
-/** `GET /study/:studyId/distribution`: the draft (what deploying applies), and the deployed one (null: not deployed). */
+/**
+ * `GET /study/:studyId/distribution`: the draft (what deploying applies),
+ * the deployed one (null: not deployed), and whether the Coders page is set
+ * up (`setUp`): a distribution was saved. A new study isn't, and its draft
+ * is the kind's default (`defaultDistribution`) until then.
+ */
 export const DistributionResponseSchema = z.object({
   draft: DistributionSchema,
   deployed: DistributionSchema.nullable(),
+  setUp: z.boolean(),
 });
 export type DistributionResponse = z.infer<typeof DistributionResponseSchema>;
 

@@ -6,17 +6,20 @@ import { getItemKey } from "../designTree/utils";
 import type { DesignDraft } from "./useDesignDraft";
 import { useSessionTab, type SessionTab } from "../session/sessionTab";
 import { withSessionTitle } from "../../../design/itemSettings";
+import { useStudyWho } from "../session/studyWho";
+import { hasUrlParams } from "../session/sessionTab";
 
 /**
  * Above the item tree: what the study is, rather than an item in it. The
  * public title (what coders see as the study's name), edited in place, and
- * the parts of the session, each a button that opens it: the URL
- * parameters and the display. Who the coders are is the study's (Settings). The design keeps these
+ * the parts of the session, each a button that opens it: the display and
+ * a crowd's URL parameters. Who the coders are is the study's (Settings). The design keeps these
  * apart from its items (`session`, `public`); the editor holds them as the
  * Study entry (contracts `designItems`), which the tree doesn't show.
  */
 export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnly: boolean }) {
   const [tab, setTab] = useSessionTab();
+  const team = useStudyWho()?.kind === "team";
   const session = sessionItem(draft.items) as (SessionItem & { _key?: string }) | null;
   if (!session) return null;
   const key = getItemKey(session as never);
@@ -59,15 +62,17 @@ export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnl
           title="How the coding screen looks: theme and answer keys. Open to edit"
           onClick={() => open("display")}
         />
-        <HeaderButton
-          icon={Link2}
-          label="URL parameters"
-          summary={params.length === 0 ? "none" : params.map((p) => p.name).join(", ")}
-          selected={selected && tab === "urlParams"}
-          issues={issuesOf("urlParams")}
-          title="Values a link carries, e.g. from a panel. Open to edit"
-          onClick={() => open("urlParams")}
-        />
+        {hasUrlParams(session, team) && (
+          <HeaderButton
+            icon={Link2}
+            label="URL parameters"
+            summary={params.length === 0 ? "none" : params.map((p) => p.name).join(", ")}
+            selected={selected && tab === "urlParams"}
+            issues={issuesOf("urlParams")}
+            title="Values a link carries, e.g. from a panel. Open to edit"
+            onClick={() => open("urlParams")}
+          />
+        )}
       </div>
     </div>
   );

@@ -13,16 +13,21 @@ import type { Db } from "./index.js";
 // first, on the designs as they were: a step that moves something out of
 // the design reads it in the old format.
 
-/** Applies the data steps this database hasn't had, then upgrades its designs; each in its own transaction. */
-export async function upgradeDatabase(db: Db): Promise<void> {
+/**
+ * Applies the data steps this database hasn't had, then upgrades its
+ * designs; each in its own transaction. Returns the names of the steps it ran.
+ */
+export async function upgradeDatabase(db: Db): Promise<string[]> {
   const done = new Set((await db.select({ name: dataSteps.name }).from(dataSteps)).map((r) => r.name));
-  for (const step of DATA_STEPS.filter((s) => !done.has(s.name))) {
+  const due = DATA_STEPS.filter((s) => !done.has(s.name));
+  for (const step of due) {
     await db.transaction(async (tx) => {
       await step.run(tx);
       await tx.insert(dataSteps).values({ name: step.name });
     });
   }
   await db.transaction((tx) => upgradeDesigns(tx));
+  return due.map((s) => s.name);
 }
 
 /**

@@ -264,6 +264,7 @@ describe("set columns", () => {
       externalId: `u${unitId}`,
       hash: "h",
       created: new Date(0),
+      removed: false,
       data: { text: `t${unitId}` },
     }));
     const answers = versions.map((v) => ({ unitVersionId: v.id }) as AnnotationRow);

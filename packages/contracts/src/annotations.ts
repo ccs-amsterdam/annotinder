@@ -104,6 +104,8 @@ export const UnitVersionSchema = z.object({
   data: UnitDataSchema,
   /** When it was first shown. */
   created: z.coerce.date(),
+  /** Its unit is removed: not among the study's deployed units. */
+  removed: z.boolean(),
 });
 export type UnitVersion = z.infer<typeof UnitVersionSchema>;
 

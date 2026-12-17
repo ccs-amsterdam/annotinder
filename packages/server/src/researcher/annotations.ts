@@ -7,7 +7,7 @@ import {
   type UnitVersion,
 } from "@annotinder/contracts";
 import type { Server, Env } from "../context.js";
-import { and, asc, eq, gt, isNull, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql, type SQL } from "drizzle-orm";
 import {
   annotationValues as a,
   sessionDevices,
@@ -16,7 +16,7 @@ import {
   unitServes,
   unitVersions,
 } from "../db/schema/index.js";
-import { answerWithoutUnitText, anyOf, unitDataHash, unitVersionData } from "../db/sql.js";
+import { answerWithoutUnitText, anyOf, unitDataHash, unitDeployed, unitKindOf, unitVersionData } from "../db/sql.js";
 import { mayUse, requireStudyUser } from "./auth.js";
 import { parseQuery } from "../shared/request.js";
 
@@ -58,7 +58,7 @@ export function annotations(server: Server): Hono<Env> {
         assigned: a.assigned,
         timing: a.timing,
         servedAt: unitServes.firstServed,
-        unitKind: unitServes.kind,
+        unitKind: unitKindOf(a.studyId, a.unitId, unitServes.kind),
         created: a.created,
         updated: a.updated,
         retiredAt: a.retiredAt,
@@ -117,6 +117,7 @@ export function annotations(server: Server): Hono<Env> {
         externalId: units.externalId,
         data: unitVersionData(unitVersions.id).as("data"),
         created: unitVersions.created,
+        removed: sql<boolean>`NOT ${unitDeployed(unitVersions.unitId)}`.as("removed"),
       })
       .from(unitVersions)
       .innerJoin(units, eq(units.id, unitVersions.unitId))
@@ -138,6 +139,7 @@ export function annotations(server: Server): Hono<Env> {
         hash: unitDataHash(versions.data),
         data: versions.data,
         created: versions.created,
+        removed: versions.removed,
       })
       .from(versions)
       .orderBy(asc(versions.id));

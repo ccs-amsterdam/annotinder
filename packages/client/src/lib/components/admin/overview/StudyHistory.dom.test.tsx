@@ -4,10 +4,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { LogPageQuery, StudyChange } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { StudyHistory } from "./StudyHistory";
+import { StudyHistory, StudyHistoryButton } from "./StudyHistory";
 
-// The study's history on the Overview: who changed what and how, in plain
-// words, newest first, with more on request.
+// The study's history, from the Overview's button: who changed what and how,
+// in plain words, newest first, with more on request.
 
 afterEach(cleanup);
 
@@ -29,20 +29,28 @@ const FIRST = [
 ];
 const MORE = [change(2, "coders_deleted", { by: null, details: { count: 2 } }), change(1, "study_created")];
 
-function renderHistory() {
+function renderHistory(button = false) {
   const getStudyHistory = vi.fn(async ({ before }: LogPageQuery = {}) =>
     before === undefined ? { changes: FIRST, next: 3 } : { changes: MORE },
   );
   const client = { studyId: 4, getStudyHistory } as unknown as ResearcherApi;
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <StudyHistory client={client} />
+      {button ? <StudyHistoryButton client={client} /> : <StudyHistory client={client} />}
     </QueryClientProvider>,
   );
   return getStudyHistory;
 }
 
 describe("the study's history", () => {
+  it("is behind a button: loaded only when its dialog opens", async () => {
+    const getStudyHistory = renderHistory(true);
+    expect(getStudyHistory).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Study history…" }));
+    expect(await screen.findByRole("dialog", { name: "Study history" })).toBeTruthy();
+    expect(getStudyHistory).toHaveBeenCalledTimes(1);
+  });
+
   it("says who changed what, and how: in the web client, with an API key, or by an AI assistant", async () => {
     renderHistory();
     expect(await screen.findByText("Deployed version 3")).toBeTruthy();

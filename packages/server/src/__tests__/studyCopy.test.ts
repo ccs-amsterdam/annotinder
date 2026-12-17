@@ -22,7 +22,7 @@ describe("copying a study", () => {
     expect(made).toMatchObject({ name: "Copy", kind: "team" });
     expect(await latestItems(made.id)).toEqual(await latestItems(1));
     expect(await units(made.id)).toBe(await units(1));
-    expect(await read(`${made.id}/distribution`)).toEqual({ draft: { mode: "own" }, deployed: null });
+    expect(await read(`${made.id}/distribution`)).toEqual({ draft: { mode: "own" }, deployed: null, setUp: false });
     expect(await read(`${made.id}/deployment`)).toBeNull();
     expect((await read(`${made.id}/coders`)).coders).toEqual([]);
   });

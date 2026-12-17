@@ -8,6 +8,7 @@ import { DeploymentRuntime, DEFAULT_RUNTIME_OPTIONS, type RuntimeOptions } from 
 import { nothingHere } from "./session.js";
 import { DbStore } from "./dbStore.js";
 import { loginHasSession } from "../shared/studyCoders.js";
+import { claimLinkStudy } from "../shared/claimLinks.js";
 import type { CoderLogin } from "./types.js";
 import type { Store } from "./store.js";
 import { PreviewStore, previewToken, verifyPreviewToken } from "./preview.js";
@@ -20,7 +21,7 @@ export const isPreviewId = (deploymentId: string) => deploymentId.endsWith(".pre
 
 /**
  * What a coder request shows to belong to a deployment (`Deployments.admit`):
- * a link's secret (or a preview token), the keys its device may have a
+ * a link's secret (or a claim link's token, or a preview token), the keys its device may have a
  * session under (session.ts `possibleCoderKeys`), a continue link, a
  * deletion key, or a login (a coder who signs in opening their study on a
  * new device, without the link).
@@ -97,7 +98,7 @@ export class Deployments {
 
   /** Whether a link, device, continue link or login of the request is this study's: an indexed lookup each. */
   private async belongs(studyId: number, proof: Proof): Promise<boolean> {
-    if (proof.linkSecret && (await linkInfo(this.db, proof.linkSecret))?.studyId === studyId) return true;
+    if (proof.linkSecret && (await this.linkStudy(proof.linkSecret)) === studyId) return true;
     if (proof.deviceKeys?.length) {
       const devices = and(eq(sessionDevices.studyId, studyId), inArray(sessionDevices.keyHash, proof.deviceKeys));
       if ((await this.db.$count(sessionDevices, devices)) > 0) return true;
@@ -113,6 +114,11 @@ export class Deployments {
     const login = await proof.login?.();
     if (!login) return false;
     return loginHasSession(this.db, studyId, login.id);
+  }
+
+  /** The study of a link secret, or of a claim link's token (it opens as one: `findOrCreateCoder`). */
+  private async linkStudy(secret: string): Promise<number | null> {
+    return (await linkInfo(this.db, secret))?.studyId ?? (await claimLinkStudy(this.db, secret));
   }
 
   private async studyId(publicId: string): Promise<number | null> {

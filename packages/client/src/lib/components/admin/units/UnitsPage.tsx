@@ -46,7 +46,9 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
   const fieldsQuery = useUnitFieldsQuery(client);
   const groupsQuery = useSetGroupsQuery(client);
   const unitsQuery = useUnitsQuery(client);
+  const removedQuery = useUnitsQuery(client, true);
   const [shownSet, setShownSet] = useState<ShownSet | null>(null);
+  const [showingRemoved, setShowingRemoved] = useState(false);
   const [offset, setOffset] = useState(0);
   const [panel, setPanel] = useState<"upload" | "fromColumn" | "testSet" | null>(null);
   const [dividing, setDividing] = useState<DivideTarget | null>(null);
@@ -62,12 +64,15 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
     column: shownSet?.group,
     set: shownSet?.set,
     filter,
+    removed: showingRemoved,
   });
   const fields = fieldsQuery.data ?? [];
   const groups = useMemo(() => groupsQuery.data ?? [], [groupsQuery.data]);
   const allUnits = useMemo(() => unitsQuery.data ?? [], [unitsQuery.data]);
+  const removedUnits = useMemo(() => removedQuery.data ?? [], [removedQuery.data]);
+  const listed = showingRemoved ? removedUnits : allUnits;
   const pageUnits = useMemo(() => pageQuery.data?.units ?? [], [pageQuery.data]);
-  const selection = useUnitSelection(pageUnits, allUnits);
+  const selection = useUnitSelection(pageUnits, listed);
   const selectedIds = allUnits.filter((u) => selection.isSelected(String(u.id))).map((u) => u.id);
   const total = pageQuery.data?.total ?? 0;
   // The last page's units were deleted: show the page that is the last one now
@@ -85,8 +90,15 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
 
   function selectSet(next: ShownSet | null) {
     setShownSet(next);
+    setShowingRemoved(false);
     setOffset(0);
     setPanel(null);
+  }
+
+  function showRemoved() {
+    selectSet(null);
+    setShowingRemoved(true);
+    selection.clear();
   }
 
   function changeFilter(next: UnitFilter) {
@@ -152,6 +164,9 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
         client={client}
         groups={groups}
         allCount={allUnits.length}
+        removedCount={removedUnits.length}
+        showingRemoved={showingRemoved}
+        onShowRemoved={showRemoved}
         current={shownSet}
         setLabel={setLabel}
         crowd={crowd}
@@ -185,19 +200,32 @@ export function UnitsPage({ client, onOpenCoders }: { client: ResearcherApi; onO
         />
       )}
 
+      {showingRemoved && <RemovedNote count={removedUnits.length} />}
       <UnitsList
         client={client}
         units={pageUnits}
-        allUnits={allUnits}
+        allUnits={listed}
         selection={selection}
         fields={fields}
-        groups={groups}
+        groups={showingRemoved ? [] : groups}
         cells={cells}
         current={shownSet}
         loading={pageQuery.isLoading}
+        removed={showingRemoved}
       />
 
       <Pager offset={offset} total={total} pageSize={PAGE_SIZE} onOffsetChange={setOffset} />
     </div>
+  );
+}
+
+/** What removed units are, above their list. */
+function RemovedNote({ count }: { count: number }) {
+  return (
+    <p className="text-xs text-muted-foreground">
+      {count === 0
+        ? "No removed units."
+        : "Coders don't get removed units from the next deploy; their answers stay. A restored unit is back from the next deploy, with its last content but not its sets."}
+    </p>
   );
 }

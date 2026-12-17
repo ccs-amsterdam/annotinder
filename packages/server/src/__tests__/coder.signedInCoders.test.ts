@@ -196,7 +196,7 @@ describe("coders", () => {
     ]);
   });
 
-  it("deploying warns of coders with units linked to no login; a text field is no column with a role", async () => {
+  it("deploying warns of coders linked to no login; a text field is no column with a role", async () => {
     await addCoders(["anna", { name: "bob", email: "b@example.org" }, "carl"]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
@@ -227,7 +227,7 @@ describe("coders", () => {
     expect(deploy.status).toBe(200);
     expect(await deploy.json()).toMatchObject({
       warnings: expect.arrayContaining([
-        expect.objectContaining({ code: "coders_without_account", params: { count: 1 } }),
+        expect.objectContaining({ code: "coders_without_account", params: { count: 2 } }),
       ]),
     });
     // A text field isn't a column with a role
@@ -287,7 +287,7 @@ describe("coders", () => {
     ).json()) as { version: number; changes: unknown }[];
     expect(versions[0]).toMatchObject({
       version: deployed.version,
-      changes: { design: false, units: { added: 0, changed: 0, removed: 0, sets: true } },
+      changes: { design: false, units: { added: 0, restored: 0, changed: 0, removed: 0, sets: true } },
     });
     // With the release (and commit) it ran on
     expect(versions[0]).toMatchObject({ client: { release: RELEASE, commit: expect.any(String) } });
@@ -306,7 +306,7 @@ describe("coders", () => {
     const pending = (await (
       await server.request("/api/study/1/deployment/pending", { headers: adminHeaders })
     ).json()) as { units: object };
-    expect(pending.units).toEqual({ added: 1, changed: 0, removed: 0, sets: false });
+    expect(pending.units).toEqual({ added: 1, restored: 0, changed: 0, removed: 0, sets: false });
     expect(await c.next()).toBeNull();
     await deployDrafts();
     expect((await c.next())!.externalId).toBe("unit-new");

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IdSchema } from "./common.js";
+import { StudyKindSchema } from "./studyKind.js";
 
 // What a deploy checks, as data (issue #22): errors keep a deploy from
 // happening, warnings are for the researcher to know. Never names or texts
@@ -38,14 +39,14 @@ const PARAMS = {
   no_coder_set: {},
   /** The study's way of getting units doesn't fit who its coders are (the Coders page). */
   distribution_invalid: { problems: Names },
+  /** The Coders page isn't set up: coders get units the kind's default way (`defaultDistribution`). */
+  coders_not_set_up: { kind: StudyKindSchema },
   /** A team's coders sign in, and these coders with units are linked to no login yet (their claim link). */
   coders_without_account: { count: Count },
   /** The design reads coders' groups (`$coder.groups.<set>`) in group sets the units don't have. */
   groups_unknown: { sets: Names },
   /** A team has group sets, or a design that reads coders' groups: a team's coders have no groups. */
   groups_in_team: { sets: Names },
-  /** A team's design has URL parameters that are coder details: only a crowd's coders have them. */
-  coder_details_in_team: { params: Names },
   /** A loop shows a part no unit has (`column`: whether there is a `part_set` column at all). */
   loop_part_empty: { loop: z.string(), part: z.string(), column: z.boolean() },
   /** A part of `part_set` no loop shows. */
@@ -86,7 +87,6 @@ const ERRORS: ReadonlySet<DeployIssueCode> = new Set<DeployIssueCode>([
   "distribution_invalid",
   "groups_unknown",
   "groups_in_team",
-  "coder_details_in_team",
 ]);
 
 const variant = <C extends DeployIssueCode>(code: C) =>
@@ -171,6 +171,10 @@ export function deployIssueText(issue: DeployIssue): string {
       return "Each coder codes their own units, but the units have no coder_set column yet, which says who codes which units: make one.";
     case "distribution_invalid":
       return `How coders get units (the Coders page): ${issue.params.problems.join("; ")}.`;
+    case "coders_not_set_up":
+      return issue.params.kind === "team"
+        ? "The Coders page isn't set up yet: coders get the units you assign them."
+        : "The Coders page isn't set up yet: everyone codes all units.";
     case "coders_without_account": {
       const n = issue.params.count;
       return `${plural(n, "coder isn't", "coders aren't")} linked to an account yet: they can code once they've used their claim link (Coders, Copy claim link).`;
@@ -179,8 +183,6 @@ export function deployIssueText(issue: DeployIssue): string {
       return `The design reads coders' groups in ${quoted(issue.params.sets)} ($coder.groups), but the units have no such group set: assign groups on the Coders page, or change the design.`;
     case "groups_in_team":
       return `A team's coders have no groups: delete the group sets ${quoted(issue.params.sets)} on the Units page, and take $coder.groups out of the design.`;
-    case "coder_details_in_team":
-      return `A team's coders have no details from the link: make ${quoted(issue.params.params)} design values in the Study entry, or remove them.`;
     case "loop_part_empty":
       return issue.params.column
         ? `Unit block '${issue.params.loop}' shows part '${issue.params.part}', but no unit has it in part_set: it gets no units.`

@@ -73,7 +73,7 @@ export const SCREENING = branch("screening", "Too young", "$var.age.value < 18",
     name: "too_young",
     outcome: "screenout",
     message: "Thank you! This study is for adults only.",
-    redirectUrl: "https://panel.example/return?status=screenout&pid=$session.pid",
+    redirectUrl: "https://panel.example/return?status=screenout&pid=$var.pid.value",
   },
 ]);
 

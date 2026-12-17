@@ -22,12 +22,12 @@ export function designVersions(server: Server): Hono<Env> {
       .from(versions)
       .where(eq(versions.studyId, c.get("studyId")))
       .orderBy(asc(versions.id));
-    const { participantParam } = await whoCodes(db, c.get("studyId"));
+    const who = await whoCodes(db, c.get("studyId"));
     return c.json(
       listPage(
         c,
         "versions",
-        rows.map((row) => toDesignVersionMeta(row, participantParam)),
+        rows.map((row) => toDesignVersionMeta(row, who)),
       ),
     );
   });
@@ -53,7 +53,7 @@ export function designVersions(server: Server): Hono<Env> {
       })
       .returning();
     noteChange(c, "design_version_created", { designVersionId: row!.id });
-    return c.json(toDesignVersion(row!, (await whoCodes(db, c.get("studyId"))).participantParam), 201);
+    return c.json(toDesignVersion(row!, await whoCodes(db, c.get("studyId"))), 201);
   });
 
   return app;

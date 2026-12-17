@@ -38,13 +38,13 @@ only works for the assistant, not in scripts (those use
 On top of the key, each study has an **AI policy**, set by the study's
 admins in **Settings** → **API and MCP keys** → _AI assistants_:
 
-| Setting                          | The assistant can                                                                               |
-| -------------------------------- | ----------------------------------------------------------------------------------------------- |
-| **No AI**                        | nothing: it doesn't see the study                                                               |
-| **AI can design and manage**     | read the study, design and unit fields, edit the draft, add units and sets, follow progress     |
-| **AI can also deploy and pause** | also deploy (after showing you the plan) and pause or resume                                    |
-| **AI can read answers**          | also see coders' answers on units, and which units coders disagree on                           |
-| **AI can read unit data**        | also see the units' texts and fields                                                            |
+| Setting                          | The assistant can                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------- |
+| **No AI**                        | nothing: it doesn't see the study                                                           |
+| **AI can design and manage**     | read the study, design and unit fields, edit the draft, add units and sets, follow progress |
+| **AI can also deploy and pause** | also deploy (after showing you the plan) and pause or resume                                |
+| **AI can read answers**          | also see coders' answers on units, and which units coders disagree on                       |
+| **AI can read unit data**        | also see the units' texts and fields                                                        |
 
 A new study starts at _AI can design and manage_, also one the assistant
 created. Deploying and each kind of data need an admin to confirm a
@@ -61,15 +61,15 @@ are added here, not through the assistant.
 
 ## Things to ask
 
-| Ask                                                            | It needs                                  |
-| -------------------------------------------------------------- | ----------------------------------------- |
-| "Set up a study from this CSV: code each headline for its topic" | _Create studies_ on the key               |
-| "Add a question on tone after the topic question"              | _AI can design and manage_                |
-| "What would change if I deploy now?"                            | _AI can design and manage_                |
-| "Deploy it"                                                     | _AI can also deploy and pause_            |
-| "How far are the coders, and do they agree?"                    | _AI can design and manage_                |
-| "Which units do they disagree on most, and what did each say?"  | _AI can read answers_                     |
-| "Show me those headlines"                                       | _AI can read unit data_                   |
+| Ask                                                              | It needs                       |
+| ---------------------------------------------------------------- | ------------------------------ |
+| "Set up a study from this CSV: code each headline for its topic" | _Create studies_ on the key    |
+| "Add a question on tone after the topic question"                | _AI can design and manage_     |
+| "What would change if I deploy now?"                             | _AI can design and manage_     |
+| "Deploy it"                                                      | _AI can also deploy and pause_ |
+| "How far are the coders, and do they agree?"                     | _AI can design and manage_     |
+| "Which units do they disagree on most, and what did each say?"   | _AI can read answers_          |
+| "Show me those headlines"                                        | _AI can read unit data_        |
 
 Units come from the chat: attach a CSV, and the assistant adds them in
 batches. That works for a few thousand short texts; for more, upload the

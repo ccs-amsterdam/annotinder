@@ -16,7 +16,7 @@ import { coders, deployments, designVersions, sessionDevices, studies, units as 
 import { collectLoops } from "../runtime/designItems.js";
 import { DbStore } from "../runtime/dbStore.js";
 import { loadStops } from "../runtime/stops.js";
-import { answerWithoutUnitText, anyOf, unitDataHash, unitVersionData } from "../db/sql.js";
+import { answerWithoutUnitText, anyOf, unitDataHash, unitKindOf, unitDeployed, unitVersionData } from "../db/sql.js";
 import { listCoderDeletions } from "./coderDeletion.js";
 import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
@@ -47,8 +47,12 @@ export interface ExportOptions {
   unitData?: boolean;
 }
 
-/** Raised when what an export of the same data holds changes, so exports kept from before are made again (2: spans without their text without `units:read`). */
-const EXPORT_REVISION = 2;
+/**
+ * Raised when what an export of the same data holds changes, so exports kept from before are made again (2: spans
+ * without their text without `units:read`; 3: the unit kind of answers without a record of the unit handed out;
+ * 4: whether a unit version's unit is removed).
+ */
+const EXPORT_REVISION = 4;
 
 /**
  * What an export of the study holds, as a short hash: it changes when
@@ -85,7 +89,8 @@ export async function exportStamp(db: Db, studyId: number): Promise<string> {
 const answersQuery = (studyId: number, withUnitText: boolean): SQL => sql`
   SELECT a.id, a.unit_id AS "unitId", u.external_id AS "externalId", a.session_id AS "sessionId", s.coder,
     a.variable, ${withUnitText ? sql`a.value` : answerWithoutUnitText(sql`a.value`)} AS value, a.design_version_id AS "designVersionId", a.unit_version_id AS "unitVersionId",
-    a.device_id AS "deviceId", a.assigned, a.timing, v.first_served AS "servedAt", v.kind AS "unitKind", a.created, a.updated,
+    a.device_id AS "deviceId", a.assigned, a.timing, v.first_served AS "servedAt",
+    ${unitKindOf(sql.raw("a.study_id"), sql.raw("a.unit_id"), sql.raw("v.kind"))} AS "unitKind", a.created, a.updated,
     a.retired_at AS "retiredAt"
   FROM annotation_values a
   LEFT JOIN units u ON u.id = a.unit_id
@@ -99,9 +104,9 @@ const answersQuery = (studyId: number, withUnitText: boolean): SQL => sql`
  * first; without `withData`, without `data` (the ids and hash still join the answers).
  */
 const unitsQuery = (studyId: number, withData: boolean): SQL => sql`
-  SELECT id, "unitId", "externalId", ${unitDataHash(sql.raw("data"))} AS hash${withData ? sql`, data` : sql``}, created FROM (
+  SELECT id, "unitId", "externalId", ${unitDataHash(sql.raw("data"))} AS hash${withData ? sql`, data` : sql``}, created, removed FROM (
     SELECT v.id, v.unit_id AS "unitId", u.external_id AS "externalId",
-      ${unitVersionData(sql.raw("v.id"))} AS data, v.created
+      ${unitVersionData(sql.raw("v.id"))} AS data, v.created, NOT ${unitDeployed(sql.raw("v.unit_id"))} AS removed
     FROM unit_versions v JOIN units u ON u.id = v.unit_id
     WHERE v.study_id = ${studyId}
   ) versions ORDER BY id`;
@@ -218,13 +223,13 @@ class JsonLinesZip {
 
 /** The design versions; `number`: the version's number as researchers see it (its place among the study's versions). */
 async function designVersionRows(tx: Db, studyId: number) {
-  const { participantParam } = await whoCodes(tx, studyId);
+  const who = await whoCodes(tx, studyId);
   const versions = await tx
     .select()
     .from(designVersions)
     .where(eq(designVersions.studyId, studyId))
     .orderBy(asc(designVersions.id));
-  return versions.map((v, i) => ({ ...toDesignVersion(v, participantParam), number: i + 1 }));
+  return versions.map((v, i) => ({ ...toDesignVersion(v, who), number: i + 1 }));
 }
 
 /** The devices coders' sessions ran on. */

@@ -17,7 +17,14 @@ import {
   CheckEndSchema,
 } from "../session.js";
 import { CoderEventSchema } from "../coderEvents.js";
-import { ClaimCheckSchema, ClaimRequestSchema, ClaimedSchema } from "../coder.js";
+import {
+  JoinCheckSchema,
+  JoinRequestSchema,
+  JoinedSchema,
+  LeaveRequestSchema,
+  TeamOverviewSchema,
+  TeamSettingsSchema,
+} from "../connections.js";
 
 /** The most units handed out (and, in a shared queue, leased) to a coder at once. */
 export const MAX_UNIT_BATCH = 20;
@@ -128,6 +135,19 @@ export const coderEndpoints = {
    */
   requestDeletion: { method: "POST", path: "/deletion", request: DeletionKeySchema, response: z.void() },
   /**
+   * No session needed: the join screen for the team's coder whose session
+   * this device has, who has no address or account (after 409
+   * `claim_device`; docs/coder-identity.md §5). 401 `auth_required` without
+   * a login; 404 `claim_invalid` on any other device.
+   */
+  checkDeviceClaim: { method: "POST", path: "/claim/check", request: z.void(), response: JoinCheckSchema },
+  /**
+   * Joins as that coder, as a claim link does: linked to the login, with its
+   * address. 409 `coder_exists` when the login is a coder of the study
+   * already, or its address is another coder's.
+   */
+  deviceClaim: { method: "POST", path: "/claim", request: z.void(), response: JoinedSchema },
+  /**
    * Live updates: Server-Sent Events while the session is open (`access`,
    * `units`, `deployed`; the client then asks again). Never starts a
    * session. 503 `streams_full` when the server has as many open as
@@ -161,14 +181,37 @@ export type CoderEndpointName = keyof typeof coderEndpoints;
  */
 export const coderAccountEndpoints = {
   listSessions: { method: "GET", path: "/coder/sessions", request: z.void(), response: z.array(CoderStudySchema) },
-  /** The study a claim link joins (404 `claim_invalid`). */
-  checkClaim: { method: "POST", path: "/coder/claim/check", request: ClaimRequestSchema, response: ClaimCheckSchema },
   /**
-   * Becomes the claim link's coder (404 `claim_invalid`; 409 `coder_exists`
-   * when the login is a coder of the study already, or its address is
-   * another coder's).
+   * The join screen of a team's study (docs/coder-identity.md §5): its title
+   * and researchers. For a login the study's researchers invited, one its
+   * self sign-up takes (with the `link`), a claim link's holder (`token`; 404
+   * `claim_invalid`), or a researcher of the study. 403 `email_not_allowed`
+   * for anyone else, `coder_left` for a coder who left.
    */
-  claim: { method: "POST", path: "/coder/claim", request: ClaimRequestSchema, response: ClaimedSchema },
+  checkJoin: { method: "POST", path: "/coder/join/check", request: JoinRequestSchema, response: JoinCheckSchema },
+  /**
+   * Joins as `checkJoin` allows: the coder is joined, signed up or claimed,
+   * and connected with the study's researchers. 409 `coder_exists` for a
+   * claim when the login is a coder of the study already, or its address is
+   * another coder's.
+   */
+  join: { method: "POST", path: "/coder/join", request: JoinRequestSchema, response: JoinedSchema },
+  /** The coder's team studies, connections and who may see their details. */
+  getTeam: { method: "GET", path: "/coder/team", request: z.void(), response: TeamOverviewSchema },
+  /** Leaves a team's study (no more units), and with `deleteData` asks for the coder's data to be deleted. 404: not their study. */
+  leaveTeamStudy: {
+    method: "POST",
+    path: "/coder/team/:deployment/leave",
+    request: LeaveRequestSchema,
+    response: z.void(),
+  },
+  /** Who may see the coder's name and address among their connections. */
+  putTeamSettings: {
+    method: "PUT",
+    path: "/coder/team/settings",
+    request: TeamSettingsSchema,
+    response: TeamSettingsSchema,
+  },
   /** The logged-in person's own settings (theme, keys), on every device (401 without a login). */
   getSettings: { method: "GET", path: "/coder/settings", request: z.void(), response: UserSettingsSchema },
   /** Replaces them. */

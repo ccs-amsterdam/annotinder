@@ -76,3 +76,5 @@ brings them together.
   researchers allow it.
 - **A general coder sign-up**: coders say what they want to code, and
   researchers add them to a team from it.
+- **A conversation with the researchers** from the coding screen's
+  menu; then the contact person could be hidden by default.

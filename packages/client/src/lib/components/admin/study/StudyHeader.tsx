@@ -1,7 +1,9 @@
 import type { Present, StudyResponse } from "@annotinder/contracts";
-import { Archive, ChevronLeft, CircleHelp, Play } from "lucide-react";
+import { Archive, ChevronLeft, CircleHelp, Play, Send } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import type { DeployState } from "../../../admin/deployState";
 import type { TabId } from "../../../admin/tabs";
 import { CollapsibleHeader } from "../../../hooks/useCollapsingChrome";
 import { openHelp } from "../../../help/helpStore";
@@ -16,7 +18,6 @@ const TAB_HELP: Record<TabId, string> = {
   Units: "uploading-units",
   Coders: "coders-and-progress",
   Deploy: "previewing-and-publishing",
-  Links: "links",
   Results: "results",
   Settings: "overview",
   Preview: "previewing-and-publishing",
@@ -31,7 +32,7 @@ export function StudyHeader({
   study,
   studies,
   tab,
-  undeployed,
+  deploy,
   present,
   onTabChange,
   onBackToStudies,
@@ -41,8 +42,8 @@ export function StudyHeader({
   /** The researcher's studies, to switch to. */
   studies: StudyResponse[];
   tab: TabId;
-  /** Drafts that aren't deployed yet: a marker on the Deploy button. */
-  undeployed: boolean;
+  /** What waits to be deployed: the Deploy button says so. */
+  deploy: DeployState;
   /** Who else is at work in the study (presence). */
   present: Present[];
   onTabChange: (tab: TabId) => void;
@@ -75,15 +76,18 @@ export function StudyHeader({
           </div>
 
           <nav className="flex gap-0.5 overflow-x-auto" aria-label="Study">
-            {STUDY_PAGES.map((page) => (
-              <PageButton
-                key={page.id}
-                page={page}
-                active={page.id === tab}
-                marked={page.id === "Deploy" && undeployed}
-                onClick={() => onTabChange(page.id)}
-              />
-            ))}
+            {STUDY_PAGES.map((page) =>
+              page.id === "Deploy" && deploy.pending?.length ? (
+                <DeployChangesButton
+                  key={page.id}
+                  state={deploy}
+                  active={page.id === tab}
+                  onClick={() => onTabChange(page.id)}
+                />
+              ) : (
+                <PageButton key={page.id} page={page} active={page.id === tab} onClick={() => onTabChange(page.id)} />
+              ),
+            )}
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
@@ -110,13 +114,10 @@ export function StudyHeader({
 function PageButton({
   page,
   active,
-  marked,
   onClick,
 }: {
   page: (typeof STUDY_PAGES)[number];
   active: boolean;
-  /** A dot: something waits here (undeployed drafts). */
-  marked: boolean;
   onClick: () => void;
 }) {
   const Icon = page.icon;
@@ -134,7 +135,37 @@ function PageButton({
     >
       <Icon className="h-3.5 w-3.5" />
       {page.label}
-      {marked && <span className="h-1.5 w-1.5 rounded-full bg-sky-500" role="img" aria-label="not deployed yet" />}
     </button>
+  );
+}
+
+/** The Deploy page's button while changes wait: filled, saying what waits on hover, and why it is blocked, if so. */
+function DeployChangesButton({ state, active, onClick }: { state: DeployState; active: boolean; onClick: () => void }) {
+  const waiting = `Not deployed yet: ${state.pending!.join("; ")}.`;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          data-guide="tab-Deploy"
+          aria-current={active ? "page" : undefined}
+          aria-description={state.blocked ? `${waiting} Blocked: ${state.blocked}` : waiting}
+          onClick={onClick}
+          className={`relative flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 ${
+            active ? "ring-2 ring-wood/50 ring-offset-1 ring-offset-background" : ""
+          }`}
+        >
+          <Send className="h-3.5 w-3.5" />
+          Deploy changes
+          {state.blocked && (
+            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-card" />
+          )}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="flex flex-col gap-1">
+        <span>{waiting}</span>
+        {state.blocked && <span>Blocked: {state.blocked}</span>}
+      </TooltipContent>
+    </Tooltip>
   );
 }

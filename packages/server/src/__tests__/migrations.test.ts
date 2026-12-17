@@ -10,7 +10,7 @@ import { migrationsFolder, onPglite, openPglite } from "../db/index.js";
 import { upgradeDatabase } from "../db/upgrade.js";
 import { DATA_STEPS } from "../db/dataSteps.js";
 import { query } from "./testDb.js";
-import { linksCodersFrom0101 } from "./coderAccountsMigration.js";
+import { teamsFrom0101 } from "./coderAccountsMigration.js";
 
 /** Runs a migration's statements (`migrations/<tag>.sql`). */
 async function migrate(db: PGlite, tag: string): Promise<void> {
@@ -73,7 +73,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 16 },
+      { n: 19 },
     ]);
     // 0.9.0's experts are a team; a new study says what it is
     expect((await client.query(`SELECT kind FROM studies`)).rows).toEqual([{ kind: "team" }]);
@@ -88,7 +88,7 @@ describe("migrations", () => {
       "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
     );
     expect(tables.map((t) => t.name)).toContain("annotation_values");
-    expect(tables.length).toBe(40);
+    expect(tables.length).toBe(43);
     expect(await query(db, "SELECT relpersistence FROM pg_class WHERE relname = 'rate_limits'")).toEqual([
       { relpersistence: "u" },
     ]);
@@ -404,7 +404,8 @@ describe("migrations", () => {
     ).toEqual([
       { kind: "team", participant_param: null, max_coders: null, distribution: "own" },
       { kind: "crowd", participant_param: { param: "PID" }, max_coders: 50, distribution: "divided" },
-      { kind: "crowd", participant_param: null, max_coders: null, distribution: null },
+      // A study from before the Coders page's setup counts as set up, with its kind's default
+      { kind: "crowd", participant_param: null, max_coders: null, distribution: "all" },
     ]);
     const divide = { codersPerUnit: { max: 2 } };
     expect(await all(`SELECT distribution FROM deployments ORDER BY study_id`)).toEqual([
@@ -433,8 +434,10 @@ describe("migrations", () => {
       )
     ).rows;
     expect(design!.format).toBe(DESIGN_FORMAT_VERSION);
-    expect(design!.session).toEqual({ urlParams: crowdSession.urlParams });
-    expect(design!.items[0]!.children[0]!.variable).toMatchObject({ draw: "balanced", param: "arm" });
+    // The URL parameter is a design variable, so it gets a name of its own (its key stays)
+    const [arm] = crowdSession.urlParams;
+    expect(design!.session).toEqual({ urlParams: [{ ...arm, name: "arm_param", param: "arm" }] });
+    expect(design!.items[0]!.children[0]!.variable).toMatchObject({ draw: "balanced", param: "arm_param" });
     await db.close();
   }, 60_000);
 
@@ -651,6 +654,42 @@ describe("migrations", () => {
     await db.close();
   }, 30_000);
 
+  it("URL parameters become design variables: a name an item has moves its sessions' values; return links read $var", async () => {
+    const db = await openPglite();
+    const redirects = { complete: "https://panel.example/?w=$session.wave&t=$session.topic&s=$session.source" };
+    await query(
+      db,
+      `INSERT INTO studies (name, public_id, kind, redirect_urls) VALUES ('s', 'aaaaaaaaaaaa', 'crowd', '${JSON.stringify(redirects)}')`,
+    );
+    const session = {
+      urlParams: [{ name: "wave" }, { name: "topic" }, { name: "age", coderDetail: { personalData: true } }],
+    };
+    const items = [{ type: "question", name: "Topic", variable: { type: "text", question: "Topic?" } }];
+    await query(
+      db,
+      `INSERT INTO design_versions (study_id, format_version, items, session) VALUES
+        (1, 12, '${JSON.stringify(items)}', '${JSON.stringify(session)}')`,
+    );
+    await query(db, "INSERT INTO links (study_id, label, secret) VALUES (1, 'l', 'x')");
+    await query(db, "INSERT INTO coders (study_id, coder, joined_by, pseudo_id) VALUES (1, 'a', 'public', 'p')");
+    await query(
+      db,
+      `INSERT INTO coder_sessions (study_id, link_id, coder, session) VALUES (1, 1, 'a', '{"wave": "1", "topic": "x"}')`,
+    );
+    await DATA_STEPS.find((s) => s.name === "0017_url_param_variables")!.run(db);
+    expect(await query(db, `SELECT session FROM coder_sessions`)).toEqual([
+      { session: { wave: "1", topic_param: "x" } },
+    ]);
+    expect(await query(db, `SELECT redirect_urls FROM studies`)).toEqual([
+      {
+        redirect_urls: {
+          complete: "https://panel.example/?w=$var.wave.value&t=$var.topic_param.value&s=$session.source",
+        },
+      },
+    ]);
+    await db.close();
+  }, 30_000);
+
   it("“until coders agree” only deployed: the study's empty draft stays empty", async () => {
     const db = await openPglite();
     const divide = { until: { agree: 2, questions: ["q"] } };
@@ -682,9 +721,31 @@ describe("migrations", () => {
     await db.close();
   }, 30_000);
 
-  it("0.11 links a team's coders to the login of their address: its account, else a shadow user", async () => {
+  it("a removed unit gets its latest version as its draft copy; deploys restored no units", async () => {
     const db = await PGlite.create();
-    await linksCodersFrom0101(async (text) => (await db.exec(text)).at(-1)?.rows ?? []);
+    for (const tag of tagsBefore("0018_removed_units")) await migrate(db, tag);
+    await db.exec(`
+      INSERT INTO studies (name, public_id, kind) VALUES ('s', 'aaaaaaaaaaaa', 'crowd');
+      INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 13, '[]');
+      INSERT INTO unit_field_names (study_id, name) VALUES (1, 'text');
+      INSERT INTO unit_values (study_id, hash, value) VALUES (1, 'a', '"old"'), (1, 'b', '"new"');
+      INSERT INTO units (study_id, external_id, in_draft, coded) VALUES (1, 'gone', false, true), (1, 'here', true, true);
+      INSERT INTO unit_versions (study_id, unit_id, from_deploy, to_deploy) VALUES (1, 1, 1, 1), (1, 1, 2, 2), (1, 2, 1, NULL);
+      INSERT INTO unit_version_fields (version_id, field_id, value_id) VALUES (1, 1, 1), (2, 1, 2), (3, 1, 1);
+      INSERT INTO deployment_versions (study_id, version, design_version_id, changes, client_release, client_commit)
+        VALUES (1, 1, 1, '{"design": true, "units": {"added": 2, "changed": 0, "removed": 0, "sets": false}, "distribution": true}', 'x', 'y'),
+          (1, 2, 1, '{"design": false, "units": null, "distribution": true}', 'x', 'y');`);
+    await migrate(db, "0018_removed_units");
+    expect((await db.query(`SELECT unit_id, value_id FROM unit_draft`)).rows).toEqual([{ unit_id: 1, value_id: 2 }]);
+    expect((await db.query(`SELECT changes->'units' AS units FROM deployment_versions ORDER BY version`)).rows).toEqual(
+      [{ units: { added: 2, restored: 0, changed: 0, removed: 0, sets: false } }, { units: null }],
+    );
+    await db.close();
+  }, 30_000);
+
+  it("0.11 links a team's coders to the login of their address, joins those with a session, and connects them", async () => {
+    const db = await PGlite.create();
+    await teamsFrom0101(async (text) => (await db.exec(text)).at(-1)?.rows ?? []);
     await db.close();
   }, 60_000);
 

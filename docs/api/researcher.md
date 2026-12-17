@@ -149,6 +149,8 @@ also has `requestId`):
 | [endLoginSession](#endloginsession) | `DELETE /me/sessions/:id` | any | – | – |
 | [endOtherLoginSessions](#endotherloginsessions) | `POST /me/sessions/end-others` | any | – | `EndedSessionsSchema` |
 | [listAccountActivity](#listaccountactivity) | `GET /me/activity` | any | – | `AccountActivityPageSchema` |
+| [listConnections](#listconnections) | `GET /me/connections` | any | – | `ConnectionSchema[]` |
+| [putConnectionTags](#putconnectiontags) | `PUT /me/connections/:userId/tags` | any | `ConnectionTagsSchema` | `ConnectionTagsSchema` |
 | [listApiKeys](#listapikeys) | `GET /me/keys` | any | – | `ApiKeyListedSchema[]` |
 | [createApiKey](#createapikey) | `POST /me/keys` | any | `ApiKeyWriteSchema` | `ApiKeyCreatedSchema` |
 | [editApiKey](#editapikey) | `PATCH /me/keys/:id` | any | `ApiKeyEditSchema` | `ApiKeyResponseSchema` |
@@ -192,6 +194,7 @@ also has `requestId`):
 | [getUnit](#getunit) | `GET /study/:studyId/units/:id` | READ | – | `UnitResponseSchema` |
 | [createUnits](#createunits) | `POST /study/:studyId/units` | WRITE | `UnitsCreateBodySchema` | `UnitResponseSchema[]` |
 | [deleteUnit](#deleteunit) | `DELETE /study/:studyId/units/:id` | WRITE | – | – |
+| [restoreUnits](#restoreunits) | `POST /study/:studyId/units/restore` | WRITE | `UnitsRestoreBodySchema` | `UnitResponseSchema[]` |
 | [listSetGroups](#listsetgroups) | `GET /study/:studyId/sets` | READ | – | `SetGroupResponseSchema[]` |
 | [putSetGroup](#putsetgroup) | `PUT /study/:studyId/sets/:group` | WRITE | `SetGroupWriteSchema` | `SetGroupResponseSchema` |
 | [putSetGroupFromColumn](#putsetgroupfromcolumn) | `POST /study/:studyId/sets/:group/from-column` | WRITE | `SetsFromColumnSchema` | `SetGroupResponseSchema` |
@@ -379,6 +382,22 @@ when not known), `device` (a login's browser, "Firefox on Linux") and
 a deleted study without a recorded name), `count` (sessions ended, answers
 reset, users changed). Only your own entries. Web session only, as the
 login sessions (403 `not_with_api_key`).
+
+### listConnections
+
+`GET /me/connections` → `ConnectionSchema[]`: the users you did team
+studies with (`docs/coder-identity.md` §5): `userId`; `name` and `email`
+while you share a study now or the other chose `always` (else null);
+`studies`, how many studies you share now; `researcher`, whether they
+have a role in any study; and `tags`, your own private tags. Web session
+only (403 `not_with_api_key`), never through MCP.
+
+### putConnectionTags
+
+`PUT /me/connections/:userId/tags` with `{ tags }` (at most 20, each 1
+to 40 characters on one line; repeated ones count once; empty: none) →
+the tags saved. 404 for a user you aren't connected with. Web session
+only, as above.
 
 ### listApiKeys
 
@@ -590,9 +609,13 @@ apply when saved:
 - `groupBalance` (`each` or `combinations`, default `each`): how a crowd's
   coders are balanced over its group sets, each group set on its own or
   the combinations of groups.
-- `contactEmail`: an address coders can write to (null: none), shown when
+- `contactUserId`: the contact person, a user with a role in the study
+  (400 `contact_without_role` otherwise; at first whoever made the
+  study). Coders see their name and address on a team's join screen, when
   their link was used on another device and when the study is closed to
-  them.
+  them (`docs/coder-identity.md` §2).
+- `showContact` (default true): whether a crowd's coders see the contact
+  person; a team's always do.
 
 Left out, each field is kept.
 
@@ -642,7 +665,7 @@ is refused.
 
 ### getStudyUsers
 
-`GET /study/:id/users` → `StudyUserResponseSchema[]`: email, `name` (at
+`GET /study/:id/users` → `StudyUserResponseSchema[]`: `userId`, email, `name` (at
 the login provider, for display; null without one) and role per user; `pending`: invited, not logged in yet; `disabled`: the safeguards
 turned the role off (an invitation older than 3 months, or a user back
 after a year without a second factor; `docs/accounts.md` §2).
@@ -707,7 +730,7 @@ along, but not the AI policy: an import starts with a new study's.
 
 ### putStudyUsers
 
-`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. Web session only: never an API key, also not through MCP (403 `not_with_api_key`); a change in who is `ADMIN` is sensitive, with what the study's `security` asks. Every change is logged in `security_log` (`study_users_changed`: who went from which role to which).
+`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. Web session only: never an API key, also not through MCP (403 `not_with_api_key`); a change in who is `ADMIN` is sensitive, with what the study's `security` asks. Every change is logged in `security_log` (`study_users_changed`: who went from which role to which). Taking away the contact person's role is a 400 (`contact_without_role`): choose another contact person first. New roles connect their users with the study's joined coders and other researchers (`docs/coder-identity.md` §5).
 
 ### getOverview
 
@@ -771,7 +794,7 @@ a session cookie it gets a 401.
 `POST /study/:studyId/presence` with `{ "tab": "k3x9q2", "page": "Design" }`
 (`PresenceWriteSchema`; `tab` an id the browser tab makes up, up to 64
 characters; `page` a page of the web client: `Overview`, `Units`, `Design`,
-`Coders`, `Deploy`, `Links`, `Results`, `Settings`, `Preview`) → 204: the
+`Coders`, `Deploy`, `Results`, `Settings`, `Preview`) → 204: the
 researcher is at work on that page of the study, in that tab. A user with
 several tabs is present once, on the page of the tab that sent last. Web sessions only
 (API keys, also through MCP: 403 `not_with_api_key`); READ is enough, also in
@@ -819,10 +842,10 @@ deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
 
 **The design format.** A design version has a `formatVersion` (contracts
-`DESIGN_FORMAT_VERSION`, 12): what a write sends may say which format its
+`DESIGN_FORMAT_VERSION`, 13): what a write sends may say which format its
 design is in (left out: the current one; a newer one is refused).
-AnnoTinder 0.9 writes format 1, 0.10 format 2 and 0.11 format 12; formats
-3 to 11 come from development builds of 0.11. A design
+AnnoTinder 0.9 writes format 1, 0.10 format 2 and 0.11 format 13; formats
+3 to 12 come from development builds of 0.11. A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
 converted stored designs (where coders the researchers named kept their id, the name):
@@ -879,7 +902,14 @@ checked question names its right-answer column, `answer_<question>`, and
 a practice question gets the message `$unit.feedback_<question>`. The
 migration `0014_check_units` renames the units' `gold` test sets to
 `check`. A design of format 11 is converted too: its unit fields of type
-`set`, `test_set` and `group` go (sets are no unit fields).
+`set`, `test_set` and `group` go (sets are no unit fields). A design of
+format 12 is converted too: a URL parameter that isn't a coder detail is a
+design variable, so `$session.<name>` becomes `$var.<name>.value`, and an
+experiment's stratify `session.<name>` becomes `<name>`; a URL parameter
+whose name is also an item's (in any capitals) gets `_param` after its
+name, keeping its key in links (`param`). For stored studies the data
+step `0017_url_param_variables` moves the sessions' values to the new
+name, and the return links read `$var.<name>.value`.
 
 **Stop items.** A unit loop's `children` can hold `stop` items (directly,
 not in a branch): `{ type: "stop", reason, when, scope? }`. `reason` (up
@@ -966,8 +996,10 @@ unit data: the client's CSV upload writes them with
 
 ### listUnits
 
-`GET /study/:studyId/units` → `{ units: UnitMetaSchema[], next? }` (a [list](README.md#lists)): id, external id and content
-hash of every unit, without data, in id order. Read in pages in the
+`GET /study/:studyId/units` → `{ units: UnitMetaSchema[], next? }` (a [list](README.md#lists)): id, external id, content
+hash, `coded` and `deployed` (coders get it) of every unit of the draft,
+without data, in id order; `?removed=true`: of the removed units
+([deleteUnit](#deleteunit)). Read in pages in the
 database: an `after` that is no unit (deleted since) continues with the
 units after it.
 
@@ -1003,11 +1035,14 @@ units by id, the units with the [unit ids given](#filtering-by-unit)
 conditions a unit must all meet) keeps the units whose columns match:
 `{ field, op: "equals", value }` (the value as text; `""`: no value),
 `{ field, op: "contains", value }` (ignoring case), `{ field, op: "range",
-min?, max? }` (number values, both ends included).
+min?, max? }` (number values, both ends included). `removed=true`: the
+removed units instead, with their last content (with `filter`; not
+`column`, `set` or `units`).
 
 ### getUnit
 
-`GET /study/:studyId/units/:id` → `UnitResponseSchema`, with `data`.
+`GET /study/:studyId/units/:id` → `UnitResponseSchema`, with `data`: a unit
+of the draft, or a removed one with its last content.
 
 ### createUnits
 
@@ -1046,9 +1081,26 @@ unit data, and no unit field.
 ### deleteUnit
 
 `DELETE /study/:studyId/units/:id` → 204. Takes the unit out of the draft
-(coders keep it until the next deploy). A unit that was deployed or coded
-is kept for those, and comes back when uploaded again. Deleting the last
-unit resets the fields.
+and its sets (coders keep it until the next deploy). A unit nobody coded
+that isn't deployed is deleted. A coded or deployed unit (`coded`,
+`deployed`) is *removed*: from the next deploy coders no longer get it and
+it counts for no coder's units or progress; its versions and answers stay,
+and so does its content, for [restoreUnits](#restoreunits). A removed unit
+nobody coded is deleted at that deploy. Uploading a unit with a removed
+unit's id restores it with the uploaded content. The study's history says
+`unit_deleted` or `unit_removed`. Deleting the last unit resets the fields.
+
+### restoreUnits
+
+`POST /study/:studyId/units/restore` (`{ ids }`, `UnitsRestoreBodySchema`,
+up to 1,000) → `UnitResponseSchema[]`. Puts removed units back in the draft
+with their last content, in the study's unit fields (null in a field it
+lacks; a value of a field the study no longer has is dropped); from the
+next deploy coders get them again ([getPendingChanges](#getpendingchanges)
+counts them as `restored`). Not their sets. 404 when an id is not a
+removed unit of the study; 400 when a value no longer fits its field's
+type (upload the unit again instead); 403 `limit_reached` past the
+study's limits. Permission as [deleteUnit](#deleteunit).
 
 **Set columns.** Three unit columns have a fixed name and meaning, the
 role columns (`docs/architecture.md` §6): `coder_set` (who
@@ -1454,12 +1506,14 @@ server hashes each id as given).
 ### getDistribution
 
 `GET /study/:studyId/distribution` → `DistributionResponseSchema`: `{ draft,
-deployed }`, which units coders get (contracts
+deployed, setUp }`, which units coders get (contracts
 [`distribution.ts`](../../packages/contracts/src/distribution.ts),
 `docs/architecture.md` §6.3): the draft, which the next deploy applies,
 and the deployed one (null: not deployed). READ, scope `studies:read`. A
-study that never saved one has its kind's default as its draft: a team
-`{ mode: "own" }`, a crowd `{ mode: "all" }`.
+study that never saved one (`setUp` false: the Coders page isn't set up)
+has its kind's default as its draft: a team `{ mode: "own" }`, a crowd
+`{ mode: "all" }`; deploying it applies that default, with the warning
+`coders_not_set_up`.
 
 ### putDistribution
 
@@ -1531,10 +1585,10 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    check the draft distribution against the study's kind
    (`distribution_invalid`), and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
-   and warn of `coders_without_account`, coders with a set but without a login,
+   and warn of `coders_without_account`, a team's coders without a login,
    `groups_unknown` for a design that reads coders' groups in group sets
-   the units don't have, `groups_in_team` for group sets in a team, `coder_details_in_team` for URL
-   parameters that are coder details in a team;
+   the units don't have, `groups_in_team` for group sets in a team;
+   and warn of `coders_not_set_up` while the draft distribution was never saved;
    `shared/deployChecks.ts`
    `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
    `deployIssues` (see [Deploy issues](#deploy-issues));
@@ -1577,7 +1631,7 @@ many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
 `undeclared_fields`, `field_type_unfit`, `no_coder_set`, `distribution_invalid`, `coders_without_account`,
-`groups_unknown`, `groups_in_team`, `coder_details_in_team`, `loop_part_empty`, `part_not_shown`,
+`groups_unknown`, `groups_in_team`, `coders_not_set_up`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `answers_shown`, `loop_removed`, `loop_reopens`, `redirect_unset`,
 `participant_id_unset`.
@@ -1612,7 +1666,8 @@ written; a study without errors is not refused here.
 
 `GET /study/:studyId/deployment/pending` → `PendingChangesSchema`: what
 deploying the drafts would change: `units` (`added`, `changed`, `removed`,
-and whether the `sets` differ; all added before the first deploy),
+`restored`: removed units back in the study, and whether the `sets`
+differ; all added before the first deploy),
 `designVersionId`, the latest design version if it isn't the deployed one,
 and `distribution`, whether the draft distribution differs from the
 deployed one.
@@ -1725,8 +1780,9 @@ match both; unknown ids match nothing. Paging works as without them.
 `GET /study/:studyId/unit-versions?after=&limit=&units=&unitVersions=` → `UnitVersionPageSchema`:
 units as coders saw them (`architecture.md` §8.4), one row per version:
 the unit's id and `externalId`, a `hash`, the `data` shown (only the
-fields the design used), and when it was first shown. Paged like
-annotations. Join answers on `unitVersionId`.
+fields the design used), when it was first shown, and `removed`: the unit
+is not among the study's deployed units. Paged like annotations. Join
+answers on `unitVersionId`.
 
 ### listDevices
 
@@ -1766,7 +1822,8 @@ ordinal and interval alpha. Measures:
 `GET /study/:studyId/results/units` → `ResultsUnitsSchema`: per loop, the
 units two or more coders answered, with `disagreement`: per question the
 share of pairs of coders whose answers aren't identical, averaged over the
-loop's questions. Most disagreement first.
+loop's questions, and `removed` (the unit is no longer in the study).
+Most disagreement first.
 
 ### getResultUnit
 

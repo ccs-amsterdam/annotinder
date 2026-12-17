@@ -92,6 +92,19 @@ export function withVerifiedEmail(server: Server, user: SessionUser | null): Ses
 }
 
 /**
+ * The request's login for a step that needs one (`needed`: what logging in
+ * is for): 401 `auth_required` without a login, 403 `email_not_allowed`
+ * when its address isn't confirmed (any more).
+ */
+export async function verifiedLogin(server: Server, c: Context, needed: string): Promise<SessionUser> {
+  const user = (await loginReader(server, c)?.()) ?? null;
+  if (!user) throw new HttpError(401, `Log in to ${needed}`, "auth_required");
+  const verified = withVerifiedEmail(server, user);
+  if (!verified) throw new HttpError(403, "Your login's email address isn't verified", "email_not_allowed");
+  return verified;
+}
+
+/**
  * Whether the request's login (if it has a login cookie) has a role in the
  * study (docs/coder-identity.md §5): a researcher opening its link.
  */

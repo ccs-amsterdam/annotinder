@@ -1,18 +1,21 @@
-import { CLAIM_LINK_DAYS, nameOfLogin, signsIn, type ClaimLink, type ClaimRequest } from "@annotinder/contracts";
+import { CLAIM_LINK_DAYS, nameOfLogin, signsIn, type ClaimLink, type JoinRequest } from "@annotinder/contracts";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { row, type Db } from "../db/index.js";
-import { coders, studies, users } from "../db/schema/index.js";
+import type { Db } from "../db/index.js";
+import { coderSessions, coders, sessionDevices, studies, users } from "../db/schema/index.js";
 import type { CoderLogin } from "../runtime/types.js";
 import { dropUnusedShadowUsers } from "./accounts.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
-import { coderOfUser, findCoder, lockCoders, type StudyCoder } from "./studyCoders.js";
+import { coderOfUser, findCoder, lockCoders, signsInWhere, type StudyCoder } from "./studyCoders.js";
 
 // Claim links (docs/coder-identity.md §5): the researchers give a team's
 // coder who isn't linked to an account a link; whoever signs in through it
-// becomes that coder. Its token is random and stored as a hash, one per
+// becomes that coder, on the join screen (shared/joining.ts). Its token is random and stored as a hash, one per
 // coder (a new one replaces it); it works once, for `CLAIM_LINK_DAYS`, and
-// not once the coder is linked to an account.
+// not once the coder is linked to an account. A coder's personal link from
+// 0.10 is their claim link after the update (migration 0015). A device that
+// has the session of a team's coder without an address or login claims
+// them the same way (`deviceClaimedCoder`).
 
 /** Whether a coder is linked to an account (a registered user): then they sign in with it, and need no claim link. */
 async function hasAccount(db: Db, coder: StudyCoder): Promise<boolean> {
@@ -41,11 +44,11 @@ export async function makeClaimLink(db: Db, studyId: number, coder: string): Pro
 }
 
 /** 404 `claim_invalid`: the link is unknown, used, replaced or expired, or its coder is linked to an account. */
-const claimInvalid = () =>
+export const claimInvalid = () =>
   new HttpError(404, "This claim link doesn't work (any more): ask the researchers for a new one", "claim_invalid");
 
-/** The coder a claim link names while it works, with its study's public title. */
-async function claimedCoder(db: Db, { deployment, token }: ClaimRequest) {
+/** The coder a claim link names while it works (404 `claim_invalid` otherwise), with its study's public title. */
+export async function claimedCoder(db: Db, { deployment, token }: { deployment: string; token: string }) {
   const [found] = await db
     .select({ coder: coders, title: sql<string | null>`(${publicTitle})` })
     .from(coders)
@@ -63,27 +66,73 @@ async function claimedCoder(db: Db, { deployment, token }: ClaimRequest) {
   return found;
 }
 
-/** The deployed design's public title (never the study's name: that is private). */
-const publicTitle = sql`SELECT dv.public->>'title' FROM deployments d JOIN design_versions dv ON dv.id = d.design_version_id
-  WHERE d.study_id = ${studies.id}`;
-
-/** The study a claim link joins: its public title. */
-export async function checkClaim(db: Db, request: ClaimRequest): Promise<{ title: string | null }> {
-  return { title: (await claimedCoder(db, request)).title };
+/** The study of the coder a claim link names while it works; null otherwise. */
+export async function claimLinkStudy(db: Db, token: string): Promise<number | null> {
+  const [found] = await db
+    .select()
+    .from(coders)
+    .where(and(eq(coders.claimKeyHash, sha256Hex(token)), gt(coders.claimExpiresAt, sql`now()`)));
+  return found && !(await hasAccount(db, found)) ? found.studyId : null;
 }
 
 /**
- * The login becomes the claim link's coder: linked to it, with its
- * (verified) address, confirmed, and its name if the coder has none. The
- * link stops working. 409 `coder_exists` when the login is a coder of the
- * study already, or its address is another coder's. Returns the study's
- * link secret, to start coding (null: no link takes coders yet).
+ * Whether a device whose session is of this coder claims them: a team's
+ * coder without an address, linked to no login. Such a coder can't code
+ * until they are linked to a login.
  */
-export async function claimCoder(db: Db, request: ClaimRequest, login: CoderLogin): Promise<{ link: string | null }> {
-  const { coder } = await claimedCoder(db, request);
-  await lockCoders(db, coder.studyId);
-  // Once more under the lock: two claims at once use the link once
-  const { coder: claimed } = await claimedCoder(db, request);
+export const claimsByDevice = (coder: Pick<StudyCoder, "joinedBy" | "email" | "userId">): boolean =>
+  signsIn(coder.joinedBy) && coder.email === null && coder.userId === null;
+
+/**
+ * The coder whose session the device has (by its key) while the device
+ * claims them (`claimsByDevice`; 404 `claim_invalid` otherwise), with the
+ * study's public title. The key is the device's own: its id is random and
+ * never leaves the device's cookie.
+ */
+export async function deviceClaimedCoder(db: Db, { deployment, deviceKey }: { deployment: string; deviceKey: string }) {
+  const [found] = await db
+    .select({ coder: coders, title: sql<string | null>`(${publicTitle})` })
+    .from(sessionDevices)
+    .innerJoin(coderSessions, eq(coderSessions.id, sessionDevices.sessionId))
+    .innerJoin(coders, and(eq(coders.studyId, coderSessions.studyId), eq(coders.coder, coderSessions.coder)))
+    .innerJoin(studies, eq(studies.id, coders.studyId))
+    .where(
+      and(
+        eq(sessionDevices.keyHash, deviceKey),
+        eq(studies.publicId, deployment),
+        eq(studies.kind, "team"),
+        isNull(studies.suspendedAt),
+        signsInWhere,
+        isNull(coders.email),
+        isNull(coders.userId),
+      ),
+    );
+  if (!found) throw claimInvalid();
+  return found;
+}
+
+/** What names who joins: a claim link's token, or the device's key (`deviceKey`: only the server sets it). */
+export type JoinAsked = JoinRequest & { deviceKey?: string };
+
+/** The coder a join claims, with the study's public title: by the device's key or the claim link's token; null for neither. */
+export function claimOf(db: Db, request: JoinAsked) {
+  const { deployment, deviceKey, token } = request;
+  if (deviceKey) return deviceClaimedCoder(db, { deployment, deviceKey });
+  return token ? claimedCoder(db, { deployment, token }) : null;
+}
+
+/** The deployed design's public title (never the study's name: that is private). */
+export const publicTitle = sql`SELECT dv.public->>'title' FROM deployments d JOIN design_versions dv ON dv.id = d.design_version_id
+  WHERE d.study_id = ${studies.id}`;
+
+/**
+ * The login becomes the claim link's coder, who joins (a coder who had
+ * started has joined since): linked to it, with
+ * its (verified) address, confirmed, and its name if the coder has none.
+ * The link stops working. 409 `coder_exists` when the login is a coder of
+ * the study already, or its address is another coder's. Under `lockCoders`.
+ */
+export async function claimCoder(db: Db, claimed: StudyCoder, login: CoderLogin): Promise<void> {
   const { studyId } = claimed;
   if (await coderOfUser(db, studyId, login.id))
     throw new HttpError(409, "You're a coder of this study already", "coder_exists");
@@ -102,15 +151,11 @@ export async function claimCoder(db: Db, request: ClaimRequest, login: CoderLogi
       userId: login.id,
       email,
       emailVerifiedAt: sql`now()`,
+      joinedAt: sql`coalesce(${coders.joinedAt}, now())`,
       ...(name ? { name: sql`coalesce(${coders.name}, ${name})` } : {}),
       claimKeyHash: null,
       claimExpiresAt: null,
     })
     .where(and(eq(coders.studyId, studyId), eq(coders.coder, claimed.coder)));
   await dropUnusedShadowUsers(db, [claimed.userId]);
-  const link = await row<{ secret: string }>(
-    db,
-    sql`SELECT secret FROM links WHERE study_id = ${studyId} AND retired_at IS NULL AND revoked_at IS NULL ORDER BY id LIMIT 1`,
-  );
-  return { link: link?.secret ?? null };
 }

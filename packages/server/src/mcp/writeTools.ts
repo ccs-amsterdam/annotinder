@@ -79,7 +79,7 @@ function check(input: DesignInput, study: StudyResponse | null) {
     session: (input.session as SessionSpec | undefined) ?? null,
     public: (input.public as PublicInfo | null | undefined) ?? null,
   });
-  for (const issue of validateDesignItems(items, study?.participantParam ?? null)) {
+  for (const issue of validateDesignItems(items, study ?? {})) {
     // The Study entry is first among the items validation sees
     const [at, ...rest] = issue.path;
     const path = at === 0 ? ["session", ...rest] : typeof at === "number" ? ["items", at - 1, ...rest] : issue.path;

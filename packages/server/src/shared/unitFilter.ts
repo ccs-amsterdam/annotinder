@@ -37,12 +37,12 @@ function conditionSql(c: UnitCondition): SQL {
   );
 }
 
-/** The draft's units that meet every condition, in id order. */
-export async function filteredUnitIds(db: Db, studyId: number, filter: UnitFilter): Promise<number[]> {
+/** The draft's units (or the `removed` ones) that meet every condition, in id order. */
+export async function filteredUnitIds(db: Db, studyId: number, filter: UnitFilter, removed = false): Promise<number[]> {
   const rows = await db
     .select({ id: units.id })
     .from(units)
-    .where(and(eq(units.studyId, studyId), eq(units.inDraft, true), ...filter.map(conditionSql)))
+    .where(and(eq(units.studyId, studyId), eq(units.inDraft, !removed), ...filter.map(conditionSql)))
     .orderBy(asc(units.id));
   return rows.map((r) => r.id);
 }

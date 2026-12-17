@@ -10,9 +10,9 @@ import type { DesignBackup } from "../../../design/localBackup";
 import type { LeaveGuard } from "../AdminApp";
 import { GuideDialog } from "../guide/GuideDialog";
 import { GuidePrompt } from "../guide/GuidePrompt";
-import { PendingDeployBar } from "../PendingDeployBar";
-import { usePendingParts } from "../../../admin/pendingParts";
+import { useDeployState } from "../../../admin/deployState";
 import { UnsavedChangesDialog } from "../UnsavedChangesDialog";
+import { DraftToast } from "./DraftToast";
 import { StudyHeader } from "./StudyHeader";
 import { StudyPage } from "./StudyPage";
 import { useSaveBeforeLeaving, type AskFirst } from "./useSaveBeforeLeaving";
@@ -54,7 +54,7 @@ export function StudyAdminView({
   usePresenceHeartbeat(client, tab);
   const present = useStudyPresence(client.studyId);
   const allStudiesQuery = useStudiesQuery(rootClient);
-  const undeployed = usePendingParts(client).length > 0;
+  const deploy = useDeployState(client);
   const study = studyQuery.data;
   const unsaved = useSaveBeforeLeaving(useLeaveGuard, client.studyId!, tab);
   // A design version to open, from the overview; `n` remounts the manager on each request
@@ -75,7 +75,7 @@ export function StudyAdminView({
         study={study}
         studies={allStudiesQuery.data ?? []}
         tab={tab}
-        undeployed={undeployed}
+        deploy={deploy}
         present={present}
         onTabChange={onTabChange}
         onBackToStudies={onBackToStudies}
@@ -92,10 +92,6 @@ export function StudyAdminView({
         }
       >
         {banner(unsaved.askFirst)}
-        {/* Elsewhere, what isn't deployed yet, with the way to the Deploy page (the editor's banner says it there) */}
-        {tab !== "Design" && tab !== "Deploy" && (
-          <PendingDeployBar client={client} onOpenDeploy={() => onTabChange("Deploy")} />
-        )}
         <StudyPage
           tab={tab}
           client={client}
@@ -119,6 +115,7 @@ export function StudyAdminView({
         />
       </main>
 
+      <DraftToast pending={deploy.pending} />
       <GuideDialog />
       <GuidePrompt />
       <UnsavedChangesDialog {...unsaved.dialog} />

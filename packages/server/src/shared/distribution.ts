@@ -19,15 +19,23 @@ import { stableJson } from "./stableJson.js";
 // applies (`deployments.distribution`). One way for the whole study, of the
 // ways its kind has (contracts `STUDY_KIND_MODES`).
 
-/** The draft distribution: as saved, or the kind's default. 404 for a study that doesn't exist. */
-export async function draftDistribution(db: Db, studyId: number): Promise<Distribution> {
+/**
+ * The draft distribution: as saved, or the kind's default while the
+ * Coders page isn't set up (`setUp`: none saved yet). 404 for a study that
+ * doesn't exist.
+ */
+export async function draftSetup(db: Db, studyId: number): Promise<{ distribution: Distribution; setUp: boolean }> {
   const [study] = await db
     .select({ distribution: studies.distribution, kind: studies.kind })
     .from(studies)
     .where(eq(studies.id, studyId));
   if (!study) throw new HttpError(404, "Study not found");
-  return study.distribution ?? defaultDistribution(study.kind);
+  return { distribution: study.distribution ?? defaultDistribution(study.kind), setUp: study.distribution !== null };
 }
+
+/** The draft distribution (`draftSetup`). */
+export const draftDistribution = async (db: Db, studyId: number): Promise<Distribution> =>
+  (await draftSetup(db, studyId)).distribution;
 
 /** The draft distribution; 409 unless it says the researchers assign the units (mode `own`). */
 export async function requireAssigning(db: Db, studyId: number): Promise<Distribution> {
@@ -46,9 +54,10 @@ async function deployedDistribution(db: Db, studyId: number): Promise<Distributi
   return deployed?.distribution ?? null;
 }
 
-/** The draft and the deployed distribution. */
+/** The draft and the deployed distribution, and whether the Coders page is set up. */
 export async function getDistribution(db: Db, studyId: number): Promise<DistributionResponse> {
-  return { draft: await draftDistribution(db, studyId), deployed: await deployedDistribution(db, studyId) };
+  const { distribution, setUp } = await draftSetup(db, studyId);
+  return { draft: distribution, deployed: await deployedDistribution(db, studyId), setUp };
 }
 
 /** Saves the draft distribution, if it fits the study's kind (400 otherwise, contracts `distributionProblem`). */
@@ -66,8 +75,13 @@ export async function putDistribution(
 /** Whether two distributions are the same. */
 export const sameDistribution = (a: Distribution, b: Distribution): boolean => stableJson(a) === stableJson(b);
 
-/** What is wrong with a distribution for the study's kind, as a deploy error (`distribution_invalid`, the Coders page). */
-export function distributionIssues(distribution: Distribution, kind: StudyKind): DeployIssue[] {
+/**
+ * What is wrong with a distribution for the study's kind, as a deploy error
+ * (`distribution_invalid`, the Coders page); a warning while the Coders page
+ * isn't set up (`coders_not_set_up`: the kind's default applies).
+ */
+export function distributionIssues(distribution: Distribution, kind: StudyKind, setUp: boolean): DeployIssue[] {
   const problem = distributionProblem(distribution, kind);
-  return problem ? [deployIssue("distribution_invalid", { problems: [problem] })] : [];
+  if (problem) return [deployIssue("distribution_invalid", { problems: [problem] })];
+  return setUp ? [] : [deployIssue("coders_not_set_up", { kind })];
 }

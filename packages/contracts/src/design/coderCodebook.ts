@@ -10,8 +10,17 @@ import type {
   TopLevelQuestionItem,
   UnitLoopItem,
 } from "./item.js";
-import type { ExperimentVariable } from "./variableTypes.js";
-import { DisplaySchema, STUDY_END_NAME, type SessionItem } from "./session.js";
+import type { AnyVariableType, ExperimentVariable } from "./variableTypes.js";
+import {
+  DisplaySchema,
+  STUDY_END_NAME,
+  urlParamVariable,
+  variableParams,
+  type SessionItem,
+  type UrlParam,
+} from "./session.js";
+import type { VariableValue } from "../variableValue.js";
+import { own } from "../common.js";
 
 // The coder codebook (docs/api/coder.md): what coders' browsers
 // get of a codebook, only what the coding client needs: the items in
@@ -20,7 +29,8 @@ import { DisplaySchema, STUDY_END_NAME, type SessionItem } from "./session.js";
 // their layout items, questions and order (the server works out the units).
 // Left out: the editor's labels of branches and layouts, how units are handed out (the loop's `units`: filters,
 // part, overlap, practice and check settings), the Study entry (its
-// values come with the session), and how experiments' conditions are assigned (draw,
+// values come with the session; of its URL parameters only the names and
+// values that make them design variables), and how experiments' conditions are assigned (draw,
 // URL parameter, weights, groups to balance within).
 
 /** An experiment's variable as coders get it: its groups' values. */
@@ -43,6 +53,9 @@ export type CoderTopLevelItem =
       elseChildren?: CoderTopLevelItem[];
     };
 
+/** A URL parameter as coders get it: a design variable (`$var.<name>`), its value from the session's values. */
+export type CoderUrlParam = Pick<UrlParam, "name" | "values">;
+
 /** The coder codebook of a deployed (or previewed) design version. */
 export const CoderCodebookSchema = z.object({
   id: IdSchema,
@@ -51,6 +64,8 @@ export const CoderCodebookSchema = z.object({
   /** How the coding screen looks (the Study entry's `display`); absent: the defaults. */
   display: DisplaySchema.optional(),
   items: z.custom<CoderTopLevelItem[]>((v) => Array.isArray(v)),
+  /** The URL parameters that are design variables (`coderUrlParams`). */
+  urlParams: z.custom<CoderUrlParam[]>((v) => Array.isArray(v)),
 });
 export type CoderCodebook = z.infer<typeof CoderCodebookSchema>;
 
@@ -62,6 +77,29 @@ export function toCoderItems(items: readonly TopLevelItem[]): CoderTopLevelItem[
     ? [{ type: "end", name: STUDY_END_NAME, outcome: "complete", ...study.end } as CoderTopLevelItem]
     : [];
   return [...coderItems(items), ...end];
+}
+
+/** The URL parameters of a design that are design variables, as coders get them: names and values. */
+export function coderUrlParams(items: readonly unknown[]): CoderUrlParam[] {
+  return variableParams(items).map(({ name, values }) => (values ? { name, values } : { name }));
+}
+
+/** The URL parameters' variables (`urlParamVariable`), by name. */
+export function urlParamVariables(params: readonly CoderUrlParam[]): Map<string, AnyVariableType> {
+  return new Map(params.map((p) => [p.name, urlParamVariable(p)]));
+}
+
+/** The URL parameters' values among a session's values, as the answers of their variables. */
+export function urlParamAnswers(
+  params: readonly CoderUrlParam[],
+  session: Record<string, string>,
+): Record<string, VariableValue> {
+  return Object.fromEntries(
+    params.flatMap(({ name }) => {
+      const value = own(session, name);
+      return value === undefined ? [] : [[name, { done: true, skip: false, values: [{ value }] }]];
+    }),
+  );
 }
 
 /**

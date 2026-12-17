@@ -27,13 +27,13 @@ When anyone with the link can take part, coders are often also the participants 
 When you make (or copy) the study, choose **A crowd** as who the coders are.
 
 - Everyone starts from one link. You can share it yourself, or have a panel company invite many coders at once.
-- A panel's link can carry a participant id: on the **Coders** page, under **How do coders take part?**, choose **Individual links with a participant id**.
+- A panel's link can carry a participant id: in the setup on the **Coders** page, under **How do coders take part?**, choose **Individual links with a participant id**.
 
 ## Unit groups {#crowd-groups}
 
 <!-- page: Coders, state: crowd-groups, mark: unit-groups -->
 
-A crowd's coders can each get a group of the units: answer **Assign coders to unit groups?** with **Yes**, on the **Coders** page.
+A crowd's coders can each get a group of the units: answer **Assign coders to unit groups?** with **Yes**, in the setup on the **Coders** page.
 
 - **Assign groups…** (**Reassign groups…** once there are groups): **Divide the units into groups**, or **Make them from a column of the units**.
 - Here: the group set **half**, with groups `a` and `b`. Each coder gets a group at their first unit block, the one with the fewest coders first, and codes its units.
@@ -43,11 +43,11 @@ A crowd's coders can each get a group of the units: answer **Assign coders to un
 
 <!-- page: Coders, state: crowd-queue, mark: divide-numbers -->
 
-When many coders each code a few units, set **How are units divided?** to **Automatically divide units**, on the **Coders** page.
+When many coders each code a few units, set **How are units divided?** to **Automatically divide units**, in the setup on the **Coders** page.
 
 - Then recruit coders. Each new coder gets units that still need coders.
 - This codes many units with little work: you never divide units yourself.
-- On the **Coders** page, set how many coders each unit gets, at least and at most: here 3 to 5. Every unit gets 3 first; then coders get units up to 5. You can change this while the study runs.
+- In the same dialog, set how many coders each unit gets, at least and at most: here 3 to 5. Every unit gets 3 first; then coders get units up to 5. You can change this while the study runs.
 - **Units in a batch** decides what you have if you stop early. Empty, every unit gets its first coder before any gets a second (the least bias). With a batch, units are done along the way. Here: batches of 4.
 
 ## No sign-in {#crowd-anonymous}
@@ -61,11 +61,11 @@ A crowd's coders don't sign in: they open the link and start right away.
 
 ## Recruiting {#crowd-recruit}
 
-<!-- page: Links, state: crowd-deployed, mark: recruiter -->
+<!-- page: Coders, state: crowd-deployed, mark: study-link -->
 
-The **Links** page has the study's link. Share it, or give it to whoever recruits your participants.
+The top of the **Coders** page has the study's link. Share it, or give it to whoever recruits your participants.
 
-- A **recruiter page** shows a recruiter, such as a panel company, what they need: the link with its URL parameters, where participants go at the end, and how many started and finished.
+- **Recruiter page**, next to the link, gives a recruiter, such as a panel company, a page with what they need: the link with its URL parameters, where participants go at the end, and how many started and finished.
 - It shows no answers and nothing about who the participants are. Anyone with its address can open it.
 
 ## Another device {#crowd-continue}

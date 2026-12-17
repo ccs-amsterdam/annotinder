@@ -21,11 +21,12 @@ const FIELDS = [
   { name: "people", type: "list" },
 ] as UnitField[];
 
-const unit = (id: number, data: UnitResponse["data"] = {}, coded = false): UnitResponse => ({
+const unit = (id: number, data: UnitResponse["data"] = {}, coded = false, deployed = coded): UnitResponse => ({
   id,
   externalId: `u${id}`,
   data,
   coded,
+  deployed,
 });
 
 /** The list with its selection, as the Units page keeps it. */
@@ -40,13 +41,18 @@ function menuItem(externalId: string, item: string) {
   return within(screen.getByRole("menu")).getByRole("menuitem", { name: item });
 }
 
-/** The units list on one page of units (`page`), of all the study's (`all`, default: the page). */
-function list(page: UnitResponse[], all: UnitResponse[] = page) {
+/** The units list on one page of units (`page`), of all the study's (`all`, default: the page); `removed`: the removed units. */
+function list(page: UnitResponse[], all: UnitResponse[] = page, removed = false) {
   const deleted: number[] = [];
+  const restored: number[][] = [];
   const puts: { group: string; body: unknown }[] = [];
   const client = {
     studyId: 1,
     deleteUnit: async (id: number) => void deleted.push(id),
+    restoreUnits: async (ids: number[]) => {
+      restored.push(ids);
+      return [];
+    },
     putSetGroup: async (group: string, body: unknown) => {
       puts.push({ group, body });
       return { name: group, sets: [] };
@@ -68,6 +74,7 @@ function list(page: UnitResponse[], all: UnitResponse[] = page) {
           cells={new Map([["test_set", new Map([[2, "practice # intro"]])]])}
           current={null}
           loading={false}
+          removed={removed}
         />
       </ConfirmProvider>
     </QueryClientProvider>
@@ -76,7 +83,7 @@ function list(page: UnitResponse[], all: UnitResponse[] = page) {
   const row = (externalId: string) => within(screen.getByText(externalId).closest("tr")!);
   const selected = () =>
     screen.queryByRole("toolbar", { name: "Selected items" })?.textContent?.match(/(\d+) selected/)?.[1] ?? "0";
-  return { deleted, puts, row, selected, showPage: (units: UnitResponse[]) => rerender(ui(units)) };
+  return { deleted, restored, puts, row, selected, showPage: (units: UnitResponse[]) => rerender(ui(units)) };
 }
 
 describe("the units list", () => {
@@ -118,11 +125,15 @@ describe("the units list", () => {
     expect(cells("u2").slice(2, 6)).toEqual(["practice # intro", "Quiet day", "–", "–"]);
   });
 
-  it("a coded unit can't be deleted; another is deleted from its menu after asking", async () => {
+  it("a coded unit is removed, another deleted, from its menu after asking", async () => {
     const { deleted, row } = list([unit(1, {}, true), unit(2)]);
-    expect(row("u1").getByTitle(/^Coded: it can't be deleted/)).toBeTruthy();
-    expect(menuItem("u1", "Delete…").hasAttribute("data-disabled")).toBe(true);
-    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(row("u1").getByTitle(/^Coded: removing it keeps its answers/)).toBeTruthy();
+    fireEvent.click(menuItem("u1", "Remove…"));
+    const removing = within(await screen.findByRole("dialog", { name: 'Remove unit "u1"?' }));
+    expect(removing.getByText(/Coders no longer get it from the next deploy; the answers stay/)).toBeTruthy();
+    fireEvent.click(removing.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(deleted).toEqual([1]));
+    deleted.length = 0;
     fireEvent.click(menuItem("u2", "Delete…"));
     let dialog = within(await screen.findByRole("dialog", { name: 'Delete unit "u2"?' }));
     fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
@@ -134,16 +145,31 @@ describe("the units list", () => {
     await waitFor(() => expect(deleted).toEqual([2]));
   });
 
-  it("deletes the selected units that aren't coded, from the bar", async () => {
+  it("deletes the selected units and removes the coded ones, from the bar, with one question", async () => {
     const { deleted } = list([unit(1, {}, true), unit(2), unit(3)]);
     fireEvent.click(screen.getByLabelText("Select all units on this page"));
     const bar = within(screen.getByRole("toolbar", { name: "Selected items" }));
     expect(bar.getByRole("button", { name: "Put in" })).toBeTruthy();
-    fireEvent.click(bar.getByRole("button", { name: "Delete…" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Delete 2 units?" }));
-    expect(dialog.getByText("1 coded unit stays: coded units can't be deleted.")).toBeTruthy();
-    fireEvent.click(dialog.getByRole("button", { name: "Delete" }));
-    await waitFor(() => expect(deleted).toEqual([2, 3]));
+    fireEvent.click(bar.getByRole("button", { name: "Delete or remove…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Delete or remove 3 units?" }));
+    expect(
+      dialog.getByText(
+        "2 units are deleted; 1 coded unit is removed: their answers stay. You can restore removed units.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Delete and remove" }));
+    await waitFor(() => expect(deleted).toEqual([1, 2, 3]));
+  });
+
+  it("removed units are shown and restored, one or the selected ones", async () => {
+    const { restored } = list([unit(1, {}, true), unit(2, {}, false, true)], undefined, true);
+    fireEvent.click(menuItem("u1", "Restore"));
+    await waitFor(() => expect(restored).toEqual([[1]]));
+    fireEvent.click(screen.getByLabelText("Select all units on this page"));
+    const bar = within(screen.getByRole("toolbar", { name: "Selected items" }));
+    expect(bar.queryByRole("button", { name: "Put in" })).toBeNull();
+    fireEvent.click(bar.getByRole("button", { name: "Restore" }));
+    await waitFor(() => expect(restored).toEqual([[1], [1, 2]]));
   });
 
   it("a click on a unit's id shows the unit with its fields in full; so does Show in its menu", async () => {

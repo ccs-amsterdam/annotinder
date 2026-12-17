@@ -27,8 +27,9 @@ ${format === "xlsx" ? XLSX_NOTE : CSV_NOTE}
 annotations.csv  A row per unit and coder: the unit's id (unit_id), the unit
                  version the coder saw (unit_version_id), what the unit was
                  to the coder when they got it (unit_kind: practice, check,
-                 overlap or none; empty where it wasn't recorded, as for the
-                 example answers), the coder, when they
+                 overlap or none; where that wasn't recorded, as for answers
+                 from before version 0.11, the unit's test set at download),
+                 the coder, when they
                  first and last answered, the design version (design_version:
                  n of designs/v<n>.json),
                  the time the coder's browser measured on the unit's
@@ -76,7 +77,9 @@ coders.csv       A row per coder of the study, also the ones who haven't
                  and created. Join sessions on coder.
 units.csv        The units as deployed, a row per version: a unit replaced
                  after it was coded has a row per version (deployed: when).
-                 A version holds the fields the deployed design used (what
+                 removed: true for a unit taken out of the study (removed
+                 on the Units page): coders no longer get it, and its
+                 answers stay in annotations.csv. A version holds the fields the deployed design used (what
                  coders saw, and right answers). Join annotations on
                  unit_version_id.
                  Then the deployed set columns (coder_set, part_set,

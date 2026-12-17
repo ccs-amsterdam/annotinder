@@ -119,7 +119,7 @@ describe("design validation: what a stored design can't hold", () => {
 
   it("7. a study's redirect URLs are web addresses", () => {
     const study = (url: string) => StudyWriteSchema.safeParse({ name: "s", redirectUrls: { panel: url } });
-    expect(study("https://panel.example/return?id=$session.pid").success).toBe(true);
+    expect(study("https://panel.example/return?id=$var.pid.value").success).toBe(true);
     expect(study("http://localhost:3000/back").success).toBe(true);
     for (const url of ["javascript:alert(1)", "data:text/html,x", "//example.com", "example.com", " https://a.b"]) {
       const result = study(url);

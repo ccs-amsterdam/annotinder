@@ -20,7 +20,7 @@ export const INITIAL_SNAPSHOT: StudyManagerSnapshot = {
   errorCode: null,
   errorStudyId: null,
   errorEmail: null,
-  errorContactEmail: null,
+  errorContact: null,
   refusedUnit: null,
   ending: null,
   quit: false,

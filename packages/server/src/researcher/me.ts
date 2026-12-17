@@ -4,6 +4,7 @@ import {
   ApiKeyEditSchema,
   ApiKeyWriteSchema,
   ConfirmDeletionSchema,
+  ConnectionTagsSchema,
   LogPageQuerySchema,
   ResearcherRequestWriteSchema,
   type MeResponse,
@@ -27,6 +28,7 @@ import {
   updateApiKey,
   usage,
 } from "../shared/accounts.js";
+import { connectionsOf, setConnectionTags } from "../shared/connections.js";
 import { endOtherUserSessions, endUserSession, listUserSessions } from "../shared/sessions.js";
 import { SESSION_COOKIE } from "./login.js";
 import { idParam, parseJson, parseQuery } from "../shared/request.js";
@@ -120,6 +122,13 @@ export function me(server: Server): Hono<Env> {
   // The user's logins (browsers): only in a web session, as an API key can't
   // see or end them. Ending one's other sessions protects the account, so it
   // needs no step-up; this session ends with Log out (researcher/login.ts).
+  // Connections (docs/coder-identity.md §5): personal data, so never with a key, also not through MCP
+  app.get("/me/connections", signedIn, webOnly, async (c) => c.json(await connectionsOf(db, userId(c))));
+  app.put("/me/connections/:userId/tags", signedIn, webOnly, async (c) => {
+    const { tags } = await parseJson(c, ConnectionTagsSchema);
+    return c.json({ tags: await setConnectionTags(db, userId(c), idParam(c, "userId"), tags) });
+  });
+
   app.get("/me/sessions", signedIn, webOnly, async (c) => {
     const current = c.get("researcher").sessionId;
     const list = await listUserSessions(db, userId(c), server.loginLimits);

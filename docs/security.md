@@ -477,7 +477,7 @@ counted per address or per user, in windows of a fixed length
 | --- | --- | --- | --- |
 | New coder sessions: a device without a session in a study asking for one (also guessed links) | address | 10 minutes | 500 (`ANNOTINDER_NEW_SESSIONS_PER_ADDRESS`: a number, or `off`) |
 | Redeeming continue links | address | 1 minute | 30 |
-| Claim links: checking and using one (`/coder/claim`) | address | 1 minute | 30 |
+| Joining a team's study: the join screen and **Join**, also with a claim link (`/coder/join`) | address | 1 minute | 30 |
 | The recruiter page (`/recruit`) | address | 1 minute | 60 |
 | Logging in: starting a login and coming back from the provider | address | 1 minute | 60 |
 | Researcher API (`/study`, `/me`, `/admin`; also a session's activity and logout, `/auth/activity`, `/auth/logout`), before the request is authenticated | address | 1 minute | 6000 |
@@ -588,7 +588,35 @@ coders' answers; who can get them, and when they are removed:
   nothing); it is refused for a login that already is a coder of the study
   or whose address is another coder's. Rate limited per address (§3); a
   guessed token finds nothing (404 `claim_invalid`, the same for every
-  reason).
+  reason). A coder's personal link from 0.10, of a coder linked to no login
+  and not revoked, is their claim link for 90 days after the update: its
+  128-bit secret was given to that coder only (and seen by the study's
+  researchers, who can make claim links anyway); only its hash is kept,
+  and the link row gets a random secret, so the Coders page shows no
+  working token.
+- **A device's own session claims its coder** (`coder-identity.md` §5)
+  only for a team's coder without an address, linked to no login (one
+  who can't code otherwise), never a crowd's: the proof is the device
+  key, derived from the device's random id, which stays in its `HttpOnly`
+  cookie. The same login, Join and refusals as a claim link, and the same
+  rate limit.
+- **Joining a team's study** (`coder-identity.md` §5) needs an explicit
+  **Join**: opening the link stores nothing, and a coder gets no units or
+  session before. The join screen shows the study's researchers (role
+  users with a login) only to a login that may join: a coder of the study,
+  a login self sign-up takes, a valid claim link's login, or a researcher
+  of the study; anyone else gets 403 `email_not_allowed` or 404. A coder
+  who left gets 403 `coder_left` on every session request.
+- **Connections** (`coder-identity.md` §5) are made only from user roles
+  that apply (not one the safeguards turned off, such as an old
+  invitation taken by a new owner of the address) and joined coders with
+  a login, never from a domain's or everyone's role, invited users or a
+  crowd. A name and address show only while the
+  two share a study now, or when the other chose **always**; the
+  connections list (`GET /me/connections`) answers only a web session,
+  never an API key or MCP, and a user's tags are seen only by that user.
+  The suggestions in Add coders and Who has access come from that list,
+  so they show nobody whose address the user may not see.
 - **Blocked coders** (`coders.blocked_at`) get 403 `coder_blocked` on
   every session request, whatever device, link or login they come with.
 - **The recruiter page** (of a crowd's study, `api/researcher.md`) is read

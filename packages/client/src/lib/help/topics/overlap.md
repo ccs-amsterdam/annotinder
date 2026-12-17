@@ -24,12 +24,12 @@ in the column the coder set is made from).
 
 ## Placement
 
-| Placed                          | Coders get                           |
-| ------------------------------- | ------------------------------------ |
-| **Spread throughout** (default) | these units evenly among their own   |
-| **Before the normal units**     | these first                          |
-| **After the normal units**      | these last                           |
-| unticked                        | none in this unit block              |
+| Placed                          | Coders get                         |
+| ------------------------------- | ---------------------------------- |
+| **Spread throughout** (default) | these units evenly among their own |
+| **Before the normal units**     | these first                        |
+| **After the normal units**      | these last                         |
+| unticked                        | none in this unit block            |
 
 Spread: 100 own units and 4 that everyone codes gives one after every 20. With
 [Units that still need coders](shared-queues.md) and no maximum of units per coder,

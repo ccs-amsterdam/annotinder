@@ -20,6 +20,7 @@ import { LabelField, NameField } from "./itemForm/NameFields";
 import { QuestionForm } from "./itemForm/QuestionForm";
 import { StopItemFields } from "./itemForm/StopItemFields";
 import { flattenTree } from "../../codebook/tree";
+import { RESERVED_SESSION_NAMES } from "@annotinder/contracts";
 
 interface ItemFormProps {
   item: DesignItem;
@@ -27,8 +28,6 @@ interface ItemFormProps {
   client?: ResearcherApi;
   /** The units' set columns (coder_set, part_set, test_set, group sets). */
   groups: SetGroupResponse[];
-  /** The `$session` names (declared and built-in). */
-  sessionValueNames?: string[];
   /** Questions references may use at this item (contracts `availableQuestions`): for conditions and balancing. */
   availableQuestions?: { name: string; variable: AnyVariableType }[];
   /** The item is inside a unit loop: loop answer types, an instruction and focus; conditions may use `$unit`. */
@@ -77,7 +76,6 @@ function ItemFields({
   item,
   client,
   groups,
-  sessionValueNames = [],
   availableQuestions = [],
   inLoop = false,
   loopItems = [],
@@ -93,15 +91,16 @@ function ItemFields({
   onChange,
 }: ItemFormProps) {
   const nameError = validationIssues.find((i) => i.path.includes("name"))?.message ?? null;
-  // What a random condition's balanced draw can balance within
-  const stratifyChoices = [...availableQuestions.map((q) => q.name), ...sessionValueNames.map((n) => `session.${n}`)];
+  // What a random condition's balanced draw can balance within: earlier variables, or the session's values
+  const stratifyChoices = [
+    ...availableQuestions.map((q) => q.name),
+    ...RESERVED_SESSION_NAMES.map((n) => `session.${n}`),
+  ];
   const condition = { questions: availableQuestions, inLoop, issues: validationIssues, onChange };
 
   switch (item.type) {
     case "session":
-      return (
-        <SessionItemForm item={item} issues={validationIssues} crowd={studyKind === "crowd"} onChange={onChange} />
-      );
+      return <SessionItemForm item={item} issues={validationIssues} team={studyKind === "team"} onChange={onChange} />;
     case "question":
       return (
         <>

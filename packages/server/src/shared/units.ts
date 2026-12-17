@@ -24,7 +24,15 @@ import {
   unitVersions,
   units,
 } from "../db/schema/index.js";
-import { anyOf, unitDataHash, unitDraftData, unitValueHash, unitVersionData } from "../db/sql.js";
+import {
+  anyOf,
+  unitDataHash,
+  unitDeployed,
+  unitDraftData,
+  unitsId,
+  unitValueHash,
+  unitVersionData,
+} from "../db/sql.js";
 import { designVersionItems, designVersionUnits, type DesignVersionRow } from "./designVersions.js";
 import { newerThan } from "./paging.js";
 
@@ -45,17 +53,23 @@ export interface UnitRow {
   data: UnitData;
   /** A coder answered about it. */
   coded: boolean;
+  /** Coders get it: it has a current version. */
+  deployed: boolean;
 }
 
-/** Which draft units (`draftUnits`): by id or external id, or a page of them. */
+/** Which draft units (`draftUnits`): by id or external id, or a page of them; `removed`: the removed units instead. */
 export interface DraftUnitsQuery {
   ids?: number[];
   externalIds?: string[];
   limit?: number;
   offset?: number;
+  removed?: boolean;
 }
 
-/** A study's draft units with their data, in id order. */
+/** The draft's units, or (`removed`) the units taken out of it. */
+const inDraft = (studyId: number, removed = false) => and(eq(units.studyId, studyId), eq(units.inDraft, !removed));
+
+/** A study's draft units (or the removed ones, with their last draft copy) with their data, in id order. */
 export async function draftUnits(db: Db, studyId: number, query: DraftUnitsQuery = {}): Promise<UnitRow[]> {
   const withData = db
     .select({
@@ -63,13 +77,13 @@ export async function draftUnits(db: Db, studyId: number, query: DraftUnitsQuery
       studyId: units.studyId,
       externalId: units.externalId,
       coded: units.coded,
+      deployed: unitDeployed(unitsId).as("deployed"),
       data: unitDraftData(units.id).as("data"),
     })
     .from(units)
     .where(
       and(
-        eq(units.studyId, studyId),
-        eq(units.inDraft, true),
+        inDraft(studyId, query.removed),
         query.ids ? anyOf(units.id, query.ids) : undefined,
         query.externalIds ? anyOf(units.externalId, query.externalIds) : undefined,
       ),
@@ -85,6 +99,7 @@ export async function draftUnits(db: Db, studyId: number, query: DraftUnitsQuery
       studyId: t.studyId,
       externalId: t.externalId,
       coded: t.coded,
+      deployed: t.deployed,
       data: t.data,
       hash: unitDataHash(t.data),
     })
@@ -104,7 +119,7 @@ export async function draftFieldValues(
     .innerJoin(unitDraft, eq(unitDraft.unitId, units.id))
     .innerJoin(unitFieldNames, eq(unitFieldNames.id, unitDraft.fieldId))
     .innerJoin(unitValues, eq(unitValues.id, unitDraft.valueId))
-    .where(and(eq(units.studyId, studyId), eq(unitFieldNames.name, field)));
+    .where(and(inDraft(studyId), eq(unitFieldNames.name, field)));
 }
 
 /** Some fields' values in the draft: per unit, its values in these fields (those it has). */
@@ -121,7 +136,7 @@ export async function draftColumnValues(
     .innerJoin(unitDraft, eq(unitDraft.unitId, units.id))
     .innerJoin(unitFieldNames, eq(unitFieldNames.id, unitDraft.fieldId))
     .innerJoin(unitValues, eq(unitValues.id, unitDraft.valueId))
-    .where(and(eq(units.studyId, studyId), eq(units.inDraft, true), anyOf(unitFieldNames.name, fields)));
+    .where(and(inDraft(studyId), anyOf(unitFieldNames.name, fields)));
   for (const r of rows) values.set(r.unitId, { ...values.get(r.unitId), [r.field]: r.value as UnitDataValue });
   return values;
 }
@@ -143,25 +158,26 @@ export async function getUnitFields(db: Db, studyId: number): Promise<UnitField[
   return latest ? designVersionUnits(latest).fields : [];
 }
 
-/** Units in the draft. */
-export function unitCount(db: Db, studyId: number): Promise<number> {
-  return db.$count(units, and(eq(units.studyId, studyId), eq(units.inDraft, true)));
+/** Units in the draft, or (`removed`) taken out of it. */
+export function unitCount(db: Db, studyId: number, removed = false): Promise<number> {
+  return db.$count(units, inDraft(studyId, removed));
 }
 
 export function toUnitResponse(row: UnitRow): UnitResponse {
-  return { id: row.id, externalId: row.externalId, data: row.data, coded: row.coded };
+  return { id: row.id, externalId: row.externalId, data: row.data, coded: row.coded, deployed: row.deployed };
 }
 
 /**
- * A study's draft units without their data, in id order: what a client
- * compares with its own copy (`hash`). The hash is made in the database, so
- * no unit's data comes to the server for it. `page`: at most `limit` of
- * them, after the unit `after`.
+ * A study's draft units (or the `removed` ones) without their data, in id
+ * order: what a client compares with its own copy (`hash`). The hash is
+ * made in the database, so no unit's data comes to the server for it.
+ * `page`: at most `limit` of them, after the unit `after`.
  */
 export async function draftUnitMetas(
   db: Db,
   studyId: number,
   page?: { after?: number; limit: number },
+  removed = false,
 ): Promise<UnitMeta[]> {
   const query = db
     .select({
@@ -169,9 +185,10 @@ export async function draftUnitMetas(
       externalId: units.externalId,
       hash: unitDataHash(unitDraftData(units.id)),
       coded: units.coded,
+      deployed: unitDeployed(unitsId),
     })
     .from(units)
-    .where(and(eq(units.studyId, studyId), eq(units.inDraft, true), newerThan(units.id, page?.after)))
+    .where(and(inDraft(studyId, removed), newerThan(units.id, page?.after)))
     .orderBy(asc(units.id))
     .$dynamic();
   return page ? query.limit(page.limit) : query;
@@ -202,8 +219,7 @@ export async function setUnitFields(db: Db, studyId: number, fields: UnitField[]
 
 /**
  * Puts units in the draft: new ones, or new content for existing ones
- * (also ones taken out of the draft earlier). Returns their ids by
- * external id.
+ * (also removed ones: they are restored). Returns their ids by external id.
  */
 export async function saveUnits(
   db: Db,
@@ -256,10 +272,11 @@ export async function dropDraftFields(db: Db, studyId: number, names: string[]):
 }
 
 /**
- * Takes a unit out of the draft. A unit never deployed and without answers
- * is deleted; otherwise it stays for those (and comes back when uploaded again).
+ * Takes a unit out of the draft and its sets. A unit never deployed and
+ * without answers is deleted; otherwise it is removed: it stays, with its
+ * draft copy, for its versions and answers, until restored (`saveUnits`).
  */
-export async function removeUnit(db: Db, studyId: number, unitId: number): Promise<void> {
+export async function removeUnit(db: Db, studyId: number, unitId: number): Promise<"deleted" | "removed"> {
   await lockUnits(db, studyId, "write");
   const draftSets = db
     .select({ id: unitSets.id })
@@ -268,9 +285,8 @@ export async function removeUnit(db: Db, studyId: number, unitId: number): Promi
   await db
     .delete(unitSetMembers)
     .where(and(eq(unitSetMembers.unitId, unitId), inArray(unitSetMembers.setId, draftSets)));
-  const unit = and(eq(units.studyId, studyId), eq(units.id, unitId));
   // Only this study's unit: an id of another study's unit removes nothing
-  await db.delete(unitDraft).where(inArray(unitDraft.unitId, db.select({ id: units.id }).from(units).where(unit)));
+  const unit = and(eq(units.studyId, studyId), eq(units.id, unitId));
   const hasVersions = exists(
     db
       .select({ one: sql`1` })
@@ -284,6 +300,7 @@ export async function removeUnit(db: Db, studyId: number, unitId: number): Promi
   if (kept) await db.update(units).set({ inDraft: false }).where(unit);
   else await db.delete(units).where(unit);
   await deleteUnusedValues(db, studyId);
+  return kept ? "removed" : "deleted";
 }
 
 /** Values neither a draft nor a version refers to. */
@@ -404,7 +421,10 @@ export async function unitChanges(db: Db, studyId: number, scope: VersionScope):
     db,
     sql`${targets(studyId, scope)}, ${setRows(studyId)}
     SELECT
-      (SELECT count(*)::int FROM target t WHERE NOT EXISTS (SELECT 1 FROM live l WHERE l.unit_id = t.unit_id)) AS added,
+      (SELECT count(*)::int FROM target t WHERE NOT EXISTS (SELECT 1 FROM live l WHERE l.unit_id = t.unit_id)
+        AND NOT EXISTS (SELECT 1 FROM unit_versions v WHERE v.unit_id = t.unit_id)) AS added,
+      (SELECT count(*)::int FROM target t WHERE NOT EXISTS (SELECT 1 FROM live l WHERE l.unit_id = t.unit_id)
+        AND EXISTS (SELECT 1 FROM unit_versions v WHERE v.unit_id = t.unit_id)) AS restored,
       (SELECT count(*)::int FROM target t JOIN live l ON l.unit_id = t.unit_id WHERE l.content <> t.content) AS changed,
       (SELECT count(*)::int FROM live l WHERE NOT EXISTS (SELECT 1 FROM target t WHERE t.unit_id = l.unit_id)) AS removed,
       ${sets} AS sets`,
@@ -429,7 +449,8 @@ export async function draftFingerprint(db: Db, studyId: number): Promise<string>
 }
 
 /** Whether a change summary changes anything. */
-export const anyUnitChanges = (c: UnitChanges) => c.added > 0 || c.changed > 0 || c.removed > 0 || c.sets;
+export const anyUnitChanges = (c: UnitChanges) =>
+  c.added > 0 || c.restored > 0 || c.changed > 0 || c.removed > 0 || c.sets;
 
 /**
  * Deploys the units as deployment version `deploy` (`scope`): a new
@@ -562,10 +583,6 @@ export async function unitIds(db: Db, studyId: number, live: boolean): Promise<n
         .from(unitVersions)
         .where(and(eq(unitVersions.studyId, studyId), isNull(unitVersions.toDeploy)))
         .orderBy(asc(unitVersions.unitId))
-    : await db
-        .select({ id: units.id })
-        .from(units)
-        .where(and(eq(units.studyId, studyId), eq(units.inDraft, true)))
-        .orderBy(asc(units.id));
+    : await db.select({ id: units.id }).from(units).where(inDraft(studyId)).orderBy(asc(units.id));
   return found.map((r) => r.id);
 }

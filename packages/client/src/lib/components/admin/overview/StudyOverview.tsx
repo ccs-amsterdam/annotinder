@@ -17,9 +17,9 @@ import { TeamSettings } from "./TeamSettings";
 import { KeySettings } from "./KeySettings";
 import { ExampleNotice } from "./ExampleNotice";
 import { TabList } from "@/components/ui/tab-list";
-import { StudyHistory } from "./StudyHistory";
+import { StudyHistoryButton } from "./StudyHistory";
 
-type OverviewTarget = "Units" | "Links" | "Coders" | "Results";
+type OverviewTarget = "Units" | "Coders" | "Results";
 
 interface StudyOverviewProps {
   client: ResearcherApi;
@@ -31,8 +31,8 @@ interface StudyOverviewProps {
 /**
  * The study's front page (docs/client.md §7), kept simple: whether it's
  * live (and which design versions are live and in draft), the study in a
- * few facts (who the coders are, units, coded, last activity, links), the answers
- * per day, and its history (who changed what). The study's settings are on
+ * few facts (who the coders are, units, coded, last activity, the link), the answers
+ * per day, and a button for its history (who changed what), in a dialog. The study's settings are on
  * their own page (`StudySettingsPage`).
  */
 export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOverviewProps) {
@@ -46,7 +46,7 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
   const versions = describeVersions(designVersions, deployment?.designVersionId ?? null);
   const kind = useStudyKind(client);
   const overview = overviewQuery.data;
-  const openLinks = (linksQuery.data ?? []).filter((link) => !link.revokedAt && !link.retiredAt).length;
+  const link = (linksQuery.data ?? []).find((l) => !l.retiredAt);
   const count = (n: number | undefined, one: string, many = `${one}s`) =>
     n === undefined ? "…" : `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -107,9 +107,9 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
             onClick={() => onNavigate("Coders")}
           />
           <Fact
-            label="Links"
-            value={linksQuery.data ? `${openLinks} active` : "…"}
-            onClick={() => onNavigate("Links")}
+            label="Link"
+            value={linksQuery.data ? (link ? (link.revokedAt ? "Revoked" : "Open") : "Not yet") : "…"}
+            onClick={() => onNavigate("Coders")}
           />
         </dl>
       </Card>
@@ -118,9 +118,7 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
         {overview ? <ActivityChart activity={overview.activity} /> : <Loading />}
       </Card>
 
-      <Card title="History" subtitle="Who changed what in the study, and how">
-        <StudyHistory client={client} />
-      </Card>
+      <StudyHistoryButton client={client} />
     </div>
   );
 }

@@ -225,7 +225,47 @@ export const DATA_STEPS: readonly DataStep[] = [
       );
     },
   },
+  {
+    // A URL parameter is a design variable (format 13, `$var.<name>.value`, was `$session.<name>`), and one
+    // whose name an item has gets another name in the format upgrade: the sessions' values under it follow,
+    // and the study's return links read `$var`, by the deployed design (else the latest)
+    name: "0017_url_param_variables",
+    after: 17,
+    run: async (db) => {
+      const designs = await settingDesigns(db);
+      for (const design of designs.filter(
+        (d) => d.deployed || !designs.some((o) => o.study_id === d.study_id && o.deployed),
+      )) {
+        for (const [name, renamed] of variableParamNames(design)) {
+          if (renamed !== name)
+            await db.execute(
+              sql`UPDATE "coder_sessions" SET "session" = ("session" - ${name}::text) || jsonb_build_object(${renamed}::text, "session"->${name}::text)
+                  WHERE "study_id" = ${design.study_id} AND "session" ? ${name}::text`,
+            );
+          await db.execute(
+            sql`UPDATE "studies" SET "redirect_urls" = regexp_replace("redirect_urls"::text, ${`[$]session[.]${name}(?![A-Za-z0-9_])`}, ${`$var.${renamed}.value`}, 'g')::jsonb
+                WHERE "id" = ${design.study_id}`,
+          );
+        }
+      }
+    },
+  },
 ];
+
+/** A design's URL parameters that are design variables: their names before format 13 and after (in order). */
+function variableParamNames(design: SettingDesign): [string, string][] {
+  if (design.format_version >= 13) return [];
+  const at12 = upgradeDesign({ items: design.items, session: design.session }, design.format_version, 12);
+  const at13 = upgradeDesign(at12, 12, 13);
+  const params = (session: unknown) =>
+    isObject(session) && Array.isArray(session.urlParams) ? session.urlParams.filter(isObject) : [];
+  const after = params(at13.session);
+  return params(at12.session).flatMap((p, i) =>
+    typeof p.name === "string" && !p.coderDetail && typeof after[i]?.name === "string"
+      ? [[p.name, after[i].name as string] as [string, string]]
+      : [],
+  );
+}
 
 /** The name the format upgrade gives a design's URL parameter `pseudo_id` (the parameters keep their order), if it has one. */
 function pseudoIdParamName(design: SettingDesign): string | null {

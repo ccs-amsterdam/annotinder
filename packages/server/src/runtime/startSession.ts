@@ -2,18 +2,21 @@ import type { DeviceDetails } from "../shared/devices.js";
 import { DEFAULT_BLOCK_MESSAGE } from "@annotinder/contracts";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { type Db } from "../db/index.js";
-import { sessionDevices, coderSessions, coders, links, studies } from "../db/schema/index.js";
+import { sessionDevices, coderSessions, coders, links } from "../db/schema/index.js";
 import { type SessionRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
 import { coderDetailValues, linkParticipantId, sessionValues, type SessionRules } from "./sessionValues.js";
-import { coderOfUser, confirmCoder, linkCoder, signUpCoder, type StudyCoder } from "../shared/studyCoders.js";
+import { coderOfUser, confirmCoder, linkCoder, type StudyCoder } from "../shared/studyCoders.js";
+import { coderLeft, mayJoin, noAccess } from "../shared/joining.js";
+import { claimLinkStudy } from "../shared/claimLinks.js";
+import { studyContact } from "../shared/studies.js";
 import { nothingHere } from "./session.js";
 import type { CoderLogin, ResolveCoderRequest } from "./types.js";
 import { advisoryLock } from "../db/locks.js";
 
 // Starting a coder's session (docs/coder-identity.md §4-5): the session a
-// device has, the session of the team's coder the login is (who may have
-// just signed up), or a crowd's new one.
+// device has, the session of the team's coder the login is (who joined),
+// or a crowd's new one.
 
 /**
  * The most sessions one coder id has in a study. A new session of a known
@@ -90,9 +93,12 @@ export const coderBlocked = (message: string | null) =>
 
 /**
  * The session of a device that has none here (docs/coder-identity.md §5).
- * A team's coders sign in: a login that is one of them is that coder (401
- * `auth_required` without a login, 403 `email_not_allowed` for anyone
- * else). A crowd's coders come by the link.
+ * A team's coders sign in: a login that is one of them who joined is that
+ * coder (401 `auth_required` without a login); a claim link opened as the
+ * study's link goes to the claim page (409 `claim_link`); one who may join but hasn't
+ * gets 409 `join_required` (the join screen comes first), one who left 403
+ * `coder_left`, anyone else 403 `email_not_allowed`. A crowd's coders come
+ * by the link.
  */
 export async function findOrCreateCoder(
   db: Db,
@@ -104,35 +110,32 @@ export async function findOrCreateCoder(
   if (!rules) throw nothingHere();
   if (rules.kind === "crowd") return linkSession(db, studyId, request, rules, opener);
   const { login } = opener;
+  const mine = login && (await coderOfUser(db, studyId, login.id));
+  if (!mine && (await opensAsClaimLink(db, studyId, request.linkSecret))) throw claimLink();
   if (!login) throw new HttpError(401, "This study requires login", "auth_required");
-  const mine = await coderOfUser(db, studyId, login.id);
-  if (!mine) {
-    // Without a link that starts sessions, nothing here (404), as for anyone
-    await openLink(db, studyId, request);
-    throw noAccess();
-  }
-  return signedInSession(db, studyId, request, rules, mine, login);
+  if (mine?.leftAt) throw coderLeft();
+  if (mine?.joinedAt) return signedInSession(db, studyId, request, rules, mine, login);
+  if (mine) throw joinRequired();
+  // Without a link that starts sessions, nothing here (404), as for anyone
+  await openLink(db, studyId, request);
+  if (await mayJoin(db, studyId, login, request.linkSecret)) throw joinRequired();
+  throw noAccess();
 }
 
-/** 403 `email_not_allowed`: the login isn't one of the team's coders. */
-const noAccess = () => new HttpError(403, "This email address has no access to this study", "email_not_allowed");
+/** Whether the link the request came with is a claim link of the study's coder (a personal link from 0.10 is). */
+async function opensAsClaimLink(db: Db, studyId: number, secret: string | undefined): Promise<boolean> {
+  return secret !== undefined && (await claimLinkStudy(db, secret)) === studyId;
+}
+
+/** 409 `claim_link`: the link opens as a claim link (`/code/<deployment>/join?key=<secret>`). */
+const claimLink = () => new HttpError(409, "This is a claim link: sign in to join as its coder", "claim_link");
+
+/** 409 `join_required`: the login may join the team's study, on the join screen first. */
+const joinRequired = () => new HttpError(409, "Join the study first", "join_required");
 
 /** 403 `no_units_yet`: a team's coder whose units the researchers give has none yet. */
 const noUnitsYet = () =>
   new HttpError(403, "You've joined. The researchers haven't given you units yet.", "no_units_yet");
-
-/**
- * Self sign-up on a team's link (`signUpCoder`): a login on the link that
- * is no coder of the study becomes one, where the study takes them. Before
- * the session starts, in a transaction of its own, so the new coder stays
- * when they can't start yet (no units of their own).
- */
-export async function signUpOnLink(db: Db, studyId: number, request: ResolveCoderRequest, login: CoderLogin) {
-  if (request.sessionRules?.kind !== "team" || !request.linkSecret) return;
-  if (await coderOfUser(db, studyId, login.id)) return;
-  await openLink(db, studyId, request);
-  await signUpCoder(db, studyId, login);
-}
 
 /**
  * The session of a team's coder (one each, also when a new one is asked
@@ -215,7 +218,7 @@ async function linkSession(
  * study's preview (by `studyId`), or coding anyway.
  */
 function researcherLink(studyId: number): HttpError {
-  const message = "You're a researcher in this study: answers here count as a real coder";
+  const message = "You're a researcher on this study: answers here count as a real coder";
   return new HttpError(409, message, "researcher_link", undefined, { studyId });
 }
 
@@ -261,7 +264,7 @@ async function openLink(db: Db, studyId: number, request: ResolveCoderRequest) {
 /**
  * Whether the coder id has sessions in the study already: then a new one
  * needs asking for (409 `coder_has_session`, with the study's contact
- * address), and there is a most (403
+ * person where it shows them), and there is a most (403
  * `coder_session_limit`).
  */
 async function coderHasSessions(
@@ -274,12 +277,8 @@ async function coderHasSessions(
   await lockCoder(db, studyId, coder);
   const count = await db.$count(coderSessions, and(eq(coderSessions.studyId, studyId), eq(coderSessions.coder, coder)));
   if (count > 0 && !request.newSession) {
-    const [study] = await db
-      .select({ contactEmail: studies.contactEmail })
-      .from(studies)
-      .where(eq(studies.id, studyId));
     const message = "This coder already has a session on another device";
-    throw new HttpError(409, message, "coder_has_session", undefined, { contactEmail: study?.contactEmail ?? null });
+    throw new HttpError(409, message, "coder_has_session", undefined, { contact: await studyContact(db, studyId) });
   }
   if (count >= MAX_SESSIONS_PER_CODER) {
     throw new HttpError(403, "This coder has started too many sessions", "coder_session_limit");

@@ -26,8 +26,12 @@ import {
   closedGuard,
   resolveRequestCoder,
   urlParamsOf,
+  verifiedLogin,
   versionGuard,
 } from "./runtime/requestCoder.js";
+import { claimInvalid } from "./shared/claimLinks.js";
+import { checkJoin, join } from "./shared/joining.js";
+import { rateLimit } from "./shared/rateLimit.js";
 import type { Coder, DeploymentRuntime } from "./runtime/runtime.js";
 import { idParam, parseJson } from "./shared/request.js";
 
@@ -69,6 +73,16 @@ async function admitCoder(server: Server, c: Context<CoderEnv>, options?: { star
   c.set("deviceId", deviceId);
   c.set("signIn", signIn);
   return newSession;
+}
+
+/** A device's claim (`/claim`): the join request with the device's key, and the login that claims. */
+async function deviceClaim(server: Server, c: Context) {
+  requireClientHeader(c);
+  const login = await verifiedLogin(server, c, "go on in this study");
+  const deployment = c.req.param("deployment")!;
+  const device = readDevice(c);
+  if (!device || isPreviewId(deployment)) throw claimInvalid();
+  return { request: { deployment, deviceKey: await coderKey(device, deployment) }, login };
 }
 
 /**
@@ -113,6 +127,17 @@ export function coderApi(server: Server): Hono {
     const runtime = await admitDeletion(server, c.req.param("deployment")!, body.key);
     await runtime.requestDeletion(body.key);
     return c.body(null, 204);
+  });
+
+  // The device's session of a team's coder without an address or login claims them: the join screen, and Join
+  // (docs/coder-identity.md §5). No session needed: the coder can't code before.
+  app.post("/claim/check", rateLimit(server.rateLimiter, "claim"), async (c) => {
+    const { request, login } = await deviceClaim(server, c);
+    return c.json(await checkJoin(server.db, request, login));
+  });
+  app.post("/claim", rateLimit(server.rateLimiter, "claim"), async (c) => {
+    const { request, login } = await deviceClaim(server, c);
+    return c.json(await server.db.transaction((tx) => join(tx, request, login)));
   });
 
   // This device's session here, for the coder home: never starts one (docs/api/coder.md).

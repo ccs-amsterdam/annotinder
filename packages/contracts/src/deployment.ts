@@ -12,6 +12,8 @@ import { ViaSchema } from "./logs.js";
 /** The draft's units compared with the deployed ones. */
 export const UnitChangesSchema = z.object({
   added: z.number().int().nonnegative(),
+  /** Removed units back in the study (they were deployed before). */
+  restored: z.number().int().nonnegative(),
   /** Units with other content (a new version). */
   changed: z.number().int().nonnegative(),
   removed: z.number().int().nonnegative(),

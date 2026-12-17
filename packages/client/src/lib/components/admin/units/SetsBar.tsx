@@ -33,6 +33,9 @@ export function SetsBar({
   client,
   groups,
   allCount,
+  removedCount,
+  showingRemoved,
+  onShowRemoved,
   current,
   setLabel,
   crowd,
@@ -46,6 +49,10 @@ export function SetsBar({
   client: ResearcherApi;
   groups: SetGroupResponse[];
   allCount: number;
+  /** How many units are removed; `showingRemoved`: they are shown (`onShowRemoved`). */
+  removedCount: number;
+  showingRemoved: boolean;
+  onShowRemoved: () => void;
   current: ShownSet | null;
   /** How a set is shown (a coder set's coders by name). */
   setLabel: (group: string, set: string) => string;
@@ -67,9 +74,14 @@ export function SetsBar({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <button type="button" className={chipClass(current === null)} onClick={() => onSelect(null)}>
+        <button type="button" className={chipClass(current === null && !showingRemoved)} onClick={() => onSelect(null)}>
           All units <span className="text-muted-foreground">{allCount}</span>
         </button>
+        {(removedCount > 0 || showingRemoved) && (
+          <button type="button" className={chipClass(showingRemoved)} onClick={onShowRemoved}>
+            Removed <span className="text-muted-foreground">{removedCount}</span>
+          </button>
+        )}
         {children}
         <div className="ml-auto flex gap-1.5">
           <CreateSetMenu

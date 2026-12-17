@@ -7,6 +7,7 @@ import { DeployPanel } from "./DeployPanel";
 import { CoderSetChecks } from "./coders/CoderSetChecks";
 import { UnassignedNotice } from "./coders/UnassignedNotice";
 import { DeployErrors } from "./deploy/DeployErrors";
+import { HowCodersJoin } from "./deploy/HowCodersJoin";
 import { useDeployAction, useDeployPageData } from "./deploy/useDeployPage";
 import {
   AllDeployed,
@@ -23,7 +24,7 @@ import {
  * deploying it. The editor only saves; deploying happens here. The deploy
  * check (the server's dry run) runs when the page opens: with errors, the
  * page shows them, each with the way to the page that fixes it, and
- * nothing else. With a set per coder, also what deploying asks of the
+ * nothing else. Once live, how coders join (`HowCodersJoin`). With a set per coder, also what deploying asks of the
  * coders (an email address to sign in with) and the units in no coder's set.
  */
 export function DeployPage({ client, onOpen }: { client: ResearcherApi; onOpen: (page: FixPage) => void }) {
@@ -46,7 +47,11 @@ export function DeployPage({ client, onOpen }: { client: ResearcherApi; onOpen: 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       {/* Pausing the live study: here, with deploying, not on the overview (it stops coders) */}
-      {deployment && <LiveStatus client={client} deployment={deployment} />}
+      {deployment && (
+        <LiveStatus client={client} deployment={deployment}>
+          <HowCodersJoin client={client} onOpenCoders={() => onOpen("Coders")} />
+        </LiveStatus>
+      )}
       {warnings && <DeployedNotice warnings={warnings} openCoders={openCoders} />}
       {check.error && <p className="text-sm text-destructive">The deploy check failed: {check.error.message}</p>}
       {errors.length > 0 ? (

@@ -50,6 +50,7 @@ export * from "./answerKey.js";
 export * from "./study.js";
 export * from "./recipe.js";
 export * from "./coder.js";
+export * from "./connections.js";
 export * from "./studyKind.js";
 export * from "./variableValue.js";
 export * from "./session.js";

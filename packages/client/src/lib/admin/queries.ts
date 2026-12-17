@@ -68,6 +68,7 @@ import type {
   SetGroupResponse,
   SetGroupWrite,
   LoginSession,
+  Connection,
   StudyTopic,
 } from "@annotinder/contracts";
 import { ResearcherApiError, type ResearcherApi, type UnitPageQuery } from "../api/httpResearcherApi";
@@ -81,6 +82,7 @@ import { usePagedList } from "./usePagedList";
 
 const keys = {
   loginSessions: ["admin", "me", "sessions"] as const,
+  connections: ["admin", "me", "connections"] as const,
   accountActivity: ["admin", "me", "activity"] as const,
   history: (studyId?: number) => ["admin", "study", studyId ?? "current", "history"] as const,
   studies: ["admin", "studies"] as const,
@@ -311,8 +313,12 @@ export function useDeleteDesignVersionMutation(client: ResearcherApi): UseMutati
   });
 }
 
-export function useUnitsQuery(client: ResearcherApi): UseQueryResult<UnitMeta[]> {
-  return useQuery({ queryKey: keys.units(client.studyId), queryFn: () => client.listUnits() });
+/** The draft's units, or (`removed`) the removed ones. */
+export function useUnitsQuery(client: ResearcherApi, removed = false): UseQueryResult<UnitMeta[]> {
+  return useQuery({
+    queryKey: removed ? [...keys.units(client.studyId), "removed"] : keys.units(client.studyId),
+    queryFn: () => client.listUnits(removed),
+  });
 }
 
 export function useUnitFieldsQuery(client: ResearcherApi): UseQueryResult<UnitField[]> {
@@ -357,22 +363,35 @@ export function useCreateUnitsMutation(client: ResearcherApi) {
   });
 }
 
-/** Deletes units (not coded ones), one request each. */
+/** What deleting, removing or restoring units changes: the units, their sets, the coders' units, the overview, what deploying would change. */
+function unitsLeftOrBack(queryClient: QueryClient, studyId?: number) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: keys.units(studyId) }),
+    queryClient.invalidateQueries({ queryKey: keys.coders(studyId) }),
+    queryClient.invalidateQueries({ queryKey: keys.sets(studyId) }),
+    queryClient.invalidateQueries({ queryKey: keys.overview(studyId) }),
+    queryClient.invalidateQueries({ queryKey: keys.pending(studyId) }),
+  ]);
+}
+
+/** Deletes units, or removes the coded and deployed ones, one request each. */
 export function useDeleteUnitsMutation(client: ResearcherApi): UseMutationResult<void, Error, number[]> {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (ids: number[]) => {
       for (const id of ids) await client.deleteUnit(id);
     },
-    // The unit also leaves the draft's sets. Also after a failure: the units before it are gone
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: keys.units(client.studyId) }),
-        queryClient.invalidateQueries({ queryKey: keys.coders(client.studyId) }),
-        queryClient.invalidateQueries({ queryKey: keys.sets(client.studyId) }),
-        queryClient.invalidateQueries({ queryKey: keys.overview(client.studyId) }),
-        queryClient.invalidateQueries({ queryKey: keys.pending(client.studyId) }),
-      ]),
+    // Also after a failure: the units before it are gone
+    onSettled: () => unitsLeftOrBack(queryClient, client.studyId),
+  });
+}
+
+/** Puts removed units back in the draft. */
+export function useRestoreUnitsMutation(client: ResearcherApi): UseMutationResult<UnitResponse[], Error, number[]> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: number[]) => client.restoreUnits(ids),
+    onSuccess: () => unitsLeftOrBack(queryClient, client.studyId),
   });
 }
 
@@ -877,6 +896,22 @@ export function useCoderUnitsQuery(client: ResearcherApi, enabled = true): UseQu
     queryKey: [...keys.coders(client.studyId), "units"],
     queryFn: () => client.listCoderUnits(),
     enabled,
+  });
+}
+
+/** The user's connections: for the Connections page, and to suggest addresses when adding coders or researchers. */
+export function useConnectionsQuery(client: ResearcherApi): UseQueryResult<Connection[]> {
+  return useQuery({ queryKey: keys.connections, queryFn: () => client.listConnections() });
+}
+
+/** Replaces the user's own tags on a connection. */
+export function useConnectionTagsMutation(
+  client: ResearcherApi,
+): UseMutationResult<string[], Error, { userId: number; tags: string[] }> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, tags }) => client.putConnectionTags(userId, tags),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.connections }),
   });
 }
 

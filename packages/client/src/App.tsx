@@ -161,6 +161,7 @@ function AppHeader() {
               dev={researcher.dev}
               canLogIn={researcher.state.options.login}
               onOpenSessions={() => void navigate({ to: "/research/sessions" })}
+              onOpenConnections={() => void navigate({ to: "/research/connections" })}
               onRefresh={researcher.reloadMe}
             />
           </Suspense>
@@ -238,6 +239,7 @@ function ResearchPage({ location }: { location: AdminLocation }) {
     if (to.page === "studies") void navigate({ to: "/research", replace });
     else if (to.page === "server") void navigate({ to: "/research/admin", replace });
     else if (to.page === "sessions") void navigate({ to: "/research/sessions", replace });
+    else if (to.page === "connections") void navigate({ to: "/research/connections", replace });
     else
       void navigate({
         to: "/research/studies/$studyId/$tab",
@@ -284,6 +286,7 @@ function ResearchLayout() {
   let location: AdminLocation = { page: "studies" };
   if (parts[0] === "admin") location = { page: "server" };
   else if (parts[0] === "sessions") location = { page: "sessions" };
+  else if (parts[0] === "connections") location = { page: "connections" };
   else if (parts[0] === "studies" && Number(parts[1]) > 0) {
     const version = Number((search as StringSearch).version);
     location = {
@@ -376,6 +379,7 @@ const researchRoute = createRoute({
 const researchIndexRoute = createRoute({ getParentRoute: () => researchRoute, path: "/" });
 const serverAdminRoute = createRoute({ getParentRoute: () => researchRoute, path: "/admin" });
 const sessionsRoute = createRoute({ getParentRoute: () => researchRoute, path: "/sessions" });
+const connectionsRoute = createRoute({ getParentRoute: () => researchRoute, path: "/connections" });
 const connectRoute = createRoute({ getParentRoute: () => researchRoute, path: "/connect" });
 const studyRoute = createRoute({
   getParentRoute: () => researchRoute,
@@ -475,6 +479,7 @@ const routeTree = rootRoute.addChildren([
       researchIndexRoute,
       serverAdminRoute,
       sessionsRoute,
+      connectionsRoute,
       connectRoute,
       studyRoute,
       studyTabRoute,

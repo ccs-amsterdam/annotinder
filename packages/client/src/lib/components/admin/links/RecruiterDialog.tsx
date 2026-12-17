@@ -6,7 +6,7 @@ import { useRecruiterPageMutations, useRecruiterPageQuery } from "../../../admin
 import { formatWhen } from "../../../admin/format";
 import { useConfirm } from "../../../hooks/useConfirm";
 import { Button } from "@/components/ui/button";
-import { HelpButton } from "../../../help/HelpButton";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCopied } from "./useCopied";
 
 /**
@@ -14,41 +14,45 @@ import { useCopied } from "./useCopied";
  * for whoever recruits its participants, at a secret address. Here it is
  * made, given a new address, or turned off.
  */
-export function RecruiterSection({ client, publicId }: { client: ResearcherApi; publicId: string }) {
+export function RecruiterDialog({
+  client,
+  publicId,
+  onClose,
+}: {
+  client: ResearcherApi;
+  publicId: string;
+  onClose: () => void;
+}) {
   const page = useRecruiterPageQuery(client);
   const { create, renew, remove } = useRecruiterPageMutations(client);
   const error = create.error ?? renew.error ?? remove.error;
   return (
-    <section data-guide="recruiter" className="flex flex-col gap-2">
-      <h2 className="flex items-center gap-1.5 text-lg font-medium">
-        Recruiter page
-        <HelpButton label="About the recruiter page">
-          A page for whoever recruits participants, such as a panel company or a research assistant. It shows the
-          study&apos;s public title, the link with its URL parameters, where participants are sent at the end, and how
-          many started, finished or were screened out. No answers and nothing about who the participants are. Anyone
-          with its address can open it, without signing in.
-        </HelpButton>
-      </h2>
-      {page.isLoading ? null : page.data ? (
-        <PageAddress
-          url={recruiterPageUrl(publicId, page.data.secret)}
-          page={page.data}
-          busy={renew.isPending || remove.isPending}
-          onRenew={() => renew.mutate()}
-          onTurnOff={() => remove.mutate()}
-        />
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm text-muted-foreground">
-            Share the study&apos;s link, its URL parameters, return links and progress with a recruiter.
-          </p>
-          <Button size="sm" variant="outline" disabled={create.isPending} onClick={() => create.mutate()}>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Recruiter page</DialogTitle>
+          <DialogDescription>
+            A page for whoever recruits participants, such as a panel company. It shows the study&apos;s public title,
+            the link with its URL parameters, where participants are sent at the end, and how many started, finished or
+            were screened out. No answers, nothing about who the participants are. Anyone with its address can open it.
+          </DialogDescription>
+        </DialogHeader>
+        {page.isLoading ? null : page.data ? (
+          <PageAddress
+            url={recruiterPageUrl(publicId, page.data.secret)}
+            page={page.data}
+            busy={renew.isPending || remove.isPending}
+            onRenew={() => renew.mutate()}
+            onTurnOff={() => remove.mutate()}
+          />
+        ) : (
+          <Button className="self-start" size="sm" disabled={create.isPending} onClick={() => create.mutate()}>
             Make a recruiter page
           </Button>
-        </div>
-      )}
-      {error && <p className="text-xs text-destructive">{error.message}</p>}
-    </section>
+        )}
+        {error && <p className="text-xs text-destructive">{error.message}</p>}
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -55,7 +55,7 @@ The preview beside the form shows the question as coders see it, with a unit.
 
 You choose who the coders are when you make the study, and it stays that way. **Settings** shows it.
 
-- **A team**: you add coders by email address, and they sign in with it. In **Settings** you can also let anyone with the link join.
+- **A team**: you add coders by email address, and they sign in with it. In the setup on the **Coders** page you can also let anyone with the link join.
 - **A crowd**: anyone with the link takes part, such as a panel or a class.
 
 This study's coders are a team. To make a crowd's study from it, copy it in the studies list.
@@ -64,10 +64,10 @@ This study's coders are a team. To make a crowd's study from it, copy it in the 
 
 <!-- page: Coders, state: topic, mark: distribution -->
 
-**How are units assigned to coders?**, at the top of the **Coders** page, says which units each coder gets. A team's coders get:
+**How are units assigned to coders?**, in the setup at the top of the **Coders** page, says which units each coder gets. A team's coders get:
 
 - **I assign them**: you give each coder their units.
-- **Automatically divide units**: coders get units while they code, until each unit has enough coders (how many: below it).
+- **Automatically divide units**: coders get units while they code, until each unit has enough coders (how many: in the same dialog).
 
 A crowd chooses between **Everyone codes all units** and **Automatically divide units**. This study's researchers assign the units. You can change it while the study runs: deploying applies it.
 
@@ -80,7 +80,7 @@ On the **Coders** page, add the coders by email address. In the coders table, **
 - **Distribute units over the selected coders** gives every unit its coders at once: which units, in what order, and stratified by a column.
 - **Import assignments…** reads them from a CSV file, with `id` and `email`.
 - The table at the top counts the units by their number of coders: unassigned, assigned and done.
-- **Coders per unit** above 1 lets you check how well coders agree.
+- **Max coders per unit** (in the setup) above 1 lets you check how well coders agree.
 
 ## Sets from a column {#sets-from-column}
 
@@ -104,15 +104,15 @@ Coders see the study once it is deployed.
 
 ## The study's link {#links}
 
-<!-- page: Links, state: deployed, mark: links -->
+<!-- page: Coders, state: deployed, mark: study-link -->
 
-The **Links** page has the study's link: send it to your coders.
+The top of the **Coders** page has the study's link: send it to your coders. Once the study is live, the **Deploy** page shows it too.
 
 ## Coders sign in {#sign-in}
 
 <!-- page: Coders, state: coded, mark: coders-table -->
 
-These coders sign in with the account of their email address, so you always know who coded what. A coder without an address can join with a claim link (**Copy claim link…** in their menu).
+These coders sign in with the account of their email address, so you always know who coded what. The first time, they see the study and its researchers, and press **Join**: you then see each other's name and email address. A coder without an address can join with a claim link (**Copy claim link…** in their menu).
 
 - Their answers are theirs: you can follow each coder's progress.
 - They can come back at any time to change answers.

@@ -1,6 +1,17 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse, SetGroupResponse } from "@annotinder/contracts";
-import { addCoders, answers, api, createStudy, deployDesign, list, question, signIn, studyLink } from "./helpers";
+import {
+  addCoders,
+  answers,
+  api,
+  createStudy,
+  deployDesign,
+  list,
+  openAndJoin,
+  question,
+  signIn,
+  studyLink,
+} from "./helpers";
 
 // Sets (docs/architecture.md §6.4): a CSV's set columns (coder_set,
 // test_set: JSON objects) upload as the sets, not as data; a coder signs
@@ -77,7 +88,7 @@ test("the coder set uploaded as a coder_set column; a signed-in coder codes thei
   // Coder s2, signed in on the study's link: the overlap unit, then their own
   const coder = await (await browser.newContext()).newPage();
   await signIn(coder, "s2");
-  await coder.goto(await studyLink(request, study));
+  await openAndJoin(coder, await studyLink(request, study));
   for (const text of ["Shared text", "Second text"]) {
     await question(coder, "Topic?");
     await expect(coder.getByText(text)).toBeVisible();

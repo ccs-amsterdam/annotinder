@@ -36,6 +36,7 @@ import { sha256Hex } from "./crypto.js";
 import { listFinished } from "./finished.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 import { runtimeSets } from "./sets.js";
+import { studyContact } from "./studies.js";
 import { anyUnitChanges, deployUnits, unitChanges, versionScope } from "./units.js";
 import { draftDistribution, sameDistribution } from "./distribution.js";
 
@@ -313,7 +314,7 @@ export async function getPreviewSpec(db: Db, studyId: number): Promise<Deploymen
     newUnitsMessage: null,
     distribution: await draftDistribution(db, studyId),
   });
-  if (!itemsValid(spec.design.items, spec.participantParam))
+  if (!itemsValid(spec.design.items, spec))
     throw new HttpError(409, "The latest design version has issues: fix them to preview it", "design_invalid");
   const digest = sha256Hex(JSON.stringify([spec.design, spec.sets, spec.distribution, spec.participantParam]));
   return { ...spec, version: (parseInt(digest.slice(0, 7), 16) % 2 ** 30) + 1 };
@@ -333,7 +334,6 @@ async function buildSpec(
     .select({
       kind: studies.kind,
       participantParam: studies.participantParam,
-      contactEmail: studies.contactEmail,
       groupBalance: studies.groupBalance,
       reopenMinutes: studies.reopenMinutes,
       finishMinutes: studies.finishMinutes,
@@ -349,14 +349,14 @@ async function buildSpec(
     divide: distributionDivide(meta.distribution) ?? null,
     kind: study.kind,
     participantParam: study.participantParam,
-    contactEmail: study.contactEmail,
+    contact: await studyContact(db, studyId),
     groupBalance: study.groupBalance,
     reopenMinutes: study.reopenMinutes,
     finishMinutes: study.finishMinutes,
     finishBy: study.finishBy,
     redirectUrls: study.redirectUrls,
     // The runtime works on the items with the session first
-    design: { ...toDesignVersion(versionRow, study.participantParam), items: designVersionItems(versionRow) },
+    design: { ...toDesignVersion(versionRow, study), items: designVersionItems(versionRow) },
     sets: await runtimeSets(db, studyId, meta.liveUnits),
   };
 }

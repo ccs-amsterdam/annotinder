@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import type { StudyContact } from "@annotinder/contracts";
+import { ContactPerson } from "./ContactPerson";
 import { SessionNotice } from "./SessionNotice";
 
 /**
@@ -8,13 +10,13 @@ import { SessionNotice } from "./SessionNotice";
  * Normally the coder continues there, or here with the continue link; a new
  * session is only for a coder who can't get back to the earlier one (a lost
  * device, cleared browser data), after confirming that. Someone who didn't
- * start it writes to the study's contact address, if it has one.
+ * start it writes to the study's contact person, where it shows them.
  */
 export function CoderElsewhere({
-  contactEmail,
+  contact,
   onStartNewSession,
 }: {
-  contactEmail: string | null;
+  contact: StudyContact | null;
   onStartNewSession: () => void;
 }) {
   const [cantReturn, setCantReturn] = useState(false);
@@ -31,9 +33,9 @@ export function CoderElsewhere({
           To continue <em>here</em>: on that device, open &quot;Continue on another device&quot; (top right) and open
           the link or scan the code it shows here.
         </li>
-        {contactEmail && (
+        {contact && (
           <li>
-            Didn&apos;t start this yourself? Write to <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.
+            Didn&apos;t start this yourself? Write to <ContactPerson contact={contact} />.
           </li>
         )}
       </ul>

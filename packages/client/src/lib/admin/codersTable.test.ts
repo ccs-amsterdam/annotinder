@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { CoderResponse } from "@annotinder/contracts";
-import { DEFAULT_CODER_SORT, coderColumns, nextSort, sortCoders, unassignedText, unitsText } from "./codersTable";
+import {
+  DEFAULT_CODER_SORT,
+  coderColumns,
+  joinedLabel,
+  nextSort,
+  sortCoders,
+  unassignedText,
+  unitsText,
+} from "./codersTable";
 
 const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse => ({
   coder: id,
   joinedBy: "invited",
   blockedAt: null,
   blockMessage: null,
+  joinedAt: new Date(0),
+  leftAt: null,
   access: "open",
   pseudoId: `p ${id}`,
   name: id,
@@ -77,6 +87,12 @@ describe("the table's order", () => {
     expect(ids(sortCoders(mixed, { column: "joined", descending: false }))).toEqual(["anna", "p2", "p1"]);
   });
 
+  it("marks a team's coder who hasn't joined yet as invited, and one who left as left", () => {
+    expect(joinedLabel(coder("anna"))).toBe("Added by you");
+    expect(joinedLabel(coder("anna", { joinedAt: null }))).toBe("Invited");
+    expect(joinedLabel(coder("anna", { leftAt: new Date() }))).toBe("Left");
+  });
+
   it("puts coders without a value last, whichever way", () => {
     expect(ids(sortCoders(coders, { column: "email", descending: false }))).toEqual(["bob", "carl", "Anna"]);
     expect(ids(sortCoders(coders, { column: "email", descending: true }))).toEqual(["carl", "bob", "Anna"]);
@@ -103,7 +119,7 @@ describe("the table's order", () => {
 
 describe("the notice about units without a coder", () => {
   it("says where they are: deployed, in the draft, or both", () => {
-    const divide = "Assign them to coders (+ in the coders table), then deploy the units.";
+    const divide = "Assign them to coders (Uncoded in the coders table), then deploy the units.";
     expect(unassignedText({ live: 3, draft: 3 }, true)).toBe(
       `3 units have no coder, deployed and in the draft: nobody codes them. ${divide}`,
     );

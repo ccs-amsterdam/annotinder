@@ -30,22 +30,33 @@ function studyAnswers(state: SampleState): Answers {
   const design = sampleDesign(state);
   return {
     getStudy: () => state.study,
+    listConnections: () => [],
     listStudies: () => [state.study],
     getStudyHistory: () => ({ changes: [] }),
     getDesignVersion: () => design,
     listDesignVersions: () => (design ? [design] : []),
     getUnitFields: () => state.fields,
-    listUnits: () =>
-      state.units.map((u) => ({ id: u.id, externalId: u.externalId, hash: String(u.id), coded: u.coded })),
-    listUnitPage: (q: { offset?: number; limit?: number }) => ({
-      total: state.units.length,
-      units: state.units.slice(q?.offset ?? 0, (q?.offset ?? 0) + (q?.limit ?? state.units.length)),
-    }),
+    // The sample has no removed units
+    listUnits: (removed?: boolean) =>
+      removed
+        ? []
+        : state.units.map((u) => ({
+            id: u.id,
+            externalId: u.externalId,
+            hash: String(u.id),
+            coded: u.coded,
+            deployed: u.deployed,
+          })),
+    listUnitPage: (q: { offset?: number; limit?: number; removed?: boolean }) => {
+      const units = q?.removed ? [] : state.units;
+      return { total: units.length, units: units.slice(q?.offset ?? 0, (q?.offset ?? 0) + (q?.limit ?? units.length)) };
+    },
     getUnit: (id: number) => state.units.find((u) => u.id === id) ?? null,
     listSetGroups: () => state.groups,
     getDistribution: () => ({
       draft: state.distribution,
       deployed: state.deployed ? state.distribution : null,
+      setUp: true,
     }),
   };
 }

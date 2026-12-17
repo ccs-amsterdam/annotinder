@@ -118,7 +118,7 @@ export interface FromExampleOptions {
 /** An example's design items without its Study entry, checked with it and its participant id (an error names the file). */
 function checkedExampleItems(id: string, example: ExampleFile): TopLevelItem[] {
   const withSession = DesignItemsSchema.parse(designItems(example.design)) as TopLevelItem[];
-  const issues = validateDesignItems(withSession, example.participantParam ?? null);
+  const issues = validateDesignItems(withSession, example);
   if (issues.length > 0) throw new Error(`examples/${id}.json: ${issues.map((i) => i.message).join("; ")}`);
   return withSession.filter((item) => item.type !== "session");
 }

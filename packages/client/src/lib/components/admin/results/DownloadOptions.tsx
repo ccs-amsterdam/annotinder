@@ -39,7 +39,8 @@ export function ZipContents() {
         </li>
         <li>
           <strong>units.csv</strong>: the units as coders saw them, a row per version (a unit replaced after it was
-          coded has several), with their sets (parts, groups, coders, test units)
+          coded has several), with their sets (parts, groups, coders, test units) and whether they were removed from the
+          study
         </li>
         <li>
           <strong>variables.csv</strong>: per design version, each question&apos;s options and labels

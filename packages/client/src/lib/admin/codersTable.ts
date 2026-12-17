@@ -38,6 +38,16 @@ export const CODER_COLUMN_LABELS: Record<CoderColumn, string> = {
   lastSession: "Last session",
 };
 
+/**
+ * How a coder came in: a team's coder who left is "Left", and one added
+ * who hasn't joined yet (on the join screen) is "Invited".
+ */
+export function joinedLabel(coder: Pick<CoderResponse, "joinedBy" | "joinedAt" | "leftAt">): string {
+  if (coder.leftAt) return "Left";
+  if (coder.joinedBy === "invited" && !coder.joinedAt) return "Invited";
+  return JOINED_BY_LABELS[coder.joinedBy];
+}
+
 /** How the table names a coder's access. */
 export const ACCESS_LABELS: Record<CoderAccess, string> = {
   open: "Open",
@@ -108,7 +118,7 @@ function sortValue(coder: CoderResponse, column: CoderColumn, values: SortValues
   const known = values[column];
   if (known) return known(coder);
   if (column === "units") return progress(coder);
-  if (column === "joined") return JOINED_BY_LABELS[coder.joinedBy];
+  if (column === "joined") return joinedLabel(coder);
   if (column === "access") return ACCESS_LABELS[coder.access];
   if (column === "uncoded") return coder.remaining;
   if (column === "lastSession") return lastSeen(coder);
@@ -134,7 +144,7 @@ export function sortCoders(
   });
 }
 
-const DIVIDE = "Assign them to coders (+ in the coders table), then deploy the units.";
+const DIVIDE = "Assign them to coders (Uncoded in the coders table), then deploy the units.";
 
 /**
  * What to say about units in no coder's set, and what to do about it; null

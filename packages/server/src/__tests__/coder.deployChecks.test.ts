@@ -98,14 +98,13 @@ describe("deploy checks of the columns with a role", () => {
     });
   });
 
-  it("refuse coder details from the link in a team, and their use in the design", async () => {
+  it("refuse URL parameters in a team, and a coder detail's use in the design", async () => {
     const urlParams = [{ name: "age", coderDetail: { personalData: true } }];
     expect(await deploy([{ ...crowdSession(), urlParams }, loop({})])).toEqual([]);
     expect(await deploy([{ ...teamSession(), urlParams }, loop({})])).toEqual({
-      error: expect.stringContaining("A team's coders have no details from the link: make 'age' design values"),
+      error: expect.stringContaining("A team's study has no URL parameters"),
     });
-    expect(issues).toContainEqual({ code: "coder_details_in_team", severity: "error", params: { params: ["age"] } });
-    const reads = { ...loop({}), condition: { script: '$session.age == "30"' } };
+    const reads = { ...loop({}), condition: { script: '$var.age.value == "30"' } };
     expect(await deploy([{ ...crowdSession(), urlParams }, reads])).toEqual({ error: expect.any(String) });
     expect(JSON.stringify(issues)).toContain("URL parameter 'age' is a coder detail");
   });
@@ -119,20 +118,20 @@ describe("deploy checks of the columns with a role", () => {
     expect(await deploy([{ ...withParam, end }, loop({})])).toEqual([]);
   });
 
-  it("warn about coders with units linked to no login: they code once they used their claim link", async () => {
+  it("warn about a team's coders linked to no login: they code once they used their claim link", async () => {
     await addCoders(["anna", { name: "bob", email: "bob@uni.nl" }, "carl"]);
     await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await createSet("bob", ["unit-3"], "coder_set");
     // Coders from before an address was required: anna and carl have none, and no login
     await db.execute(sql`UPDATE coders SET email = NULL, user_id = NULL WHERE name IN ('anna', 'carl')`);
-    // carl has no units: nothing to say
+    // carl has no units, and can't code either
     const ids = await coderIds();
     expect(await deploy([teamSession(), loop({})])).toEqual([
-      "1 coder isn't linked to an account yet: they can code once they've used their claim link (Coders, Copy claim link).",
+      "2 coders aren't linked to an account yet: they can code once they've used their claim link (Coders, Copy claim link).",
     ]);
     // By their coder id, never their name or address
     expect(issues).toEqual([
-      { code: "coders_without_account", severity: "warning", params: { count: 1 }, coders: [ids["anna"]] },
+      { code: "coders_without_account", severity: "warning", params: { count: 2 }, coders: [ids["anna"], ids["carl"]] },
     ]);
   });
 

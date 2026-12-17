@@ -72,7 +72,7 @@ export function CodingScreen(props: CodingScreenProps) {
           errorCode={snapshot.errorCode}
           errorStudyId={snapshot.errorStudyId}
           errorEmail={snapshot.errorEmail}
-          errorContactEmail={snapshot.errorContactEmail}
+          errorContact={snapshot.errorContact}
           onRetry={() => void manager.retry()}
           onBackToUnit={snapshot.refusedUnit ? () => void manager.backToRefusedUnit() : undefined}
           onStartNewSession={props.onStartNewSession}

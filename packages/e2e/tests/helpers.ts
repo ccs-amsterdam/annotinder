@@ -106,6 +106,7 @@ export async function swipeExample(
   const { designVersionId } = await api<{ designVersionId: number }>(request, "GET", `/study/${id}/deployment`);
   await api(request, "PUT", `/study/${id}/deployment`, { designVersionId, units: true });
   await signIn(page, "dana");
+  await joinStudy(page, example.study.publicId);
   return example;
 }
 
@@ -184,6 +185,21 @@ export async function signIn(page: Page, name: string): Promise<void> {
     data: JSON.stringify({ email: coderEmail(name) }),
   });
   expect(res.ok(), `development login: ${res.status()}`).toBe(true);
+}
+
+/** Joins a team's study as the signed-in coder, as **Join** on the join screen does (`POST /coder/join`). */
+export async function joinStudy(page: Page, deployment: string): Promise<void> {
+  const res = await page.request.post("/api/coder/join", {
+    headers: { "x-annotinder": "1", "content-type": "application/json" },
+    data: JSON.stringify({ deployment }),
+  });
+  expect(res.ok(), `joining: ${res.status()}`).toBe(true);
+}
+
+/** Opens a team's study as a signed-in coder who hasn't joined yet, and presses Join on the join screen. */
+export async function openAndJoin(page: Page, link: string): Promise<void> {
+  await page.goto(link);
+  await page.getByRole("button", { name: "Join", exact: true }).click();
 }
 
 /** The coding page of a study's one link. */

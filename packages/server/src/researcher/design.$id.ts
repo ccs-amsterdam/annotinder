@@ -31,7 +31,7 @@ export function designVersion(server: Server): Hono<Env> {
   app.get("/study/:studyId/design/:id", requireStudyUser(server, "READ"), async (c) => {
     const row = await findVersion(c.get("studyId"), idParam(c, "id"));
     if (!row) return c.json({ error: "Design version not found" }, 404);
-    return c.json(toDesignVersion(row, (await whoCodes(db, c.get("studyId"))).participantParam));
+    return c.json(toDesignVersion(row, await whoCodes(db, c.get("studyId"))));
   });
 
   app.put("/study/:studyId/design/:id", requireStudyUser(server, "WRITE"), async (c) => {
@@ -78,7 +78,7 @@ export function designVersion(server: Server): Hono<Env> {
       if (now && !now.immutable) return c.json(conflict(now), 409);
       return c.json({ error: "Design version is deployed and cannot be edited" }, 409);
     }
-    return c.json(toDesignVersion(row, (await whoCodes(db, studyId)).participantParam));
+    return c.json(toDesignVersion(row, await whoCodes(db, studyId)));
   });
 
   app.delete("/study/:studyId/design/:id", requireStudyUser(server, "WRITE"), async (c) => {

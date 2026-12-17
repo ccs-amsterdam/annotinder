@@ -8,6 +8,7 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { useStudyUsersMutation, useStudyUsersQuery } from "../../../admin/queries";
 import { RoleSelect, RolesHelp } from "./TeamRoles";
 import { TeamMemberRow } from "./TeamMemberRow";
+import { ConnectionSuggestions } from "../ConnectionSuggestions";
 
 /** The list as written: who, with which role (and which disabled role to turn on again). */
 function toWrite(list: StudyUserResponse[], restore?: string): StudyUser[] {
@@ -55,17 +56,21 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
           />
         ))}
       </ul>
-      <AddMemberForm saving={save.isPending} onAdd={add} />
+      <AddMemberForm client={client} taken={users.map((u) => u.email)} saving={save.isPending} onAdd={add} />
       {save.isError && <p className="text-sm text-destructive">{save.error.message}</p>}
     </div>
   );
 }
 
-/** Gives someone access by email address, with a role. */
+/** Gives someone access by email address, with a role; people the user knows are suggested while typing. */
 function AddMemberForm({
+  client,
+  taken,
   saving,
   onAdd,
 }: {
+  client: ResearcherApi;
+  taken: readonly string[];
   saving: boolean;
   /** `email`: trimmed and lowercase; `onAdded` clears the form once saved. */
   onAdd: (email: string, role: Role, onAdded: () => void) => void;
@@ -95,6 +100,9 @@ function AddMemberForm({
       <HelpButton label="About roles">
         <RolesHelp />
       </HelpButton>
+      <div className="basis-full">
+        <ConnectionSuggestions client={client} query={email} taken={taken} onPick={(p) => setEmail(p.email)} />
+      </div>
     </form>
   );
 }

@@ -1,7 +1,7 @@
 import { sql, type AnyColumn, type SQL, type SQLWrapper, type Table } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import type { AccountRole, Role, UnitData } from "@annotinder/contracts";
-import { roles, unitDraft, unitFieldNames, unitValues, unitVersionFields, users } from "./schema/index.js";
+import type { AccountRole, Role, ServedKind, UnitData } from "@annotinder/contracts";
+import { roles, unitDraft, unitFieldNames, units, unitValues, unitVersionFields, users } from "./schema/index.js";
 
 // SQL expressions used inside queries: role resolution and unit data. They
 // are TypeScript functions that build SQL (not functions in the database),
@@ -102,6 +102,17 @@ export function unitDraftData(unitId: SQLWrapper | number): SQL<UnitData> {
   return sql<UnitData>`(${body})`;
 }
 
+/** `units.id` with its table: drizzle leaves the table out in a query of one table. */
+export const unitsId = sql`${units}.id`;
+
+/**
+ * Whether coders get a unit: it has a current version (not: it is removed,
+ * or not deployed yet). `unitId` qualified (`unitsId`): a bare `id` would be the version's.
+ */
+export function unitDeployed(unitId: SQLWrapper): SQL<boolean> {
+  return sql<boolean>`EXISTS (SELECT 1 FROM unit_versions cv WHERE cv.unit_id = ${unitId} AND cv.to_deploy IS NULL)`;
+}
+
 /** A unit version's data (field name -> value). */
 export function unitVersionData(versionId: SQLWrapper | number): SQL<UnitData> {
   const body = sql`
@@ -130,4 +141,17 @@ export function answerWithoutUnitText(value: SQLWrapper): SQL<unknown> {
       FROM jsonb_array_elements(${value}->'spans') WITH ORDINALITY AS sp(span, m)
     )) ELSE ${value} END`;
   return sql`(${body})`;
+}
+
+/**
+ * What a unit answer's unit was to the coder (contracts `ServedKind`): as
+ * recorded when it was handed out (`served`), else, for answers without
+ * that record, the unit's deployed test set now (or `none`). Null for
+ * answers about no unit.
+ */
+export function unitKindOf(studyId: SQLWrapper, unitId: SQLWrapper, served: SQLWrapper): SQL<ServedKind | null> {
+  return sql`CASE WHEN ${unitId} IS NOT NULL THEN coalesce(${served}, (
+    SELECT t.name FROM unit_sets t JOIN unit_set_members m ON m.set_id = t.id
+    WHERE t.study_id = ${studyId} AND t.live AND t.grp = 'test_set' AND m.unit_id = ${unitId}
+      AND t.name IN ('practice', 'check', 'overlap') LIMIT 1), 'none') END`;
 }

@@ -3,7 +3,7 @@ import {
   designErrors,
   designItems,
   EMPTY_SESSION,
-  type ParticipantParam,
+  type DesignStudy,
   type DesignVersionMeta,
   type DesignVersion,
   type PublicInfo,
@@ -52,12 +52,12 @@ export function designVersionUnits(row: Pick<DesignVersionRow, "units">): UnitsS
 
 /**
  * Whether a design's items (with the Study entry) pass validation and ask
- * something, as required to deploy or preview them. `participantParam`:
- * a crowd's participant id parameter (contracts `validateDesignItems`).
+ * something, as required to deploy or preview them. `study`: who its
+ * coders are (contracts `validateDesignItems`).
  */
-export function itemsValid(items: unknown[], participantParam: ParticipantParam | null): boolean {
+export function itemsValid(items: unknown[], study: DesignStudy): boolean {
   const asks = items.some((i) => (i as { type?: unknown } | null)?.type !== "session");
-  return asks && designErrors(items, participantParam).length === 0;
+  return asks && designErrors(items, study).length === 0;
 }
 
 /**
@@ -65,27 +65,24 @@ export function itemsValid(items: unknown[], participantParam: ParticipantParam 
  * takes milliseconds, and a study's list of versions asks for each of them
  * on every request. A version's items change only with its revision; the
  * time of the change is in the key too, since ids start again in an emptied
- * database (tests), and so is the participant id parameter.
+ * database (tests), and so is who the study's coders are.
  */
 const knownValid = new Map<string, boolean>();
 const MAX_KNOWN_VALID = 5000;
 
 /** Whether a stored design version passes validation (see `itemsValid`). */
-function versionValid(row: DesignVersionRow, participantParam: ParticipantParam | null): boolean {
-  const key = `${row.id}/${row.revision}/${row.updated.getTime()}/${JSON.stringify(participantParam)}`;
+function versionValid(row: DesignVersionRow, study: DesignStudy): boolean {
+  const key = `${row.id}/${row.revision}/${row.updated.getTime()}/${study.kind}/${JSON.stringify(study.participantParam)}`;
   const known = knownValid.get(key);
   if (known !== undefined) return known;
-  const valid = itemsValid(designVersionItems(row), participantParam);
+  const valid = itemsValid(designVersionItems(row), study);
   if (knownValid.size >= MAX_KNOWN_VALID) knownValid.delete(knownValid.keys().next().value!);
   knownValid.set(key, valid);
   return valid;
 }
 
-/** A stored design version as listed; `participantParam`: its study's (`itemsValid`). */
-export function toDesignVersionMeta(
-  row: DesignVersionRow,
-  participantParam: ParticipantParam | null,
-): DesignVersionMeta {
+/** A stored design version as listed; `study`: who its study's coders are (`itemsValid`). */
+export function toDesignVersionMeta(row: DesignVersionRow, study: DesignStudy): DesignVersionMeta {
   return {
     id: row.id,
     note: row.note,
@@ -94,14 +91,14 @@ export function toDesignVersionMeta(
     updatedBy: row.updatedBy,
     revision: row.revision,
     immutable: row.immutable,
-    valid: versionValid(row, participantParam),
+    valid: versionValid(row, study),
   };
 }
 
 /** A stored design version as served. */
-export function toDesignVersion(row: DesignVersionRow, participantParam: ParticipantParam | null): DesignVersion {
+export function toDesignVersion(row: DesignVersionRow, study: DesignStudy): DesignVersion {
   return {
-    ...toDesignVersionMeta(row, participantParam),
+    ...toDesignVersionMeta(row, study),
     studyId: row.studyId,
     formatVersion: row.formatVersion,
     items: storedItems(row),

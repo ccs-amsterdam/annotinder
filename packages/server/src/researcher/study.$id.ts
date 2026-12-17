@@ -6,8 +6,9 @@ import {
   type StudyKind,
   type StudyWrite,
 } from "@annotinder/contracts";
-import { and, eq } from "drizzle-orm";
-import { studies } from "../db/schema/index.js";
+import { and, eq, isNull } from "drizzle-orm";
+import type { Db } from "../db/index.js";
+import { roles, studies } from "../db/schema/index.js";
 import type { Server, Env } from "../context.js";
 import { checkScope, checkSensitive, requireStudySensitive, requireStudyUser, studySecurity } from "./auth.js";
 import { crowdSelfSignUp, teamParticipantId } from "./study.js";
@@ -41,6 +42,7 @@ export function study(server: Server): Hono<Env> {
     const [before] = await db.select().from(studies).where(eq(studies.id, studyId));
     if (before?.kind === "team" && body.participantParam) throw teamParticipantId();
     if (before?.kind === "crowd" && body.selfSignUp) throw crowdSelfSignUp();
+    if (body.contactUserId !== undefined) await checkContact(db, studyId, body.contactUserId);
     // Turning the study's security down is sensitive, under the security it has (turning it up isn't)
     const current = await studySecurity(db, studyId);
     if (body.security && lowersSecurity(current, body.security))
@@ -89,7 +91,8 @@ function settingsOf(body: StudyWrite, kind: StudyKind | undefined) {
     maxCoders,
     participantParam,
     selfSignUp,
-    contactEmail,
+    contactUserId,
+    showContact,
     groupBalance,
     security,
   } = body;
@@ -103,10 +106,18 @@ function settingsOf(body: StudyWrite, kind: StudyKind | undefined) {
     ...(maxCoders !== undefined ? { maxCoders } : {}),
     ...(participantParam !== undefined && kind === "crowd" ? { participantParam } : {}),
     ...(selfSignUp !== undefined && kind === "team" ? { selfSignUp } : {}),
-    ...(contactEmail !== undefined ? { contactEmail } : {}),
+    ...(contactUserId !== undefined ? { contactUserId } : {}),
+    ...(showContact !== undefined ? { showContact } : {}),
     ...(groupBalance !== undefined ? { groupBalance } : {}),
     ...(security ?? {}),
   };
+}
+
+/** The contact person must have a role of their own in the study (400 `contact_without_role`). */
+async function checkContact(db: Db, studyId: number, userId: number): Promise<void> {
+  const role = and(eq(roles.studyId, studyId), eq(roles.userId, userId), isNull(roles.emailDomain));
+  if ((await db.$count(roles, role)) === 0)
+    throw new HttpError(400, "The contact person needs a role in the study", "contact_without_role");
 }
 
 /** Whether a study's time to finish changed (contracts `TimeToFinish`). */

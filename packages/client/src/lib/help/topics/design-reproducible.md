@@ -38,7 +38,7 @@ include new units once deployed.
 
 Who the coders are (your coders with their email addresses, and the
 coder set) and the links with their secrets
-stay on the server, outside the design (see [Links](links.md)).
+stay on the server, outside the design (see [The study's link](links.md)).
 
 ## Sharing a design
 

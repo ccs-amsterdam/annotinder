@@ -26,10 +26,10 @@ describe("a researcher on their study's link without sign-in", () => {
   it("is told their answers count as a real coder, and can code anyway", () => {
     const onCodeAnyway = vi.fn();
     notice(onCodeAnyway);
-    expect(screen.getByText("You're a researcher in this study")).toBeTruthy();
-    expect(screen.getByText("Answers here count as a real coder.")).toBeTruthy();
+    expect(screen.getByText("You're a researcher on this study")).toBeTruthy();
+    expect(screen.getByText(/Answers here count as a real coder's/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Code anyway" }));
+    fireEvent.click(screen.getByRole("button", { name: "Join as a coder" }));
     expect(onCodeAnyway).toHaveBeenCalledOnce();
   });
 
@@ -37,7 +37,7 @@ describe("a researcher on their study's link without sign-in", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
     notice();
-    fireEvent.click(screen.getByRole("button", { name: "Preview instead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     expect(assign).toHaveBeenCalledWith("/research/studies/12/preview");
   });
 });

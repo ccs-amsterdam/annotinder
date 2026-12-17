@@ -4,9 +4,7 @@ import {
   type AnswerTiming,
   coderEndpoints,
   coderAccountEndpoints,
-  type ClaimCheck,
-  type Claimed,
-  type ClaimRequest,
+  type StudyContact,
   type EndSessionResponse,
   type EndUnit,
   type SessionResponse,
@@ -19,7 +17,9 @@ import {
   type VariableValue,
   type QuitSessionResponse,
   ReopenSchema,
+  StudyContactSchema,
 } from "@annotinder/contracts";
+import type { z } from "zod";
 
 /**
  * A failed server request, with the server's machine-readable `code` if any
@@ -34,8 +34,8 @@ export class CoderApiError extends Error {
     readonly studyId?: number,
     /** With `anonymous_start`: the address the request is signed in with. */
     readonly email?: string,
-    /** With `coder_has_session`: the study's contact address. */
-    readonly contactEmail?: string,
+    /** With `coder_has_session`: the study's contact person, where it shows them. */
+    readonly contact?: StudyContact,
   ) {
     super(message);
   }
@@ -49,14 +49,14 @@ async function toError(res: Response, path: string): Promise<CoderApiError> {
       code?: unknown;
       studyId?: unknown;
       email?: unknown;
-      contactEmail?: unknown;
+      contact?: unknown;
     };
     const message = typeof body.error === "string" ? body.error : text;
     const code = typeof body.code === "string" ? body.code : undefined;
     const studyId = typeof body.studyId === "number" ? body.studyId : undefined;
     const email = typeof body.email === "string" ? body.email : undefined;
-    const contactEmail = typeof body.contactEmail === "string" ? body.contactEmail : undefined;
-    return new CoderApiError(message, res.status, code, studyId, email, contactEmail);
+    const contact = StudyContactSchema.safeParse(body.contact);
+    return new CoderApiError(message, res.status, code, studyId, email, contact.success ? contact.data : undefined);
   } catch {
     return new CoderApiError(`Request to ${path} failed (${res.status}): ${text}`, res.status);
   }
@@ -183,24 +183,48 @@ export async function requestDeletion(baseUrl: string, key: string): Promise<voi
   if (!res.ok) throw await toError(res, path);
 }
 
+type DeviceClaimEndpoint = "checkDeviceClaim" | "deviceClaim";
+
 /**
- * A claim link (docs/coder-identity.md §5), for the signed-in person: the
- * study it joins (`checkClaim`), or becoming its coder (`claim`).
+ * The device's claim of its session's coder, a team's coder without an
+ * address or account (`baseUrl` includes the deployment): the join screen
+ * (`checkDeviceClaim`) and Join (`deviceClaim`).
  */
-export async function claimRequest<E extends "checkClaim" | "claim">(
+export async function deviceClaimRequest<E extends DeviceClaimEndpoint>(
+  baseUrl: string,
+  endpoint: E,
+): Promise<z.infer<(typeof coderEndpoints)[E]["response"]>> {
+  const { method, path, response } = coderEndpoints[endpoint];
+  const res = await fetch(`${baseUrl}${path}`, { method, credentials: "same-origin", headers: CLIENT_HEADERS });
+  if (!res.ok) throw await toError(res, path);
+  return response.parse(await res.json()) as z.infer<(typeof coderEndpoints)[E]["response"]>;
+}
+
+type AccountEndpoint = keyof typeof coderAccountEndpoints;
+type AccountResponse<E extends AccountEndpoint> = z.infer<(typeof coderAccountEndpoints)[E]["response"]>;
+
+/**
+ * A request of the signed-in person outside a deployment (`/api/coder/...`,
+ * contracts `coderAccountEndpoints`): joining a team's study, their team
+ * studies and settings. `params` fill the path (`:deployment`).
+ */
+export async function accountRequest<E extends AccountEndpoint>(
   apiUrl: string,
   endpoint: E,
-  body: ClaimRequest,
-): Promise<E extends "claim" ? Claimed : ClaimCheck> {
-  const { path } = coderAccountEndpoints[endpoint];
-  const res = await fetch(`${apiUrl}${path}`, {
-    method: "POST",
+  body?: unknown,
+  params: Record<string, string> = {},
+): Promise<AccountResponse<E>> {
+  const { method, path, response } = coderAccountEndpoints[endpoint];
+  const filled = path.replace(/:(\w+)/g, (_, name: string) => encodeURIComponent(params[name] ?? ""));
+  const res = await fetch(`${apiUrl}${filled}`, {
+    method,
     credentials: "same-origin",
     headers: { "content-type": "application/json", ...CLIENT_HEADERS },
-    body: JSON.stringify(body),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  if (!res.ok) throw await toError(res, path);
-  return (await res.json()) as E extends "claim" ? Claimed : ClaimCheck;
+  if (!res.ok) throw await toError(res, filled);
+  const text = await res.text();
+  return response.parse(text ? JSON.parse(text) : undefined) as AccountResponse<E>;
 }
 
 /** Talks to a real server implementing the `@annotinder/contracts` endpoint registry over HTTP. */

@@ -159,9 +159,9 @@ describe("study routes", () => {
       expect((await create({ name: "Unsaid" })).status).toBe(400);
       const team = await json(await create({ name: "Team", kind: "team" }));
       expect(team).toMatchObject({ kind: "team", maxCoders: null, participantParam: null });
-      expect(await read(`${team.id}/distribution`)).toEqual({ draft: { mode: "own" }, deployed: null });
+      expect(await read(`${team.id}/distribution`)).toEqual({ draft: { mode: "own" }, deployed: null, setUp: false });
       const crowd = await json(await create({ name: "Crowd", kind: "crowd" }));
-      expect(await read(`${crowd.id}/distribution`)).toEqual({ draft: { mode: "all" }, deployed: null });
+      expect(await read(`${crowd.id}/distribution`)).toEqual({ draft: { mode: "all" }, deployed: null, setUp: false });
       const refused = await save(team.id, { kind: "crowd" });
       expect(refused.status).toBe(400);
       expect(await read(`${team.id}`)).toMatchObject({ kind: "team" });
@@ -185,7 +185,7 @@ describe("study routes", () => {
       expect((await create({ name: "Team", kind: "team", distribution: { mode: "all" } })).status).toBe(400);
       expect((await create({ name: "Crowd", kind: "crowd", distribution: { mode: "own" } })).status).toBe(400);
       const team = await json(await create({ name: "Team", kind: "team", distribution: divided }));
-      expect(await read(`${team.id}/distribution`)).toEqual({ draft: divided, deployed: null });
+      expect(await read(`${team.id}/distribution`)).toEqual({ draft: divided, deployed: null, setUp: true });
       expect((await call("PUT", `${team.id}/distribution`, { distribution: { mode: "own" } })).status).toBe(200);
       expect((await call("PUT", `${team.id}/distribution`, { distribution: { mode: "all" } })).status).toBe(400);
       const crowd = await createStudy("Crowd");

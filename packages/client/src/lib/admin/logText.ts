@@ -100,6 +100,10 @@ export function changeText({ what, details }: StudyChange): string {
       return `Uploaded ${count(n("units"), "unit")}${n("replaced") ? ` (${n("replaced")!.toLocaleString()} replaced)` : ""}`;
     case "unit_deleted":
       return "Deleted a unit";
+    case "unit_removed":
+      return "Removed a unit";
+    case "units_restored":
+      return `Restored ${count(n("units"), "unit")}`;
     case "unit_fields_changed":
       return "Changed the unit fields";
     case "sets_changed":

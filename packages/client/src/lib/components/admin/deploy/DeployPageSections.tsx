@@ -15,16 +15,27 @@ export function DeployPageLoading() {
   );
 }
 
-/** Whether the study is live or paused, with the buttons to change it. */
-export function LiveStatus({ client, deployment }: { client: ResearcherApi; deployment: DeploymentResponse }) {
+/** Whether the study is live or paused, with the buttons to change it; below, `children` (how coders join). */
+export function LiveStatus({
+  client,
+  deployment,
+  children,
+}: {
+  client: ResearcherApi;
+  deployment: DeploymentResponse;
+  children?: ReactNode;
+}) {
   return (
-    <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-4 text-sm">
-      <span>
-        {deployment.active
-          ? "The study is live"
-          : "The study is paused: coders get no new units."}
-      </span>
-      <LiveControls client={client} deployment={deployment} />
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span>
+          {deployment.active
+            ? "The study is live"
+            : "The study is paused: coders get no new units."}
+        </span>
+        <LiveControls client={client} deployment={deployment} />
+      </div>
+      {children}
     </section>
   );
 }

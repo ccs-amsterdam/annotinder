@@ -9,6 +9,10 @@ CREATE TABLE "data_steps" (
 );
 --> statement-breakpoint
 ALTER TABLE "design_versions" ALTER COLUMN "format_version" DROP DEFAULT;--> statement-breakpoint
+-- Live personal links (a coder's own, not revoked): migration 0015 makes each its coder's claim link
+CREATE TABLE "personal_links" AS SELECT DISTINCT ON ("study_id", "params"->>'coder') "study_id", "params"->>'coder' AS "coder", "secret"
+  FROM "links" WHERE "params" ? 'coder' AND "retired_at" IS NULL AND "revoked_at" IS NULL
+  ORDER BY "study_id", "params"->>'coder', "id" DESC;--> statement-breakpoint
 UPDATE "links" SET "retired_at" = now() WHERE "params" ? 'coder' AND "retired_at" IS NULL;--> statement-breakpoint
 DROP INDEX "links_study_key";--> statement-breakpoint
 CREATE INDEX "links_study" ON "links" USING btree ("study_id");--> statement-breakpoint

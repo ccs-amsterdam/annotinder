@@ -16,8 +16,9 @@ You edit a draft; coders only see your changes once you deploy.
 Every saved version gets a number (v1, v2, ...). Deployed versions never
 change, so every answer stays linked to the version it was given under.
 
-**Units and sets are drafts too.** Uploading, replacing or deleting units
-and changing sets only reaches coders when you deploy. A bar at the top of
+**Units and sets are drafts too.** Uploading, replacing, deleting,
+removing or restoring units and changing sets only reaches coders when you
+deploy. A bar at the top of
 the study says what isn't deployed yet.
 
 ## Saving
@@ -70,8 +71,10 @@ editor's item preview shows unsaved changes at once: use it while writing.
 
 ## Deploying
 
-The editor only saves: deploy on **Deploy** (the editor's
-banner and the "Not deployed yet" bar on other pages link there). It has a
+The editor only saves: deploy on **Deploy** (the editor's banner links
+there). While changes wait, the menu's **Deploy** button reads **Deploy
+changes**; hovering it lists them, and a red dot says a deploy is
+blocked. It has a
 checkbox for the saved **design** draft and for the draft **units and
 sets**; what you leave out stays a draft. It shows:
 

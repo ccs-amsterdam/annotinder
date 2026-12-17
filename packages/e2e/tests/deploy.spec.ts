@@ -45,8 +45,9 @@ test("new units are drafts until deployed: the bar, the dialog, and then coders 
   // The researcher sees what isn't deployed, and deploys the units
   await page.goto("/research");
   await page.getByText("Draft units").click();
-  await expect(page.getByText(/Not deployed yet:.*1 added/)).toBeVisible();
-  await page.getByRole("button", { name: "Review and deploy" }).click();
+  const deployChanges = page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy changes" });
+  await expect(deployChanges).toHaveAccessibleDescription(/Not deployed yet:.*1 added/);
+  await deployChanges.click();
   const deployPage = page.getByRole("main");
   await expect(deployPage.getByText("Units and sets: 1 added")).toBeVisible();
   await deployPage.getByRole("button", { name: "Deploy", exact: true }).click();
@@ -180,9 +181,8 @@ test("a link per value of a URL parameter, built in the browser", async ({ page,
   });
   await page.goto("/research");
   await page.getByText("Schools").click();
-  await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy", exact: true }).click();
-  await page.getByRole("button", { name: "Links", exact: true }).click();
-  await page.getByRole("button", { name: "school", exact: true }).click();
+  await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Coders", exact: true }).click();
+  await page.getByRole("button", { name: "Link with values…" }).click();
   await expect(page.getByRole("cell", { name: /school=north/ })).toBeVisible();
   await expect(page.getByRole("cell", { name: /school=south/ })).toBeVisible();
 });

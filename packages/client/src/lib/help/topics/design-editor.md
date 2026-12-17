@@ -50,7 +50,7 @@ In the design format (JSON) the blocks are `coder_block`s and
 looks).
 
 The **Start** row says who the coders are, as you chose it when you made
-the study (see [Links](links.md#a-team-or-a-crowd)).
+the study (see [The study's link](links.md#a-team-or-a-crowd)).
 
 ## The tree
 

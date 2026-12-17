@@ -25,7 +25,6 @@ const GUIDE_PAGES = [
   "Design",
   "Coders",
   "Deploy",
-  "Links",
   "Results",
   "Download",
   "Settings",

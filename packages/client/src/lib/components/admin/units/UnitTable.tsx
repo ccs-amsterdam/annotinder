@@ -147,7 +147,7 @@ function UnitRow({
       <td className="p-2 text-right whitespace-nowrap">
         <span className="inline-flex items-center gap-1">
           {unit.coded && (
-            <span title="Coded: it can't be deleted; replacing it (by uploading it again) keeps what coders saw">
+            <span title="Coded: removing it keeps its answers; replacing it (by uploading it again) keeps what coders saw">
               <Lock className="h-3.5 w-3.5 text-muted-foreground" />
             </span>
           )}

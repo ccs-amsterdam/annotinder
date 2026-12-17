@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 import type { StudyResponse } from "@annotinder/contracts";
-import { addCoders, api, createStudy, list, question, signIn, studyLink } from "./helpers";
+import { addCoders, api, createStudy, list, openAndJoin, question, signIn, studyLink } from "./helpers";
 
 // Practice and check units (docs/architecture.md §6.2): a practice question
 // tells the coder when they are wrong, and they answer again; a check unit is checked silently, and
@@ -74,7 +74,7 @@ test("a practice question gives feedback when wrong, answered again until right;
   await api(request, "PUT", `/study/${study.id}/deployment`, { designVersionId: codebook.id });
   const coder = await (await browser.newContext()).newPage();
   await signIn(coder, "s1");
-  await coder.goto(await studyLink(request, study));
+  await openAndJoin(coder, await studyLink(request, study));
 
   // The practice unit, answered wrongly: feedback with the question, and answering again until right
   await question(coder, "Topic?");

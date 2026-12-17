@@ -242,18 +242,21 @@ kind: crowd
 participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: individual links with a participant id
 maxCoders: 200                                                     # optional: the most coders the study takes
 groupBalance: each                                                 # each | combinations: how coders are balanced over group sets
-contactEmail: lab@uni.nl                                           # optional: shown to coders who may need it
+contactUserId: 12                                                  # the contact person, a user with a role in the study
+showContact: true                                                  # a crowd's coders see the contact person
 ```
 
 A client sends them with `PUT /study/:id`, and they apply when saved
 (`studies.max_coders`, `studies.participant_param`,
-`studies.group_balance`, `studies.contact_email`). The researcher UI has
-the most coders and the contact address in Settings (**Coders**), and how
+`studies.group_balance`, `studies.contact_user_id`, `studies.show_contact`). The researcher UI has
+the most coders and the contact person in Settings (**Coders**), and how
 coders take part (`participantParam`) and the balance on the Coders page.
-`participantParam` is a crowd's only (400 for a team). The contact address
-is shown to coders where they may need it: when their link was used on
-another device (`coder_has_session`, its `details.contactEmail`), and when
-the study is closed to them (`GET /session`'s `contactEmail`).
+`participantParam` is a crowd's only (400 for a team). The contact person's
+name and address are shown to coders where they may need them: on a
+team's join screen, when their link was used on another device
+(`coder_has_session`, its `details.contact`), and when the study is
+closed to them (`GET /session`'s `contact`); to a crowd only with
+`showContact` (`coder-identity.md` §2).
 
 **Copying a study** (`POST /study/:id/copy`, `shared/studyCopy.ts`; the
 row menu in the studies list, **Copy…**): a new study with a name and a
@@ -655,9 +658,9 @@ their coder id and units by database id, never names or unit data.
   coders' groups in group sets the units don't have (`groups_unknown`);
   group sets, or a design that reads coders' groups, in a team
   (`groups_in_team`);
-- warnings: coders with a set who aren't linked to a login
-  (`coders_without_account`, contracts `coderSetChecks`: they can code once
-  they've used their claim link); a return link that uses
+- warnings: a team's coders who aren't linked to a login, with units or
+  not (`coders_without_account`, contracts `coderSetChecks`: they can code
+  once they've used their claim link); a return link that uses
   `$session.participant_id` while the link carries none
   (`participant_id_unset`); a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop
@@ -677,9 +680,10 @@ goes on with the condition. Coders screened out before one don't count.
 - `draw: "random"`: a weighted draw from `options`.
 - `draw: "balanced"`: the condition fewest coders have so far (ties at random),
   under a lock per variable (§3). With `stratify` (earlier coder-level
-  questions, `session.<name>` values) balanced within groups.
+  questions, URL parameters, built-in `session.<name>` values) balanced
+  within groups.
 - `param` (optional): a URL parameter of the Study entry (by name, i.e.
-  `$session.<param>`), which must list `values`: they are the conditions
+  `$var.<param>`), which must list `values`: they are the conditions
   (with `options`, the same values). A link that carries it sets the
   condition, and nothing is drawn; a value that isn't a condition is
   refused. A coder without a value is drawn: a link without the
@@ -719,7 +723,8 @@ session:
   (`redirectUrl`, or `redirectSetting`: a deployment setting). Coders get it
   as an end item `_end` after the last item (`toCoderItems`; the name is
   reserved). End items in the design are for ending early.
-- **URL parameters** (`urlParams`) are added to a link by whoever shares it:
+- **URL parameters** (`urlParams`) are a crowd's (a team's study has no
+  URL parameters: a validation error), added to a link by whoever shares it:
   URL key `param` (default the name), required unless they have a `default`,
   any value, a `pattern` or a list of `values`. A pattern is a regular
   expression the value must match in full (`[0-9a-f]{24}`), matched with RE2
@@ -731,12 +736,15 @@ session:
   is at most 256 characters. Missing: 400
   `url_param_missing`; not fitting: 400 `url_param_invalid`.
 
-All are `$session.<name>`, stored on the session when it starts, except
-in a crowd a URL parameter marked a coder detail (`coderDetail: {
-personalData }`): checked the same way, but stored with the coder
+A URL parameter is a design variable, `$var.<name>` (`.value`, and with
+`values` `.label`), in one namespace with the questions and Random
+groups (a name used twice is an error); its value is stored on the
+session when it starts (the coder codebook's `urlParams`, contracts
+`urlParamAnswers`). A URL parameter marked a coder detail (`coderDetail: {
+personalData }`) is checked the same way, but stored with the coder
 (`coders.url_details`, `coder-identity.md` §2), never a design value
-(validation refuses `$session.<name>` for it; a team's deploy refuses
-the mark, `coder_details_in_team`). Built in:
+(validation refuses `$var.<name>` for it). `$session` holds only the
+built-in values:
 `$session.source` (an optional `?source=` on any link), `$session.coder`
 (the coder's id), and who the coder is (`$session.coder_name`,
 `$session.participant_id`, `$session.email`, `$session.pseudo_id`; read
@@ -851,8 +859,8 @@ field the design uses exists, and warns when its type doesn't fit the use
 - **Values** (`unit_values`): each field value once per study, by content
   (sha256). Field names are numbered per study (`unit_field_names`).
 - **The draft** (`unit_draft`): each unit's working copy, overwritten freely;
-  `units.in_draft` says whether a unit is in it. Uploads, deletes and set
-  changes only change the draft.
+  `units.in_draft` says whether a unit is in it. Uploads, deletes, removes,
+  restores and set changes only change the draft.
 - **Versions** (`unit_versions`, `unit_version_fields`) are made only by
   deploys: a deploy that changes a unit closes its version (`to_deploy`) and
   opens a new one (`from_deploy`). A version holds the fields the deployed
@@ -869,8 +877,21 @@ field the design uses exists, and warns when its type doesn't fit the use
   server). Every answer points to the unit version its coder saw
   (`annotation_values.unit_version_id`) and its design version.
 - **Replacing a coded unit** needs `overwriteCoded`: a new version at the next
-  deploy; earlier answers keep theirs, so spans always match their text. A
-  unit with versions or answers is never deleted, only taken out of the draft.
+  deploy; earlier answers keep theirs, so spans always match their text.
+- **Deleting and removing.** Deleting a unit takes it out of the draft and
+  its draft sets. A unit without versions or answers is deleted; a coded
+  or deployed one is *removed* (`in_draft` false): it keeps its draft copy,
+  versions and answers. From the next deploy its version is closed, so no
+  coder gets it and it counts for no distribution, progress or units left
+  (those read the current versions and the deployed sets); a removed unit
+  nobody coded is then deleted (`deleteReplacedUnits`). The Units page lists
+  removed units apart (`?removed=true`). **Restore**
+  (`POST /units/restore`) puts them back in the draft with their draft
+  copy, in the current unit fields, without their sets (a set membership
+  ends at removal, so the deployed sets never hold a removed unit); so
+  does uploading a unit with the same id, with the uploaded content. A
+  deploy counts them as `restored`. The results export marks a unit
+  version whose unit is removed (`removed`).
 
 ### 8.5 Live updates
 
@@ -1131,7 +1152,7 @@ the contract schemas), `login.test.ts` login against a mock provider. The
     Researcher status is computed on demand.
 12. **Unit cache** for the researcher UI (IndexedDB).
 13. **Sample size targets**: coders per condition,
-    shown on the Links page.
+    shown on the Coders page.
 14. **Planned** (`plans/README.md` lists them): question loops and value
     branches, the design viewer, the results viewer, final answers,
     projects, recruitment and the study report, file storage, encrypting

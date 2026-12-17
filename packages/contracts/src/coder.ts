@@ -216,11 +216,11 @@ export const CoderAccountSchema = z.enum(["registered", "address", "none"]);
 export type CoderAccount = z.infer<typeof CoderAccountSchema>;
 
 /**
- * What coders with units of their own (the `coder_set` about to be
- * deployed) need, as deploy issues (`coders`: their coder ids): they sign
- * in, so a coder linked to no login (`linked: false`; undefined: not
- * known to the caller) can code only once they used their claim link (a
- * warning).
+ * What a team's coders need (all of them on deploy; on the Coders page,
+ * those with units in the `coder_set`), as deploy issues (`coders`: their
+ * coder ids): they sign in, so a coder linked to no login (`linked: false`;
+ * undefined: not known to the caller) can code only once they used their
+ * claim link (a warning).
  */
 export function coderSetChecks(assigned: readonly { coder: string; linked?: boolean }[]): DeployIssue[] {
   const unlinked = assigned.filter((c) => c.linked === false).map((c) => c.coder);
@@ -249,6 +249,10 @@ export const CoderResponseSchema = z.object({
   blockMessage: z.string().nullable(),
   /** Where the coder stands (`CoderAccess`), by their latest session. */
   access: CoderAccessSchema,
+  /** When a team's coder joined (the join screen, docs/coder-identity.md §5); null: invited, not joined yet, or a crowd's coder. */
+  joinedAt: z.coerce.date().nullable(),
+  /** When a team's coder left the study: they get no more units. */
+  leftAt: z.coerce.date().nullable(),
   /**
    * What researchers see and download: unique in the study (ignoring case),
    * the link's participant id where it has one (and it fits a name), else
@@ -269,6 +273,7 @@ export const CoderResponseSchema = z.object({
   assigned: z.number().int().nonnegative().nullable(),
   assignedDraft: z.number().int().nonnegative().nullable(),
   draftDiffers: z.boolean(),
+  /** The deployed units they answered (not removed ones). */
   done: z.number().int().nonnegative(),
   remaining: z.number().int().nonnegative().nullable(),
   /** Their own most units per part where units are divided automatically (null: the study's `unitsPerCoder.max`). */
@@ -382,18 +387,6 @@ export type ClaimLink = z.infer<typeof ClaimLinkSchema>;
 /** The page of a claim link: `/code/<deployment>/join?key=<token>`. */
 export const claimLinkPath = (deployment: string, token: string) =>
   `/code/${deployment}/join?key=${encodeURIComponent(token)}`;
-
-/** Body of `POST /coder/claim/check` and `POST /coder/claim`: the claim link's study and token. */
-export const ClaimRequestSchema = z.object({ deployment: z.string().min(1), token: z.string().min(1).max(200) });
-export type ClaimRequest = z.infer<typeof ClaimRequestSchema>;
-
-/** Response of `POST /coder/claim/check`: the study the link joins (its public title; null without one). */
-export const ClaimCheckSchema = z.object({ title: z.string().nullable() });
-export type ClaimCheck = z.infer<typeof ClaimCheckSchema>;
-
-/** Response of `POST /coder/claim`: the study's link secret, to start coding there (null: no link takes coders yet). */
-export const ClaimedSchema = z.object({ link: z.string().nullable() });
-export type Claimed = z.infer<typeof ClaimedSchema>;
 
 /** What a blocked coder sees when the researchers wrote nothing else. */
 export const DEFAULT_BLOCK_MESSAGE = "You can't continue in this study. Your answers are saved.";

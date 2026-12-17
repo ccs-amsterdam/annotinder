@@ -10,7 +10,8 @@ summary: Give colleagues and student assistants access to a study, with a role t
 On the study's **Settings** page, **Who has access** lists the study's
 people and roles (only admins of the study see it).
 
-- **Add** someone by email address and role. If they never logged in, they
+- **Add** someone by email address and role (people you know are
+  suggested while you type). If they never logged in, they
   are _invited_ and see the study once they log in with that address
   (within 3 months).
 - Change a role with the select by their name; remove someone with the bin
@@ -33,6 +34,19 @@ people and roles (only admins of the study see it).
 Give the smallest role that works. Coders are not on this list: they come
 in through a [link](links.md).
 
+## Connections
+
+People who do a team study together get connected: a coder who joins and
+the study's researchers, and the researchers among themselves. **Connections**,
+in the account menu, lists them: their name and address while you may
+see them, else only a user id; how many studies you share; and whether
+they are a researcher. A coder chooses whether researchers they worked
+with see their details only **while we share a team study** (the
+default) or **always**. Add your own tags to find people again (only you
+see them), and filter by a tag. When you add coders or give someone a
+role, connections you may see are suggested. A crowd's coders are never
+connected.
+
 ## Editing together
 
 Everyone with **Write** edits the same draft. The study's header shows
@@ -47,7 +61,7 @@ Scripts use an API key that acts as you, with your roles. See
 
 ## The study's history
 
-The **Overview** ends with the study's **History**: who changed what, and
+**Study history…** at the end of the **Overview** opens who changed what, and
 how (in the web page, with an API key, or by an AI assistant), newest
 first: designs saved, units uploaded, coders added or deleted, deploys,
 pauses, who has access, and more. It names people and counts things, never

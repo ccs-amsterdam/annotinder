@@ -2,7 +2,7 @@
 title: Referring to answers and unit data
 section: Editor
 order: 3
-summary: Use a unit's data ($unit), earlier answers ($var), session values ($session) and the coder's groups ($coder) in texts, how the unit looks, conditions and redirect links.
+summary: Use a unit's data ($unit), earlier answers and URL parameters ($var), session values ($session) and the coder's groups ($coder) in texts, how the unit looks, conditions and redirect links.
 ---
 
 A **reference** is replaced with a value while the coder works: a field of
@@ -81,17 +81,17 @@ A [scale](scale.md) item: `$var.trust.items.media.value`.
 
 ## The session: $session
 
-| Reference         | Gives                                                              |
-| ----------------- | ------------------------------------------------------------------ |
-| `$session.coder`  | the coder's id: random, the same as in the results' `coder` column |
-| `$session.coder_name` | the name of a coder who signs in                               |
-| `$session.participant_id` | the participant id the link carries, e.g. a panel's        |
-| `$session.email`  | the address the session signed in with, if any                     |
-| `$session.pseudo_id` | the coder's pseudo-ID                                           |
-| `$session.source` | the link's `?source=`                                              |
-| `$session.<name>` | a URL parameter of the design, e.g. a wave                         |
+| Reference                 | Gives                                                              |
+| ------------------------- | ------------------------------------------------------------------ |
+| `$session.coder`          | the coder's id: random, the same as in the results' `coder` column |
+| `$session.coder_name`     | the name of a coder who signs in                                   |
+| `$session.participant_id` | the participant id the link carries, e.g. a panel's                |
+| `$session.email`          | the address the session signed in with, if any                     |
+| `$session.pseudo_id`      | the coder's pseudo-ID                                              |
+| `$session.source`         | the link's `?source=`                                              |
 
-See [URL parameters](session-parameters.md).
+A crowd's [URL parameters](session-parameters.md) are design variables:
+`$var.<name>.value`, e.g. `$var.wave.value`.
 
 ## The coder's groups: $coder
 
@@ -103,14 +103,14 @@ their groups at their first unit block; before it, the value is empty.
 
 ## Where references work
 
-| Where                                  | `$unit`           | `$var` | `$session` | `{{ }}` |
-| -------------------------------------- | ----------------- | ------ | ---------- | ------- |
-| How the unit looks                     | yes               | yes    | yes        | yes     |
-| Question and instruction texts         | in unit blocks    | yes    | yes        | yes     |
-| Conditions (blocks, `::: if`)          | in unit blocks    | yes    | yes        | yes     |
-| The condition of unit blocks           | no                | yes    | yes        | yes     |
-| The message of End here                | in unit blocks    | yes    | yes        | yes     |
-| The redirect link of End here          | no                | yes    | yes        | no      |
+| Where                          | `$unit`        | `$var` | `$session` | `{{ }}` |
+| ------------------------------ | -------------- | ------ | ---------- | ------- |
+| How the unit looks             | yes            | yes    | yes        | yes     |
+| Question and instruction texts | in unit blocks | yes    | yes        | yes     |
+| Conditions (blocks, `::: if`)  | in unit blocks | yes    | yes        | yes     |
+| The condition of unit blocks   | no             | yes    | yes        | yes     |
+| The message of End here        | in unit blocks | yes    | yes        | yes     |
+| The redirect link of End here  | no             | yes    | yes        | no      |
 
 In redirect links values are URL-encoded. Inside `{{ }}` references are
 JavaScript values (see [Scripts](scripts.md)).
@@ -134,17 +134,17 @@ the name. To write a literal `$unit.headline`, type `\$unit.headline`.
 
 ## When a reference is wrong
 
-| Message (shortened)                                                                | Fix                                         |
-| ---------------------------------------------------------------------------------- | ------------------------------------------- |
-| `'topc' is not a question`                                                         | a typo, or renamed or deleted               |
-| `'topic' is asked after this point`                                                | move the question earlier                   |
-| `'sentiment' is answered in these unit blocks; use it inside ::: from topics`   | use it in a `::: from` block                |
-| `a question can't refer to itself`                                                 | refer to it from a later question           |
-| `'tone' belongs to other unit blocks`                                           | answers stay in their unit blocks           |
-| `$unit.text can only be used in unit blocks`                                    | there is no unit outside unit blocks        |
-| `which has no .value; use .values, ...`                                            | use a property this question has            |
-| `$var.topic needs a property`                                                      | add `.value`, `.label`, ...                 |
-| `$var.topic.is(...) can only be used inside {{ }}`                                 | helpers work in scripts and conditions      |
-| `$unit.headlne is not a unit field` (warning)                                      | a typo, or the units lack this column       |
+| Message (shortened)                                                           | Fix                                    |
+| ----------------------------------------------------------------------------- | -------------------------------------- |
+| `'topc' is not a question`                                                    | a typo, or renamed or deleted          |
+| `'topic' is asked after this point`                                           | move the question earlier              |
+| `'sentiment' is answered in these unit blocks; use it inside ::: from topics` | use it in a `::: from` block           |
+| `a question can't refer to itself`                                            | refer to it from a later question      |
+| `'tone' belongs to other unit blocks`                                         | answers stay in their unit blocks      |
+| `$unit.text can only be used in unit blocks`                                  | there is no unit outside unit blocks   |
+| `which has no .value; use .values, ...`                                       | use a property this question has       |
+| `$var.topic needs a property`                                                 | add `.value`, `.label`, ...            |
+| `$var.topic.is(...) can only be used inside {{ }}`                            | helpers work in scripts and conditions |
+| `$unit.headlne is not a unit field` (warning)                                 | a typo, or the units lack this column  |
 
 In How the unit looks, type `$` for a list of what you can use here.

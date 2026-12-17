@@ -1,8 +1,8 @@
-import type { ParticipantParam, StudyKind, StudyResponse } from "@annotinder/contracts";
-import { eq } from "drizzle-orm";
+import type { ParticipantParam, StudyContact, StudyKind, StudyResponse } from "@annotinder/contracts";
+import { and, eq, or } from "drizzle-orm";
 import type { Server } from "../context.js";
 import type { Db } from "../db/index.js";
-import { studies } from "../db/schema/index.js";
+import { roles, studies, users } from "../db/schema/index.js";
 import { HttpError } from "./http.js";
 import { removeResultsExports } from "./resultsExport.js";
 
@@ -19,7 +19,8 @@ export function toStudyResponse(row: StudyRow): StudyResponse {
     maxCoders: row.maxCoders,
     participantParam: row.participantParam,
     selfSignUp: row.selfSignUp,
-    contactEmail: row.contactEmail,
+    contactUserId: row.contactUserId,
+    showContact: row.showContact,
     groupBalance: row.groupBalance,
     created: row.created,
     reopenMinutes: row.reopenMinutes,
@@ -30,6 +31,26 @@ export function toStudyResponse(row: StudyRow): StudyResponse {
     origin: row.origin,
     security: { stepUp: row.stepUp, secondFactor: row.secondFactor },
   };
+}
+
+/** A new study's creator: its ADMIN and contact person. */
+export async function addCreator(db: Db, studyId: number, userId: number): Promise<void> {
+  await db.insert(roles).values({ role: "ADMIN", studyId, userId });
+  await db.update(studies).set({ contactUserId: userId }).where(eq(studies.id, studyId));
+}
+
+/**
+ * The study's contact person as its coders see them (docs/coder-identity.md
+ * §2): a team's always (its coders see its researchers when they join), a
+ * crowd's where it shows them (`show_contact`). Null: not shown, or none.
+ */
+export async function studyContact(db: Db, studyId: number): Promise<StudyContact | null> {
+  const [found] = await db
+    .select({ name: users.name, email: users.email })
+    .from(studies)
+    .innerJoin(users, eq(users.id, studies.contactUserId))
+    .where(and(eq(studies.id, studyId), or(eq(studies.kind, "team"), eq(studies.showContact, true))));
+  return found ?? null;
 }
 
 /** Who a study's coders are (contracts studyKind.ts), a crowd's participant id, and the most coders. */

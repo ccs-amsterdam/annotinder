@@ -1,4 +1,5 @@
 import type {
+  StudyContact,
   EndUnit,
   DesignItem,
   SubmitUnitResponse,
@@ -121,8 +122,8 @@ export class StudyManager {
   private visited = false;
   /** The coder has a session here (it loaded): the closed screen has the User menu. */
   private inSession = false;
-  /** The study's contact address, for the closed screen (null: none). */
-  private contactEmail: string | null = null;
+  /** The study's contact person, for the closed screen (null: none, or hidden from a crowd). */
+  private contact: StudyContact | null = null;
   /** The deployment's version the session was loaded under. */
   private version = 0;
   /** "Show unanswered" is on: answered steps are skipped, from one gap to the next (`showUnanswered`). */
@@ -213,12 +214,12 @@ export class StudyManager {
         errorCode: null,
         errorStudyId: null,
         errorEmail: null,
-        errorContactEmail: null,
+        errorContact: null,
         closed: null,
       });
       const session = await this.loadSession();
       this.inSession = true;
-      this.contactEmail = session.contactEmail ?? null;
+      this.contact = session.contact ?? null;
       if (session.access === "blocked")
         this.showClosed({ access: "blocked", message: session.blockMessage ?? DEFAULT_BLOCK_MESSAGE });
       else if (session.ended) await this.showEndedSession(session, session.ended);
@@ -296,13 +297,13 @@ export class StudyManager {
   }
 
   /** The study is closed for the coder: the closed screen instead of a step. */
-  private showClosed(closed: Omit<ClosedState, "inSession" | "contactEmail">): void {
+  private showClosed(closed: Omit<ClosedState, "inSession" | "contact">): void {
     this.where.leaveLoop();
     this.publish({
       ...NO_STEP,
       phase: "closed",
       practiceWrong: null,
-      closed: { ...closed, inSession: this.inSession, contactEmail: this.contactEmail },
+      closed: { ...closed, inSession: this.inSession, contact: this.contact },
     });
   }
 

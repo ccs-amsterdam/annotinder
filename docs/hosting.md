@@ -333,10 +333,14 @@ Read the release's entry in `CHANGELOG.md` first: a new minor version
 `compose.yml` or `.env.example` changed, download the new `compose.yml`
 (step 1) and add new settings to `.env`. Then run the smoke test
 (it prints the new commit). The server is away for some seconds while its
-container is replaced: update at a quiet hour.
+container is replaced: update at a quiet hour. At its start the server
+logs what the update did to the database (`docker compose logs app`):
+`Database: applied 2 migrations (19 in all)`, and the data steps that ran;
+`Database: up to date (19 migrations)` when there was nothing to do.
 
 - **From 0.10 (0.10.0 or 0.10.1) to 0.11.0**: a study with expert coders becomes a team,
-  whose coders sign in (personal links stop working), and a study with a
+  whose coders sign in (personal links stop working; that of a coder
+  without an address is their claim link for 90 days), and a study with a
   crowd stays a crowd. A crowd whose participant id was optional gets a
   single link: anyone with it takes part, with or without the id. Random
   groups that selected units become group sets;

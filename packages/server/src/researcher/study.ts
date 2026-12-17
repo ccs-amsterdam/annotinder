@@ -9,11 +9,11 @@ import {
 } from "@annotinder/contracts";
 import { and, desc, eq, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { apiKeys, roles, studies as studiesTable } from "../db/schema/index.js";
+import { apiKeys, studies as studiesTable } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
 import type { Server, Env } from "../context.js";
 import { checkScope, requireResearcher, type Researcher } from "./auth.js";
-import { toStudyResponse } from "../shared/studies.js";
+import { addCreator, toStudyResponse } from "../shared/studies.js";
 import { effectiveLimits, usage } from "../shared/accounts.js";
 import { HttpError } from "../shared/http.js";
 import { parseJson, parseQuery } from "../shared/request.js";
@@ -69,7 +69,7 @@ export function studies(server: Server): Hono<Env> {
         })
         .returning();
       // Development headers keep the bootstrap rule instead (a study without user roles is open).
-      if (!researcher.devRole) await tx.insert(roles).values({ role: "ADMIN", studyId: study!.id, userId: ownerId });
+      if (!researcher.devRole) await addCreator(tx, study!.id, ownerId);
       return study!;
     });
     await addToKeyStudies(db, researcher, row.id);

@@ -110,7 +110,7 @@ const WAYS: { way: DistributeWay; label: string; text: string }[] = [
 
 /**
  * "Distribute units over coders": a team's coders who sign in (or those
- * given), the way, never past the coders per unit. Only while the draft
+ * given), the way, never past the setup's max coders per unit. Only while the draft
  * says the researchers assign the units.
  */
 export function useCoders(client: ResearcherApi, given?: readonly string[]): DivideInto {
@@ -134,7 +134,7 @@ export function useCoders(client: ResearcherApi, given?: readonly string[]): Div
       <fieldset className="flex flex-col gap-1 text-xs">
         <legend className="mb-1 font-semibold">
           Over {given && given.length > 0 ? "the selected" : "all"} {coders.length} coder
-          {coders.length === 1 ? "" : "s"}, at most {perUnit} per unit
+          {coders.length === 1 ? "" : "s"}, up to {perUnit} coders per unit (setup)
         </legend>
         {WAYS.map((w) => (
           <label key={w.way} className="flex items-start gap-2">

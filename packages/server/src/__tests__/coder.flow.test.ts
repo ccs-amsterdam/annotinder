@@ -581,7 +581,7 @@ describe("auto questions", () => {
         type: "experiment",
         draw: "balanced",
         options: [{ value: "a" }, { value: "b" }],
-        stratify: ["gender", "session.wave"],
+        stratify: ["gender", "wave"],
       },
     };
     await redeploy({}, [

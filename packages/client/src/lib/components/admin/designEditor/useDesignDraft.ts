@@ -105,12 +105,7 @@ export function useDesignDraft({
   const updateDesignVersion = useUpdateDesignVersionMutation(client);
 
   const cleanItems = useMemo(() => stripKeys(items), [items]);
-  const { undeclared, validationIssues, validationErrors } = useDraftValidation(
-    client,
-    version,
-    who?.participantParam ?? null,
-    cleanItems,
-  );
+  const { undeclared, validationIssues, validationErrors } = useDraftValidation(client, version, who, cleanItems);
   const dirty = useMemo(() => isDirty({ items, saved }), [items, saved]);
   const valid = items.length > 0 && validationErrors.length === 0;
   const canSave = !readOnly && dirty;

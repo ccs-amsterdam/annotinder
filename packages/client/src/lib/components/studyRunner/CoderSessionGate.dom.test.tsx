@@ -38,8 +38,7 @@ describe("a signed-in person at a study without sign-in", () => {
     );
     run();
     expect(await screen.findByText("ada@example.org")).toBeTruthy();
-    expect(screen.getByText(/in this study you take part anonymously/)).toBeTruthy();
-    expect(screen.getByText(/The study is not linked to your account/)).toBeTruthy();
+    expect(screen.getByText(/This is an anonymous study: your account details stay hidden in it/)).toBeTruthy();
     // Nothing is started before Start
     expect(sessions).toHaveLength(1);
     expect(sessions[0]["x-anonymous-start"]).toBeUndefined();
@@ -56,7 +55,7 @@ describe("a signed-in person at a study without sign-in", () => {
       return refusal(503, "down");
     });
     run();
-    fireEvent.click(await screen.findByRole("button", { name: "Code anyway" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Join as a coder" }));
     fireEvent.click(await screen.findByRole("button", { name: "Start" }));
     await vi.waitFor(() => expect(sessions).toHaveLength(3));
     expect(sessions[2]).toMatchObject({ "x-researcher-codes": "1", "x-anonymous-start": "1" });

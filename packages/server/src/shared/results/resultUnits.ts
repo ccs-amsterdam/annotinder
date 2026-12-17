@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { ResultUnit, ResultsUnit, SpanAnswer } from "@annotinder/contracts";
 import { rows, type Db } from "../../db/index.js";
 import { units } from "../../db/schema/index.js";
-import { unitVersionData } from "../../db/sql.js";
+import { unitDeployed, unitsId, unitVersionData } from "../../db/sql.js";
 import { deployedQuestions, live, loopAnswers, type Value } from "./liveAnswers.js";
 
 // The units coders disagree on, and one unit's answers side by side.
@@ -50,21 +50,22 @@ export async function resultUnits(db: Db, studyId: number): Promise<ResultUnit[]
     }
   }
   const ids = [...new Set([...byUnit.values()].map((u) => u.unitId))];
-  const externalIds = new Map<number, string>();
+  const found = new Map<number, { externalId: string; deployed: boolean }>();
   for (let i = 0; i < ids.length; i += 1000) {
-    const found = await db
-      .select({ id: units.id, externalId: units.externalId })
+    const rows = await db
+      .select({ id: units.id, externalId: units.externalId, deployed: unitDeployed(unitsId) })
       .from(units)
       .where(inArray(units.id, ids.slice(i, i + 1000)));
-    for (const { id, externalId } of found) externalIds.set(id, externalId);
+    for (const { id, ...unit } of rows) found.set(id, unit);
   }
   return [...byUnit.values()]
     .map((u) => ({
       unitId: u.unitId,
-      externalId: externalIds.get(u.unitId) ?? String(u.unitId),
+      externalId: found.get(u.unitId)?.externalId ?? String(u.unitId),
       loop: u.loop,
       coders: u.coders.size,
       disagreement: u.sum / u.questions,
+      removed: !found.get(u.unitId)?.deployed,
     }))
     .sort((a, b) => b.disagreement - a.disagreement || b.coders - a.coders);
 }

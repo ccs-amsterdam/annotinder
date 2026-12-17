@@ -1,26 +1,27 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, CircleCheck, Link2, Loader2, LogOut } from "lucide-react";
+import { Link2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { TabList } from "@/components/ui/tab-list";
 import { coderLoginUrl } from "../lib/session/coderSession";
-import { continueUrl, loadStudies, type StudyEntry } from "../lib/session/studies";
+import { loadStudies, type StudyEntry } from "../lib/session/studies";
+import { StudySection } from "./codeHome/StudyCard";
+import { TeamSettingsTab } from "./codeHome/TeamSettingsTab";
+import { TeamStudiesTab } from "./codeHome/TeamStudiesTab";
+import { useTeam } from "./codeHome/useTeam";
 
-const ENDED: Record<string, string> = { complete: "Finished", screenout: "Ended", quit: "Stopped" };
-
-function when(date: Date): string {
-  return date.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
-  });
-}
+const TABS = ["team", "crowd", "settings"] as const;
+type Tab = (typeof TABS)[number];
+const TAB_LABELS: Record<Tab, string> = { team: "Team studies", crowd: "Crowd studies", settings: "Team settings" };
 
 /**
- * The coder section's home (`/code`): a team's studies, for a coder who
- * signed in (on any device; also ones they haven't opened, to start), and
- * the crowd studies this browser takes part in, to continue them; how to
- * start one: from the link a researcher gives you; and logging in, for a
- * team's studies.
+ * The coder section's home (`/code`), in tabs: a team's studies, for a
+ * coder who signed in (on any device; also ones they haven't joined yet),
+ * with their researchers and a way to leave; the crowd studies this
+ * browser took part in, to continue them; and the team settings (who may
+ * see the coder's name and address, the researchers they know). Also how
+ * to start a study: from the link a researcher gives you; and logging in,
+ * for a team's studies.
  */
 export function CodeHomePage({
   apiUrl,
@@ -33,6 +34,8 @@ export function CodeHomePage({
   canLogIn?: boolean;
 }) {
   const [studies, setStudies] = useState<StudyEntry[] | null>(null);
+  const [chosen, setTab] = useState<Tab | null>(null);
+  const team = useTeam(apiUrl);
   useEffect(() => {
     let live = true;
     void loadStudies(apiUrl).then((s) => live && setStudies(s));
@@ -41,18 +44,34 @@ export function CodeHomePage({
     };
   }, [apiUrl]);
 
+  // At first the team studies, if there are any; else the crowd studies of this device
+  const hasTeam = !!team.overview?.studies.length || !!studies?.some((e) => e.study.kind === "team");
+  const tab = chosen ?? (hasTeam ? "team" : "crowd");
+
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-10">
-      <h1 className="font-heading text-2xl font-bold tracking-tight">Code</h1>
+      <h1 className="font-heading mb-4 text-2xl font-bold tracking-tight">Code</h1>
+      <TabList
+        label="Your studies"
+        tabs={team.overview ? TABS : TABS.filter((t) => t !== "settings")}
+        tab={tab}
+        labels={TAB_LABELS}
+        onChange={setTab}
+      />
       {studies === null ? (
         <p className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Looking for your studies…
         </p>
+      ) : tab === "team" ? (
+        <TeamStudiesTab entries={studies.filter((e) => e.study.kind === "team")} team={team} />
+      ) : tab === "crowd" ? (
+        <StudySection
+          title="Studies you took part in anonymously on this device"
+          entries={studies.filter((e) => e.study.kind === "crowd")}
+          empty="No crowd studies on this device."
+        />
       ) : (
-        <>
-          <StudySection title="Your team studies" entries={studies.filter((e) => e.study.kind === "team")} />
-          <StudySection title="On this device" entries={studies.filter((e) => e.study.kind === "crowd")} />
-        </>
+        <TeamSettingsTab team={team} />
       )}
       <div className="mt-6 rounded-xl border border-dashed border-border bg-card p-6 text-center">
         <Link2 className="mx-auto h-8 w-8 text-muted-foreground" />
@@ -81,23 +100,6 @@ export function CodeHomePage({
   );
 }
 
-/** A list of studies under its title; nothing without studies. */
-function StudySection({ title, entries }: { title: string; entries: StudyEntry[] }) {
-  if (entries.length === 0) return null;
-  return (
-    <section className="mt-6" aria-label={title}>
-      <h2 className="text-sm font-semibold text-muted-foreground">{title}</h2>
-      <ul className="mt-2 flex flex-col gap-2">
-        {entries.map((entry) => (
-          <li key={continueUrl(entry)}>
-            <StudyCard entry={entry} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /** For a team's coder: logs in and comes back here, where their team studies are listed. */
 function LogInCard() {
   return (
@@ -107,49 +109,5 @@ function LogInCard() {
         Log in
       </Button>
     </div>
-  );
-}
-
-function StudyCard({ entry }: { entry: StudyEntry }) {
-  const { study } = entry;
-  const ended = study.ended ? ENDED[study.ended] : null;
-  return (
-    <a
-      href={continueUrl(entry)}
-      // A finished study: a faint leaf tint
-      className={`group flex items-center gap-3 rounded-xl border px-4 py-3 shadow-sm transition-colors hover:border-wood/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
-        study.ended === "complete" ? "border-leaf/40 bg-leaf/10" : "border-border bg-card"
-      }`}
-    >
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{study.title ?? "Untitled study"}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {study.lastActive === null ? (
-            "Not started yet"
-          ) : (
-            <>
-              {study.units > 0 ? `${study.units} unit${study.units === 1 ? "" : "s"} done · ` : ""}
-              last active {when(study.lastActive)}
-              {entry.elsewhere ? " · on another device" : ""}
-            </>
-          )}
-        </p>
-      </div>
-      {ended ? (
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
-            study.ended === "complete" ? "bg-leaf/20 font-medium text-leaf-strong" : "bg-muted text-muted-foreground"
-          }`}
-        >
-          {study.ended === "quit" ? <LogOut className="h-3.5 w-3.5" /> : <CircleCheck className="h-3.5 w-3.5" />}
-          {ended}
-        </span>
-      ) : (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-          {study.lastActive === null ? "Start" : "Continue"}
-          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-        </span>
-      )}
-    </a>
   );
 }

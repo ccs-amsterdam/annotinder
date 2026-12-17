@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { DesignEditor } from "../DesignEditor";
 import { DeployPage } from "../DeployPage";
-import { LinksPanel } from "../LinksPanel";
 import { CodersPage } from "../coders/CodersPage";
 import { WhoCodesSection } from "../coders/WhoCodesSection";
 import { designLabels } from "../results/designLabels";
@@ -39,7 +38,6 @@ const DRAWN_WIDTH: Record<GuidePage, number> = {
   Design: 1200,
   Coders: 1000,
   Deploy: 900,
-  Links: 1000,
   Results: 800,
   Download: 800,
   Settings: 800,
@@ -71,11 +69,9 @@ function SamplePage({ sample, client }: { sample: Sample; client: ResearcherApi 
         </div>
       );
     case "Coders":
-      return <CodersPage client={client} onOpenUnits={noop} onOpenSettings={noop} />;
+      return <CodersPage client={client} onOpenUnits={noop} onOpenSettings={noop} onOpenDeploy={noop} />;
     case "Deploy":
       return <DeployPage client={client} onOpen={noop} />;
-    case "Links":
-      return <LinksPanel client={client} />;
     case "Results":
       return <QuestionsView questions={SAMPLE_ANSWERS} labels={designLabels(sampleDesign(state)!)} />;
     case "Download":

@@ -12,7 +12,13 @@ import {
 import { RecipeSchema } from "../recipe.js";
 import { listResponse, SearchListQuerySchema } from "../paging.js";
 import { DesignWriteSchema, DesignVersionSchema, DesignVersionMetaSchema } from "../design/designVersion.js";
-import { UnitsCreateBodySchema, UnitMetaSchema, UnitPageSchema, UnitResponseSchema } from "../unit.js";
+import {
+  UnitsCreateBodySchema,
+  UnitsRestoreBodySchema,
+  UnitMetaSchema,
+  UnitPageSchema,
+  UnitResponseSchema,
+} from "../unit.js";
 import { UnitFieldSchema, UnitsSpecSchema } from "../unitFields.js";
 import { SetGroupResponseSchema, SetGroupWriteSchema, SetsFromColumnSchema } from "../sets.js";
 import { DistributionResponseSchema, DistributionWriteSchema } from "../distribution.js";
@@ -38,6 +44,7 @@ import {
   DeletionSearchResponseSchema,
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
+import { ConnectionSchema, ConnectionTagsSchema } from "../connections.js";
 import { RecruiterPageSchema } from "../recruiter.js";
 import { PresenceLeaveSchema, PresenceWriteSchema, StudyEventSchema } from "../studyEvents.js";
 import { AccountActivityPageSchema, LogPageQuerySchema, StudyHistorySchema } from "../logs.js";
@@ -131,6 +138,20 @@ export const researcherEndpoints = {
    * `current`: this one. Web session only: an API key gets 403
    * `not_with_api_key` here and in the two below.
    */
+  /**
+   * The user's connections (docs/coder-identity.md §5): coders and
+   * researchers they share or shared a study with, with name and address
+   * where they may see them, and their own private tags. Web session only
+   * (403 `not_with_api_key`), never through MCP: personal data.
+   */
+  listConnections: { method: "GET", path: "/me/connections", request: z.void(), response: z.array(ConnectionSchema) },
+  /** Replaces the user's own tags on a connection (404: not connected). Web session only. */
+  putConnectionTags: {
+    method: "PUT",
+    path: "/me/connections/:userId/tags",
+    request: ConnectionTagsSchema,
+    response: ConnectionTagsSchema,
+  },
   listLoginSessions: { method: "GET", path: "/me/sessions", request: z.void(), response: z.array(LoginSessionSchema) },
   /**
    * Ends one of the user's other sessions, and its login at the provider
@@ -296,6 +317,7 @@ export const researcherEndpoints = {
   },
   deleteDesignVersion: { method: "DELETE", path: "/study/:studyId/design/:id", request: z.void(), response: z.void() },
 
+  /** Query `removed=true`: the removed units instead of the draft's. */
   listUnits: {
     method: "GET",
     path: "/study/:studyId/units",
@@ -322,7 +344,8 @@ export const researcherEndpoints = {
   },
   /**
    * Query: `offset`, `limit` (max 200), `column` (a set column) with `set` (that set's units, in its order),
-   * and `filter` (JSON, `UnitFilterSchema`: the units whose columns meet every condition).
+   * and `filter` (JSON, `UnitFilterSchema`: the units whose columns meet every condition);
+   * `removed=true`: the removed units (with `filter`, not `column`).
    */
   listUnitPage: { method: "GET", path: "/study/:studyId/units/page", request: z.void(), response: UnitPageSchema },
   getUnit: { method: "GET", path: "/study/:studyId/units/:id", request: z.void(), response: UnitResponseSchema },
@@ -332,7 +355,15 @@ export const researcherEndpoints = {
     request: UnitsCreateBodySchema,
     response: z.array(UnitResponseSchema),
   },
+  /** Deletes a unit nobody coded that isn't deployed; removes a coded or deployed one (`restoreUnits` puts it back). */
   deleteUnit: { method: "DELETE", path: "/study/:studyId/units/:id", request: z.void(), response: z.void() },
+  /** Puts removed units back in the draft, with their last content; not their sets. */
+  restoreUnits: {
+    method: "POST",
+    path: "/study/:studyId/units/restore",
+    request: UnitsRestoreBodySchema,
+    response: z.array(UnitResponseSchema),
+  },
 
   /** The draft's set columns (with a role: `coder_set`, `part_set`, `test_set`; a crowd's group sets), each with its sets in order; `?live=true`: the deployed ones. */
   listSetGroups: {
