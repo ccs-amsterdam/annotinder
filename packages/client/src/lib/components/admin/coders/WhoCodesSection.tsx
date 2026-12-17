@@ -36,7 +36,7 @@ function WhoCodesForm({ client, study }: { client: ResearcherApi; study: StudyRe
       body: {
         name: study.name,
         maxCoders,
-        ...(contactUserId !== null ? { contactUserId } : {}),
+        ...(contactUserId !== null && contactUserId !== study.contactUserId ? { contactUserId } : {}),
         ...(crowd ? { showContact } : { selfSignUp: signUp }),
       },
     });
@@ -134,7 +134,7 @@ function MaxCodersField({
   );
 }
 
-/** The contact person: one of the study's users, whose name and address coders see where they may need them. */
+/** The contact person: one of the study's users, whose name and address coders see where they may need them; admins choose. */
 function ContactField({
   client,
   value,
@@ -144,7 +144,11 @@ function ContactField({
   value: number | null;
   onChange: (value: number) => void;
 }) {
-  const users = useStudyUsersQuery(client).data ?? [];
+  const query = useStudyUsersQuery(client);
+  const users = query.data ?? [];
+  // Only the study's admins see its people (getStudyUsers)
+  if (query.isError)
+    return <p className="text-xs text-muted-foreground">The study&apos;s admins choose the contact person.</p>;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
       <label className="flex items-center gap-1.5">

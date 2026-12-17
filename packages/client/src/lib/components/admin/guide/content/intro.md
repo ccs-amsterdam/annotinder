@@ -112,7 +112,7 @@ The **Links** page has the study's link: send it to your coders.
 
 <!-- page: Coders, state: coded, mark: coders-table -->
 
-These coders sign in with the account of their email address, so you always know who coded what. A coder without an address can join with a claim link (**Copy claim link…** in their menu).
+These coders sign in with the account of their email address, so you always know who coded what. The first time, they see the study and its researchers, and press **Join**: you then see each other's name and email address. A coder without an address can join with a claim link (**Copy claim link…** in their menu).
 
 - Their answers are theirs: you can follow each coder's progress.
 - They can come back at any time to change answers.

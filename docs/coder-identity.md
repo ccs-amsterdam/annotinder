@@ -68,10 +68,21 @@ Who the coders are is fixed when the study is made, its `kind`
 The researchers choose it when making the study (`POST /study`, `kind`);
 to change it they copy the study. A crowd's participant id is on the
 Coders page (**How do coders take part?**), the most coders and the
-contact address in Settings (`PUT /study/:id`); they apply when saved.
-The contact address is shown to a coder whose link was used on another
-device (someone who didn't start that session writes to it) and to a
-coder the study is closed to.
+contact person in Settings (`PUT /study/:id`); they apply when saved.
+
+**The contact person** (`studies.contact_user_id`, `contactUserId`) is a
+user with a role in the study (not a domain's or everyone's role; 400
+`contact_without_role` otherwise): at first whoever made the study, on
+an import or copy whoever imports or copies it. Coders see their name
+and address (`StudyContact`, `studyContact` in `shared/studies.ts`) on
+a team's join screen, when their link was used on another device
+(someone who didn't start that session writes to them) and when the
+study is closed to them. A crowd's coders see them only with
+`showContact` (on by default; "Show the contact person to coders").
+Taking away the contact person's role is refused (400
+`contact_without_role`, "X is the study's contact person: choose another
+one in Settings first") rather than passed on to another user by
+itself: the researchers decide who coders write to.
 
 **How a coder came in** (`joined_by`) is set when the coder is made: a
 team's coders sign in, a crowd's continue on their device or with their
@@ -469,8 +480,8 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   without a session here; never in previews) and the request is signed in,
   it gets 409 `anonymous_start` (with the login's `email`) unless it says
   `x-anonymous-start: 1`. The coding screen says "You're signed in as
-  x@y, but in this study you take part anonymously", with **Start**, which
-  sends the header once. Nothing is stored before that. The person's own
+  x@y. This is an anonymous study: your account details stay hidden in
+  it.", with **Start**, which sends the header once. Nothing is stored before that. The person's own
   settings (theme, keys: `GET`/`PUT /coder/settings`) still apply: they
   are used in the browser only. A second link in that browser (another
   participant id) starts its own session.
@@ -479,17 +490,17 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   whether that user has a role in the study (any role; `researcherReader`,
   `runtime/requestCoder.ts`). If so, and the request
   doesn't say `x-researcher-codes: 1`, it gets 409 `researcher_link` (with
-  `studyId`), and the coding screen says "You're a researcher in this
-  study. Answers here count as a real coder." with **Preview instead** (the
-  study's Preview page) and **Code anyway**, which sends the header once:
+  `studyId`), and the coding screen says "You're a researcher on this
+  study", as a team's join screen does, with **Join as a coder**, which
+  sends the header once, and **Preview** (the study's Preview page):
   the session starts as any session by the link (no email; the login names
   nothing), marked as a researcher's (`coder_sessions.researcher`). The
   sessions list shows "researcher" next to it, and the download and the
   study export have the column, so it is easy to leave out of the results;
   nothing leaves it out by itself. A researcher is asked this instead of
   about taking part anonymously. A device that has a session is never
-  asked. In a team's study, a researcher is a coder only if their
-  address is one.
+  asked. In a team's study, a researcher sees the join screen instead
+  (below).
 - **What a session says** (`GET /session`): `signIn`, how signing in stands
   in the session: `required` (its coder signs in), else `none` (a coder who
   came by the link, and previews); `joinedBy`, how its coder came in; and
@@ -501,7 +512,9 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   (the study's distribution `own`), a coder starts only once they have
   units in the deployed coder set: before that, 403 `no_units_yet`
   ("You've joined. The researchers haven't given you units yet."). A
-  login that is no coder's gets 403 `email_not_allowed`, and the coding screen
+  coder who hasn't joined yet gets 409 `join_required` (below), one who
+  left 403 `coder_left`. A
+  login that is no coder's and may not join gets 403 `email_not_allowed`, and the coding screen
   offers **Sign in with another account**: it logs out, also at the login
   provider (so the provider doesn't sign the same account in again), and
   logs in again. The provider's logout comes back to the start page, which
@@ -557,20 +570,74 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
 - **Accounts**: logging in creates a user with account role `user`
   (`accounts.md`).
 
+### Joining a team's study
+
+A team's coder joins before anything of theirs is stored
+(`coders.joined_at`; `shared/joining.ts`). Whoever opens the study's
+link signed in and hasn't joined (a coder the researchers added, a login
+that may sign up, a claim link's login, a researcher of the study) gets
+409 `join_required`, and the coding screen shows the join screen
+(`JoinScreen`, `POST /coder/join/check`): the study's public title, its
+researchers (each role user with a login: name, address, whether they are
+the contact person, and "N team studies together" when connected), and
+"To join, you and the researchers will see each other's name and email
+address." **Join** (`POST /coder/join`) sets `joined_at` (making the
+coder first for sign-up or a claim), makes the connections (below) and
+then the study starts; **Not now** goes to the Code page and stores
+nothing. Before joining a coder gets no units and no session, and the
+Coders page says _Invited_. A researcher of the study (a user role that
+applies to them) sees "You're a researcher on this study" with **Join as
+a coder** (they become a coder, `signed_up`, within the most coders) and
+**Preview**.
+
+**Leaving** (`POST /coder/team/:deployment/leave`, the Code page) sets
+`coders.left_at`: the coder's open leases go, their answers stay, the
+Coders page says _Left_, and opening the study is refused (403
+`coder_left`, "You left this study"). With `deleteData`, every session
+of theirs in the study gets a deletion request, as with the deletion
+link (§8), and `coder_deletion_requests` keeps that it was asked: the
+coder's Code page says _Deleted_ once no session is left. A coder who
+left can't join again.
+
+### Connections
+
+Users who do a team study together are connected: one row per pair
+(`connections`, `user_a < user_b`), made and never removed
+(`shared/connections.ts`). A coder and the study's researchers when the
+coder joins, and when a user gets a role in a study with joined coders;
+researchers among themselves when both have a role in the same study.
+Only user roles count, never a domain's or everyone's role, and only
+users who have logged in (not invited ones). A crowd's coders are never
+connected.
+
+A connected user sees the other's name and address only while they
+share a study now (one has a user role in it, the other a role or is a
+joined coder who hasn't left), or always when the other chose so
+(`users.details_shown`, `shared` or `always`; the Code page's **Team
+settings**, `PUT /coder/team/settings`). Otherwise only the user id.
+`GET /me/connections` (web session only, never an API key or MCP) lists
+them for the **Connections** page, with the number of studies shared now,
+whether they have a role in any study, and the user's own private tags
+(`connection_notes`, `PUT /me/connections/:userId/tags`). The Add coders
+box and a study's **Who has access** suggest connections whose address
+the user may see, marked _known_. The coder's Code page lists their
+connected researchers the same way (`GET /coder/team`).
+
 ### Self sign-up and claim links
 
 - **Self sign-up** (a team's Settings, "Anyone with the link can join";
   `studies.self_sign_up`, `{ emailDomain }`, off by default; a crowd can't
   have it, 400). A signed-in login with a verified address that is no
-  coder's opens the link, and becomes a new coder (`joined_by: signed_up`,
-  `signUpCoder`, `shared/studyCoders.ts`): linked to the login, with its
-  address and its name. With an email domain (`uni.nl`, or `*.uni.nl` for
+  coder's opens the link, sees the join screen, and on **Join** becomes a
+  new coder (`joined_by: signed_up`, `signUpCoder`,
+  `shared/studyCoders.ts`): linked to the login, with its address and its
+  name. With an email domain (`uni.nl`, or `*.uni.nl` for
   subdomains too), only addresses there. The study's most coders
   (`maxCoders`) counts all its coders, the added ones too; the coders are
   locked while one is added, so two at once can't pass it (403
   `study_full`). Sign-up never makes a crowd's coder, and never takes an
   existing coder: a login whose address another coder has gets
-  `email_not_allowed`. With units divided, the new coder starts at once;
+  `email_not_allowed` (409 `coder_exists` on **Join**). With units divided, the new coder starts at once;
   where the researchers assign units, they get `no_units_yet` and the
   researchers see them on the Coders page. API keys need
   `studies:deploy` to change it.
@@ -583,13 +650,13 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   new one replaces it. It works once, for 30 days (`CLAIM_LINK_DAYS`),
   and not once the coder is linked to an account. The link is
   `/code/<deployment>/join?key=<token>`: the page asks for a login, then
-  says "You're joining <study title> as a coder" with **Join**; nothing is
-  claimed by opening it (`POST /coder/claim/check`, `POST /coder/claim`,
+  shows the join screen; nothing is claimed by opening it (`POST
+  /coder/join/check`, `POST /coder/join` with the `token`,
   `api/coder.md`). Joining links the coder to the login, sets their
   address to the login's verified one and confirms them; it is refused
   (409 `coder_exists`) when the login is a coder of the study already or
   its address is another coder's. Making a link is in the study log
-  (`claim_link_made`); both claim requests are rate-limited (`claim`).
+  (`claim_link_made`); joining is rate-limited (`claim`).
 
 Possible later: a system with its own login (e.g. AmCAT) vouches for a coder
 with a short signed assertion, so coders don't log in twice.
@@ -681,6 +748,9 @@ deleted by accident or to undo paid work.
   { key }`, which records `coder_sessions.deletion_request`. It needs no
   session, so it works on any device, also much later. An unknown key
   gets 404 `deletion_key_invalid`.
+- *Leave and ask to delete my data*, a team's coder's Code page (§5,
+  "Joining a team's study"): the same request for every session of theirs
+  in the study, and the Code page says _Deleted_ once none is left.
 
 It is a request, not a deletion: AnnoTinder can't know whether the researcher
 holds the data elsewhere, and immediate deletion would let a paid coder

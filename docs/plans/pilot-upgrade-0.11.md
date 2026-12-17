@@ -35,7 +35,11 @@ Nobody chooses anything at the update.
 | A crowd whose participant id was optional | **A single link**. Coders who came with an id keep it |
 | A crowd's maximum of coders | The study's **At most … coders** |
 | An expert coder | A team coder, with their name and email address, linked to the account of that address (the most recently active), else to an invitation that the address's first login takes over |
+| An expert coder who started a session | Joined, since their first session's start: they go on without the join screen |
+| An expert coder without a session | **Invited**: the first time they open the study, they see the join screen and press **Join** |
 | A crowd's coder | A crowd coder, with their participant id if they came with one |
+| The people of a team study | Connected: each joined coder with an account and the study's researchers, and the researchers among themselves (their **Connections**) |
+| Who made the study | Its **contact person** (or, without a role in it, its first admin). A crowd doesn't show the contact person to coders until **Show the contact person to coders** is turned on in **Settings** |
 | Personal coder links | Gone. A deployed study without a link gets one |
 | A loop that divided units | **Automatically divide units**, with its numbers (the first such loop's, for the whole study). "Cover all units first" is a window of all units, "finish units first" a batch of 1 |
 | No divided units | A team: **I assign them**; a crowd: **Everyone codes all units** |
@@ -67,6 +71,14 @@ ones.
   coder's menu). Deploying warns of such coders.
 - **A coder with an email address who is coding on a device goes on there**
   without signing in, until the browser's cookie is gone.
+- **A coder who hasn't started yet joins first**: after signing in, the
+  join screen shows the study and its researchers, and that they will
+  see each other's name and email address; **Join** starts. The **Coders**
+  page says _Invited_ until then. Coders can leave a study on their
+  **Code** page, and ask for their data to be deleted.
+- **The contact person** is whoever made the study: coders see their
+  name and address on the join screen and where they may need you.
+  Choose another in **Settings** (**Contact person**).
 - **Coders need an account at the login provider.** Coders who can't log in
   there (no institutional account) can't go on in a team. Check this
   before the update.
@@ -99,8 +111,8 @@ ones.
 
 ### Scripts and AI assistants
 
-- A study has `kind` (`team` or `crowd`), `participantParam` and
-  `maxCoders`; no `coderKind`, `crowd` or `coderSignup`. A coder has
+- A study has `kind` (`team` or `crowd`), `participantParam`,
+  `maxCoders`, `contactUserId` and `showContact`; no `coderKind`, `crowd` or `coderSignup`. A coder has
   `joinedBy`, not `kind`. `POST /study/:id/coders` needs `email`.
 - The way of getting units is the study's (`PUT /study/:id/distribution`),
   not the design's: a design sent with it loses it.

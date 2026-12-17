@@ -242,18 +242,21 @@ kind: crowd
 participantParam: { param: PROLIFIC_PID, pattern: "[0-9a-f]{24}" }   # optional: individual links with a participant id
 maxCoders: 200                                                     # optional: the most coders the study takes
 groupBalance: each                                                 # each | combinations: how coders are balanced over group sets
-contactEmail: lab@uni.nl                                           # optional: shown to coders who may need it
+contactUserId: 12                                                  # the contact person, a user with a role in the study
+showContact: true                                                  # a crowd's coders see the contact person
 ```
 
 A client sends them with `PUT /study/:id`, and they apply when saved
 (`studies.max_coders`, `studies.participant_param`,
-`studies.group_balance`, `studies.contact_email`). The researcher UI has
-the most coders and the contact address in Settings (**Coders**), and how
+`studies.group_balance`, `studies.contact_user_id`, `studies.show_contact`). The researcher UI has
+the most coders and the contact person in Settings (**Coders**), and how
 coders take part (`participantParam`) and the balance on the Coders page.
-`participantParam` is a crowd's only (400 for a team). The contact address
-is shown to coders where they may need it: when their link was used on
-another device (`coder_has_session`, its `details.contactEmail`), and when
-the study is closed to them (`GET /session`'s `contactEmail`).
+`participantParam` is a crowd's only (400 for a team). The contact person's
+name and address are shown to coders where they may need them: on a
+team's join screen, when their link was used on another device
+(`coder_has_session`, its `details.contact`), and when the study is
+closed to them (`GET /session`'s `contact`); to a crowd only with
+`showContact` (`coder-identity.md` §2).
 
 **Copying a study** (`POST /study/:id/copy`, `shared/studyCopy.ts`; the
 row menu in the studies list, **Copy…**): a new study with a name and a

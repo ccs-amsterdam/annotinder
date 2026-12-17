@@ -149,6 +149,8 @@ also has `requestId`):
 | [endLoginSession](#endloginsession) | `DELETE /me/sessions/:id` | any | – | – |
 | [endOtherLoginSessions](#endotherloginsessions) | `POST /me/sessions/end-others` | any | – | `EndedSessionsSchema` |
 | [listAccountActivity](#listaccountactivity) | `GET /me/activity` | any | – | `AccountActivityPageSchema` |
+| [listConnections](#listconnections) | `GET /me/connections` | any | – | `ConnectionSchema[]` |
+| [putConnectionTags](#putconnectiontags) | `PUT /me/connections/:userId/tags` | any | `ConnectionTagsSchema` | `ConnectionTagsSchema` |
 | [listApiKeys](#listapikeys) | `GET /me/keys` | any | – | `ApiKeyListedSchema[]` |
 | [createApiKey](#createapikey) | `POST /me/keys` | any | `ApiKeyWriteSchema` | `ApiKeyCreatedSchema` |
 | [editApiKey](#editapikey) | `PATCH /me/keys/:id` | any | `ApiKeyEditSchema` | `ApiKeyResponseSchema` |
@@ -380,6 +382,22 @@ a deleted study without a recorded name), `count` (sessions ended, answers
 reset, users changed). Only your own entries. Web session only, as the
 login sessions (403 `not_with_api_key`).
 
+### listConnections
+
+`GET /me/connections` → `ConnectionSchema[]`: the users you did team
+studies with (`docs/coder-identity.md` §5): `userId`; `name` and `email`
+while you share a study now or the other chose `always` (else null);
+`studies`, how many studies you share now; `researcher`, whether they
+have a role in any study; and `tags`, your own private tags. Web session
+only (403 `not_with_api_key`), never through MCP.
+
+### putConnectionTags
+
+`PUT /me/connections/:userId/tags` with `{ tags }` (at most 20, each 1
+to 40 characters on one line; repeated ones count once; empty: none) →
+the tags saved. 404 for a user you aren't connected with. Web session
+only, as above.
+
 ### listApiKeys
 
 `GET /me/keys` → `ApiKeyListedSchema[]`: your keys, revoked ones
@@ -590,9 +608,13 @@ apply when saved:
 - `groupBalance` (`each` or `combinations`, default `each`): how a crowd's
   coders are balanced over its group sets, each group set on its own or
   the combinations of groups.
-- `contactEmail`: an address coders can write to (null: none), shown when
+- `contactUserId`: the contact person, a user with a role in the study
+  (400 `contact_without_role` otherwise; at first whoever made the
+  study). Coders see their name and address on a team's join screen, when
   their link was used on another device and when the study is closed to
-  them.
+  them (`docs/coder-identity.md` §2).
+- `showContact` (default true): whether a crowd's coders see the contact
+  person; a team's always do.
 
 Left out, each field is kept.
 
@@ -642,7 +664,7 @@ is refused.
 
 ### getStudyUsers
 
-`GET /study/:id/users` → `StudyUserResponseSchema[]`: email, `name` (at
+`GET /study/:id/users` → `StudyUserResponseSchema[]`: `userId`, email, `name` (at
 the login provider, for display; null without one) and role per user; `pending`: invited, not logged in yet; `disabled`: the safeguards
 turned the role off (an invitation older than 3 months, or a user back
 after a year without a second factor; `docs/accounts.md` §2).
@@ -707,7 +729,7 @@ along, but not the AI policy: an import starts with a new study's.
 
 ### putStudyUsers
 
-`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. Web session only: never an API key, also not through MCP (403 `not_with_api_key`); a change in who is `ADMIN` is sensitive, with what the study's `security` asks. Every change is logged in `security_log` (`study_users_changed`: who went from which role to which).
+`PUT /study/:id/users` → 204. Replaces the whole list; it must keep at least one `ADMIN` (400 otherwise). Emails are stored lowercased, as accounts are; an email twice in the list is a 400. The role goes to the user who has the address now, or to an invitation (a shadow user) that their first login claims. `restore: true` on an entry turns a `disabled` role on again. Web session only: never an API key, also not through MCP (403 `not_with_api_key`); a change in who is `ADMIN` is sensitive, with what the study's `security` asks. Every change is logged in `security_log` (`study_users_changed`: who went from which role to which). Taking away the contact person's role is a 400 (`contact_without_role`): choose another contact person first. New roles connect their users with the study's joined coders and other researchers (`docs/coder-identity.md` §5).
 
 ### getOverview
 

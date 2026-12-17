@@ -27,9 +27,8 @@ under one version.
 - **Random groups that selected units become group sets of the units**
   (data steps `0005_condition_groups` and `0012_group_sets`), in the draft
   and the deployed units, keeping each coder's group; `condition_set`
-  goes. Migration `0012_crowd_groups` adds a study's contact address and
-  how a crowd's coders are balanced over its group sets (`contact_email`,
-  `group_balance`), and makes a crowd's individual links always need the
+  goes. Migration `0012_crowd_groups` adds how a crowd's coders are
+  balanced over its group sets (`group_balance`), and makes a crowd's individual links always need the
   participant id: a crowd where it was optional gets a single link.
 - **Pseudonyms become pseudo-IDs** (migration `0013_coder_pseudo_id`, data
   step `0013_pseudo_id`): `coders.pseudonym` is `pseudo_id`, the coders'
@@ -72,6 +71,14 @@ under one version.
   sign in by account from then on, not by the address the login has.
   Invitations made only for coders don't show in the admins' list of
   users, and go when their coder does.
+- **Joining, connections and the contact person** (migration
+  `0016_connections`): a team's coder who started a session joined at its
+  start (`coders.joined_at`); the others join on the join screen. The
+  people of each team study are connected (`connections`: each joined
+  coder with an account and the study's researchers, the researchers
+  among themselves). Each study's contact person (`contact_user_id`) is
+  its creator, or its first admin; a crowd shows them to coders
+  (`show_contact`) only once turned on.
 - **Gold units become check units** (migration `0014_check_units`): the
   units' `gold` test sets are named `check`, sessions that a check ended
   keep it, and each unit served so far gets the kind its test set has.
@@ -85,18 +92,25 @@ under one version.
   the ones you add by email address; they sign in, and find the study on
   their **Code** page. A crowd takes part by the study's link, optionally
   with a participant id. The Coders page says it in one line ("Coders: a
-  team: coders sign in · Most coders and contact address in Settings").
+  team: coders sign in · Most coders and contact person in Settings").
 - **Copy a study** (the "⋯" menu of a study in the studies list): its
   design, its units or both, into a new study, which can be of the other
   kind. Coders, answers and settings stay with the original.
 - **Settings › Coders** has the most coders (of a team: coders who sign
-  in) and a **contact address**, shown to coders whose link was used on
-  another device and to coders the study is closed to. Both apply when
-  saved.
-- **The Code page** lists your team studies when you are signed in, and
-  the crowd studies you opened on this device.
+  in) and a **contact person**, one of the study's people (at first who
+  made it), whose name and address coders see on a team's join screen,
+  when their link was used on another device and when the study is closed
+  to them; a crowd only with **Show the contact person to coders**. Both
+  apply when saved. Taking away the contact person's role asks to choose
+  another first.
+- **Connections** (the account menu): the people you did team studies
+  with, with their name and address while you may see them, the studies
+  you share and your own private tags to find them again. **Add coders**
+  and **Who has access** suggest them while you type, marked _known_.
 - **A signed-in person on a crowd's link** takes part anonymously,
   after a notice: the session isn't linked to their account.
+- **Your own study's link** asks first: "You're a researcher on this
+  study", with **Join as a coder** or **Preview**.
 - **Security per study.** A study's sensitive actions (exporting or
   deleting it, deleting answers or coders' data, changing its team,
   letting keys or AI assistants do more) ask what the study says: signing
@@ -208,12 +222,16 @@ under one version.
   owner first logs in); changing the address links them to the new one.
   A coder whose account changes its address at the login provider stays
   the same coder.
+- **Coders join a team's study**: added coders are _Invited_ until they
+  sign in and press **Join**, after seeing the study's researchers; they
+  can leave it later (_Left_), and ask for their data to be deleted.
 - **Claim links**: **Copy claim link…** in the menu of a coder without an
-  account gives a link that makes whoever signs in through it that coder.
+  account gives a link that makes whoever signs in through it and presses
+  **Join** that coder.
   It works once, for 30 days. Deploying warns of coders with units who
   aren't linked yet (it used to refuse coders without an address).
 - **Anyone with the link can join** (Settings › Coders, a team): whoever
-  signs in on the link becomes a coder (_Signed up_), optionally only
+  signs in on the link and presses **Join** becomes a coder (_Signed up_), optionally only
   with an address at one domain, up to the most coders, which now counts
   all of a team's coders.
 - **The Coders page starts simple**: once coders are in, one line says how
@@ -382,14 +400,24 @@ under one version.
   their answers to be deleted.
 - **A closed study shows where the unit would be**: blocked, paused (with
   **Check again**), or screened out on a later visit (the end's message,
-  and a button to go on to the panel), with the study's contact address
-  where it has one.
+  and a button to go on to the panel), with the study's contact person
+  where it shows one.
 - **A link used on another device** says so, with how to continue on your
-  own device and the study's contact address.
-- **Joining a team**: with a claim link, the page says "You're joining
-  … as a coder", with **Join**. Where anyone with the link can join, a new
-  coder whose units are assigned by the researchers sees "You've joined.
-  The researchers haven't given you units yet."
+  own device and the study's contact person.
+- **Joining a team's study**: the first time, a join screen shows the
+  study and its researchers: "To join, you and the researchers will see
+  each other's name and email address.", with **Join** and **Not now**
+  (nothing is stored). The same with a claim link. A new coder whose
+  units are assigned by the researchers sees "You've joined. The
+  researchers haven't given you units yet."
+- **The Code page has tabs**: **Team studies** (with their researchers,
+  **Leave** and **Leave and ask to delete my data**), **Crowd studies**
+  ("Studies you took part in anonymously on this device") and **Team
+  settings**: whether researchers you've worked with see your name and
+  address while you share a team study (the default) or always, and the
+  researchers you know.
+- **In an anonymous study** a signed-in person is told so first: "This is
+  an anonymous study: your account details stay hidden in it."
 - **A time to finish**, where the study has one: told at the start ("Please
   finish by …"), what is left in the user menu ("3 days left"), and "Time's
   up" after it.
@@ -422,7 +450,7 @@ under one version.
   and recipes (`StudyCreateSchema`), never changed (`PUT` with `kind`:
   400, where 409 `coder_kind_fixed` was). `maxCoders` and
   `participantParam` (a crowd's only; with an API key it needs
-  `studies:deploy`) replace the crowd's settings; `contactEmail` and
+  `studies:deploy`) replace the crowd's settings; `contactUserId`, `showContact` and
   `groupBalance` are new. `POST /study` takes `distribution` too.
 - **Copying a study**: `POST /study/:id/copy` (`{ name, kind, design,
   units }`).
@@ -457,8 +485,15 @@ under one version.
   `blocked`, `firstCompleted` and `conditionSources`.
 - **Claim links and self sign-up**: `POST
   /study/:studyId/coders/:coder/claim-link` (WRITE and coders' details;
-  never through MCP), `POST /api/coder/claim/check` and `POST
-  /api/coder/claim`; a study's `selfSignUp` (`{ emailDomain }`, a team's
+  never through MCP); joining a team's study with `POST
+  /api/coder/join/check` and `POST /api/coder/join` (a link's secret or a
+  claim link's token), before which a session answers 409
+  `join_required`; leaving with `POST /api/coder/team/:deployment/leave`
+  (then 403 `coder_left`), `GET /api/coder/team` and `PUT
+  /api/coder/team/settings`; `GET /me/connections` and `PUT
+  /me/connections/:userId/tags` (web session only); a study's
+  `contactUserId` and `showContact` (no `contactEmail`), and its users'
+  `userId`; a study's `selfSignUp` (`{ emailDomain }`, a team's
   only, `studies:deploy` for a key). A team's coder without units of
   their own gets 403 `no_units_yet` (was `email_not_allowed`). The deploy
   error `coders_without_email` is the warning `coders_without_account`.
@@ -499,8 +534,8 @@ under one version.
   header `x-anonymous-start: 1`. A blocked coder's requests answer 403
   `coder_blocked`, with the researchers' message, except `GET /session`,
   `POST /quit`, the continue link, devices and `POST /deletion`.
-  `GET /session` has `joinedBy`, `access`, `blockMessage`, `contactEmail`
-  and `checkEnd`. A check unit that ends the session answers `checkEnd`
+  `GET /session` has `joinedBy`, `access`, `blockMessage`, `contact` (`{
+  name, email }`; also in `coder_has_session`) and `checkEnd`. A check unit that ends the session answers `checkEnd`
   instead of `end`; the session's `ended` has `check`.
 - **Stop items while coding**: `POST /variables/unit` takes `stop` (the
   stop item's number in its unit block) with the answers above it: a

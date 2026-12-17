@@ -12,7 +12,7 @@ Three files are about releasing and running servers, not about a feature:
 | [go-live.md](go-live.md) | The owner's checklists for the lab's pilot and the public server, the open questions (operator, Cloudflare, hosting, login provider, retention), and the code they lead to (accepting the terms, upload size, slow actions behind a proxy, retention tooling) |
 | [pilot-upgrade-0.11.md](pilot-upgrade-0.11.md) | Updating the pilot server to 0.11: what changes for running studies, the queries to run first, trying it on a copy, the day itself |
 | [projects.md](projects.md) | Preliminary. Studies stay standalone; a new study from another study's data, with answers as columns; projects only to group studies (project coders, an archive) |
-| [coder-pools.md](coder-pools.md) | Pools of coders that researchers manage and reuse across studies; coders opt in, with end dates; in AnnoTinder, as a package, or as a separate product |
+| [coder-pools.md](coder-pools.md) | Pools of crowd participants that researchers reuse across studies, who opt in; probably a separate app (team studies use connections instead); check a colleague's project first |
 | [recruitment-and-report.md](recruitment-and-report.md) | Testing a link (`#test`, test runs), a start log, more on the recruiter page (a link builder, participants with a quality summary), a study report; later ideas |
 | [results-viewer.md](results-viewer.md) | Filters by unit block and design version, a histogram for numbers, check scores per coder, spans drawn in the text |
 | [final-answers.md](final-answers.md) | One answer per unit from several coders' (a majority rule, or a researcher deciding); links to decide disagreements or code a sample first |

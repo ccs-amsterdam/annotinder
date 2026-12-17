@@ -79,7 +79,7 @@ deployed. Coders are added in the web client.
 **Who the coders are.** A study's kind (a team, who sign in, or a crowd,
 by the link) is fixed when it is made; copying the study in AnnoTinder
 makes one of the other kind. No MCP tool changes a study's settings for
-coders (its most coders, contact address, a crowd's participant id and group balance), adds coders or blocks
+coders (its most coders, contact person, a crowd's participant id and group balance), adds coders or blocks
 one: the researcher does that in AnnoTinder (Settings, and the Coders
 page).
 
