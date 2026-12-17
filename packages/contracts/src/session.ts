@@ -310,10 +310,13 @@ export const CoderErrorCodeSchema = z.enum([
    */
   "time_up",
   /**
-   * The login's address isn't the email address of one of the team's coders:
-   * "This email address has no access to this study".
+   * The login isn't one of the team's coders, and can't sign up (self
+   * sign-up is off, or the address isn't at its domain): "This email
+   * address has no access to this study".
    */
   "email_not_allowed",
+  /** The login is one of the team's coders, who get the units the researchers give them, and has none yet (403). */
+  "no_units_yet",
   /** No link (a new session needs one), or an unknown link secret: 404. */
   "link_not_found",
   /** The researchers revoked the link: no new sessions (403). */

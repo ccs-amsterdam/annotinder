@@ -650,13 +650,14 @@ Deploy issues (contracts `deployIssues.ts`): data with a code, coders by
 their coder id and units by database id, never names or unit data.
 
 - errors: a set per coder without `coder_set` values
-  (`no_coder_set`); coders with a set but without an email address
-  (`coders_without_email`, contracts `coderSetChecks`); a distribution
+  (`no_coder_set`); a distribution
   that doesn't fit (`distribution_invalid`, §6.3); a design that reads
   coders' groups in group sets the units don't have (`groups_unknown`);
   group sets, or a design that reads coders' groups, in a team
   (`groups_in_team`);
-- warnings: a return link that uses
+- warnings: coders with a set who aren't linked to a login
+  (`coders_without_account`, contracts `coderSetChecks`: they can code once
+  they've used their claim link); a return link that uses
   `$session.participant_id` while the link carries none
   (`participant_id_unset`); a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop

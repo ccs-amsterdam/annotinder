@@ -55,7 +55,7 @@ The preview beside the form shows the question as coders see it, with a unit.
 
 You choose who the coders are when you make the study, and it stays that way. **Settings** shows it.
 
-- **A team**: you add coders by email address, and they sign in with it.
+- **A team**: you add coders by email address, and they sign in with it. In **Settings** you can also let anyone with the link join.
 - **A crowd**: anyone with the link takes part, such as a panel or a class.
 
 This study's coders are a team. To make a crowd's study from it, copy it in the studies list.
@@ -112,7 +112,7 @@ The **Links** page has the study's link: send it to your coders.
 
 <!-- page: Coders, state: coded, mark: coders-table -->
 
-These coders sign in with their email address, so you always know who coded what.
+These coders sign in with the account of their email address, so you always know who coded what. A coder without an address can join with a claim link (**Copy claim link…** in their menu).
 
 - Their answers are theirs: you can follow each coder's progress.
 - They can come back at any time to change answers.

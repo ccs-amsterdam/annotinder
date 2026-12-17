@@ -29,6 +29,7 @@ import {
   selectUsers,
   usersAfter,
   usersMatching,
+  listedUsers,
   usersOrder,
   type UserRow,
 } from "../shared/adminQueries.js";
@@ -131,7 +132,7 @@ export function adminUsers(server: Server): Hono<Env> {
     if (after !== undefined && !(await userExists(after)))
       throw new HttpError(400, `after: no user ${after} (start again without after)`);
     const rows = await selectUsers(db, issuer())
-      .where(and(usersMatching(q), usersAfter(db, after)))
+      .where(and(listedUsers(db), usersMatching(q), usersAfter(db, after)))
       .orderBy(...usersOrder)
       .limit(limit + 1);
     const page = pageOfRows(

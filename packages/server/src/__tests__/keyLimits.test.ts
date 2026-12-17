@@ -371,5 +371,11 @@ describe("naming coders by their address", () => {
       );
     expect(await (await uploadAs(plain)).json()).toMatchObject({ code: "unknown_coders", coders: ["anna@uni.nl"] });
     expect((await uploadAs(detailed)).status).toBe(201);
+
+    // A claim link names who joins as the coder
+    const claimLinkAs = (headers: Record<string, string>) =>
+      app.request(`/api/study/${studyId}/coders/${anna!.coder}/claim-link`, json(headers, "POST", {}));
+    expect(await (await claimLinkAs(plain)).json()).toMatchObject({ code: "insufficient_scope" });
+    expect((await claimLinkAs(detailed)).status).toBe(200);
   });
 });

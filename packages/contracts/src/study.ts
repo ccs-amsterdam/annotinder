@@ -4,6 +4,7 @@ import { ParticipantParamSchema, isEmail } from "./design/session.js";
 import { GroupBalanceSchema } from "./groups.js";
 import { DistributionSchema } from "./distribution.js";
 import { StudyKindSchema } from "./studyKind.js";
+import { DomainSchema } from "./admin.js";
 
 /** The reopen time of new studies (`reopenMinutes`): three hours. */
 export const DEFAULT_REOPEN_MINUTES = 3 * 60;
@@ -32,6 +33,15 @@ export const DEFAULT_STUDY_SECURITY: StudySecurity = { stepUp: false, secondFact
 /** Whether a change of a study's security turns something off (a sensitive action itself). */
 export const lowersSecurity = (before: StudySecurity, after: StudySecurity): boolean =>
   (before.stepUp && !after.stepUp) || (before.secondFactor && !after.secondFactor);
+
+/**
+ * A team's self sign-up (docs/coder-identity.md §5): anyone who signs in on
+ * the study's link and isn't a coder yet becomes one, if their verified
+ * address is at `emailDomain` (null: any address). The study's `maxCoders`
+ * counts them.
+ */
+export const SelfSignUpSchema = z.object({ emailDomain: DomainSchema.nullable() });
+export type SelfSignUp = z.infer<typeof SelfSignUpSchema>;
 
 /** A study's name, without spaces around it (deleting a study is confirmed by typing its name). */
 export const StudyNameSchema = z.string().trim().min(1).max(256);
@@ -75,8 +85,9 @@ export const StudyWriteSchema = z.object({
     .optional(),
   /**
    * The most coders the study takes: of a team, coders who sign in (adding
-   * more is refused); of a crowd, coders (then the link says the study is
-   * full). null: no maximum. Left out: unchanged.
+   * more is refused, and so is a self sign-up: the link says the study is
+   * full); of a crowd, coders (then the link says the study is full).
+   * null: no maximum. Left out: unchanged.
    */
   maxCoders: z.number().int().positive().max(1_000_000).nullable().optional(),
   /**
@@ -84,6 +95,8 @@ export const StudyWriteSchema = z.object({
    * it carries none). Only for a crowd (400 for a team). Left out: unchanged.
    */
   participantParam: ParticipantParamSchema.nullable().optional(),
+  /** A team's self sign-up (null: off). Only for a team (400 for a crowd). Left out: unchanged. */
+  selfSignUp: SelfSignUpSchema.nullable().optional(),
   /**
    * The address coders can write to (null: none), shown to them where they
    * need it: a link used on another device, a study closed to them. Left
@@ -161,6 +174,7 @@ export const StudyResponseSchema = StudyWriteSchema.extend({
   kind: StudyKindSchema,
   maxCoders: z.number().int().nullable(),
   participantParam: ParticipantParamSchema.nullable(),
+  selfSignUp: SelfSignUpSchema.nullable(),
   contactEmail: z.string().nullable(),
   groupBalance: GroupBalanceSchema,
   id: IdSchema,

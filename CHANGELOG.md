@@ -65,6 +65,13 @@ under one version.
   researcher signs in again; those in a study need what the study asks.
   `AUTH_INSECURE_DISABLE_2FA` turns off the second factor for admin access
   and for studies.
+- **A team's coders are linked to accounts** (migration
+  `0015_coder_accounts`): each coder with an address is linked to the
+  account of that address (the most recently active one), else to a new
+  invitation (shadow user) its owner's first login takes over. Coders
+  sign in by account from then on, not by the address the login has.
+  Invitations made only for coders don't show in the admins' list of
+  users, and go when their coder does.
 - **Gold units become check units** (migration `0014_check_units`): the
   units' `gold` test sets are named `check`, sessions that a check ended
   keep it, and each unit served so far gets the kind its test set has.
@@ -196,6 +203,19 @@ under one version.
 
 #### The coders
 
+- **Coders sign in with their account.** Adding a coder by address links
+  them to the account of that address (or to the address, until its
+  owner first logs in); changing the address links them to the new one.
+  A coder whose account changes its address at the login provider stays
+  the same coder.
+- **Claim links**: **Copy claim link…** in the menu of a coder without an
+  account gives a link that makes whoever signs in through it that coder.
+  It works once, for 30 days. Deploying warns of coders with units who
+  aren't linked yet (it used to refuse coders without an address).
+- **Anyone with the link can join** (Settings › Coders, a team): whoever
+  signs in on the link becomes a coder (_Signed up_), optionally only
+  with an address at one domain, up to the most coders, which now counts
+  all of a team's coders.
 - **The Coders page starts simple**: once coders are in, one line says how
   many, and how many can still continue.
 - **Pseudonyms are called pseudo-IDs**: the **Pseudo-ID** column,
@@ -366,6 +386,10 @@ under one version.
   where it has one.
 - **A link used on another device** says so, with how to continue on your
   own device and the study's contact address.
+- **Joining a team**: with a claim link, the page says "You're joining
+  … as a coder", with **Join**. Where anyone with the link can join, a new
+  coder whose units are assigned by the researchers sees "You've joined.
+  The researchers haven't given you units yet."
 - **A time to finish**, where the study has one: told at the start ("Please
   finish by …"), what is left in the user menu ("3 days left"), and "Time's
   up" after it.
@@ -419,8 +443,8 @@ under one version.
   `fullUnits` and `stoppedUnits` beside `completeUnits`.
 - **Assigning units**: `POST /study/:id/coders/assign` adds or takes away
   units per coder in the draft's coder set, all or none.
-- **Coders**: a coder has `joinedBy` (`invited`, `participant_id`,
-  `public`) and `blockedAt` instead of `kind`, `pseudoId` instead of
+- **Coders**: a coder has `joinedBy` (`invited`, `signed_up`, `participant_id`,
+  `public`), with details `account` (`registered`, `address`, `none`), and `blockedAt` instead of `kind`, `pseudoId` instead of
   `pseudonym`, and `blockMessage`, `access`, `maxUnits`, `groups`,
   `urlDetails`, `lastSession` and `codingNow`; `GET /study/:studyId/coders`
   takes `?signedIn=true|false` instead of `?kind=`. New: `POST
@@ -431,6 +455,13 @@ under one version.
   no `maxUses`: past a crowd's `maxCoders` its link answers 403
   `study_full` (`link_used_up` is gone). Sessions have `joinedBy`,
   `blocked`, `firstCompleted` and `conditionSources`.
+- **Claim links and self sign-up**: `POST
+  /study/:studyId/coders/:coder/claim-link` (WRITE and coders' details;
+  never through MCP), `POST /api/coder/claim/check` and `POST
+  /api/coder/claim`; a study's `selfSignUp` (`{ emailDomain }`, a team's
+  only, `studies:deploy` for a key). A team's coder without units of
+  their own gets 403 `no_units_yet` (was `email_not_allowed`). The deploy
+  error `coders_without_email` is the warning `coders_without_account`.
 - **Group sets**: a set column of any name but the role columns'
   (`PUT /study/:studyId/sets/:column`); `condition_set` is gone. The coder's next units carry their `groups`.
 - **Deploying**: the plan's `firstDeploy` is a boolean. New warning

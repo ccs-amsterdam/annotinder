@@ -47,7 +47,7 @@ export function studies(server: Server): Hono<Env> {
     checkKindSettings(body);
     const researcher = c.get("researcher");
     // A crowd's participant id: as when changing it, for an API key
-    if (body.participantParam) checkScope(researcher, "studies:deploy");
+    if (body.participantParam || body.selfSignUp) checkScope(researcher, "studies:deploy");
     const ownerId = researcher.userId;
     await checkNewStudy(db, researcher);
     const row = await db.transaction(async (tx) => {
@@ -63,6 +63,7 @@ export function studies(server: Server): Hono<Env> {
           ...(body.finishBy !== undefined ? { finishBy: body.finishBy } : {}),
           ...(body.maxCoders !== undefined ? { maxCoders: body.maxCoders } : {}),
           ...(body.participantParam ? { participantParam: body.participantParam } : {}),
+          ...(body.selfSignUp ? { selfSignUp: body.selfSignUp } : {}),
           ...(body.distribution ? { distribution: body.distribution } : {}),
           ...(body.security ?? {}),
         })
@@ -84,11 +85,16 @@ function checkKindSettings(body: StudyCreate): void {
   const problem = body.distribution && distributionProblem(body.distribution, body.kind);
   if (problem) throw new HttpError(400, problem);
   if (body.kind === "team" && body.participantParam) throw teamParticipantId();
+  if (body.kind === "crowd" && body.selfSignUp) throw crowdSelfSignUp();
 }
 
 /** 400 for a participant id in a team's study: a team signs in, its link carries none. */
 export const teamParticipantId = () =>
   new HttpError(400, "A team's coders sign in: the link carries no participant id");
+
+/** 400 for self sign-up in a crowd's study: everyone with the link takes part already. */
+export const crowdSelfSignUp = () =>
+  new HttpError(400, "Self sign-up is for a team: a crowd's coders take part by the link without signing in");
 
 /** The studies the researcher reaches: those they have a role in; through a key, those the key may read. */
 function reachable(researcher: Researcher): SQL | undefined {

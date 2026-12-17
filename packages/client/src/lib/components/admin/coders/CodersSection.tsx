@@ -23,6 +23,7 @@ import { coderActions, selectedActions, type CodersDialog, type OneCoderDialog }
 import { DeleteDataDialog } from "./CoderDeletion";
 import { CoderSessionsDialog } from "./CoderSessions";
 import { CodersTable, type CoderCells } from "./CodersTable";
+import { ClaimLinkDialog } from "./ClaimLinkDialog";
 import { deletionTarget } from "./deletionTarget";
 import { EditCoderDialog } from "./EditCoderDialog";
 import { HandOverDialog } from "./HandOverDialog";
@@ -119,6 +120,7 @@ export function CodersSection({
       )}
       {open?.dialog === "edit" && <EditCoderDialog client={client} coder={open.coder} onClose={close} />}
       {open?.dialog === "sessions" && <CoderSessionsDialog client={client} coder={open.coder} onClose={close} />}
+      {open?.dialog === "claim" && <ClaimLinkDialog client={client} coder={open.coder} onClose={close} />}
       {open?.dialog === "block" && <BlockCodersDialog client={client} coders={open.coders} onClose={close} />}
       {open?.dialog === "maxUnits" && <MaxUnitsDialog client={client} coders={open.coders} onClose={close} />}
       <DeleteDataDialog

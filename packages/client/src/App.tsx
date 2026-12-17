@@ -26,6 +26,7 @@ import { CodeHomePage } from "./pages/CodeHomePage";
 import { continueAfterLogout } from "./lib/session/coderSession";
 import { CodePage } from "./pages/CodePage";
 import { CodeDeletionPage } from "./pages/CodeDeletionPage";
+import { ClaimPage } from "./pages/ClaimPage";
 import { ConnectPage } from "./pages/ConnectPage";
 import { RecruiterPage } from "./pages/RecruiterPage";
 import { recruiterSecretOf } from "./lib/api/recruiterView";
@@ -443,6 +444,18 @@ const codeDeletionRoute = createRoute({
     return <CodeDeletionPage deployment={deployment} apiUrl={API_URL} deletionKey={key} />;
   },
 });
+/** A claim link's page: no header; the person signs in and joins the study as a coder. */
+const codeClaimRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/code/$deployment/join",
+  validateSearch: (search: Record<string, unknown>): { key?: string } =>
+    typeof search.key === "string" ? { key: search.key } : {},
+  component: function CodeClaim() {
+    const { deployment } = useParams({ from: "/code/$deployment/join" });
+    const { key } = useSearch({ from: "/code/$deployment/join" });
+    return <ClaimPage deployment={deployment} apiUrl={API_URL} token={key} />;
+  },
+});
 /** The recruiter page: no header and no researcher asked for; the secret is the URL's fragment. */
 const recruitRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -470,6 +483,7 @@ const routeTree = rootRoute.addChildren([
   ]),
   codeRoute,
   codeDeletionRoute,
+  codeClaimRoute,
   recruitRoute,
 ]);
 

@@ -70,6 +70,7 @@ const ROUTE_CHANGES: RouteChange[] = [
   ["POST", /^\/coders\/delete$/, "coders_deleted"],
   ["POST", /^\/coders\/deletions\/search$/, null],
   ["PATCH", /^\/coders\/([^/]+)$/, "coder_changed", (m) => ({ coder: m[1] })],
+  ["POST", /^\/coders\/([^/]+)\/claim-link$/, "claim_link_made", (m) => ({ coder: m[1] })],
   ["POST", /^\/sessions\/(\d+)\/deletion-request\/postpone$/, "deletion_postponed", id("sessionId")],
   ["POST", /^\/links\/(\d+)\/revoke$/, "link_revoked", id("linkId")],
   ["POST", /^\/links\/(\d+)\/reopen$/, "link_reopened", id("linkId")],

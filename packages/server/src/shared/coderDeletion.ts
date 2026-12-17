@@ -10,6 +10,7 @@ import {
 } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import { HttpError } from "./http.js";
+import { dropUnusedShadowUsers } from "./accounts.js";
 import { forgetLinkCoders } from "./studyCoders.js";
 import { lockUnits } from "../db/locks.js";
 import { anyOf } from "../db/sql.js";
@@ -154,7 +155,8 @@ async function deleteSessions(
 /**
  * Removes coders from the study: their row (with their name and email
  * address), their units in the draft's and the deployed `coder_set` (those
- * units have no coder until the researchers divide them again).
+ * units have no coder until the researchers divide them again), and the
+ * shadow users of their addresses that nothing else holds.
  */
 export async function removeCoders(db: Db, studyId: number, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
@@ -162,7 +164,14 @@ export async function removeCoders(db: Db, studyId: number, ids: string[]): Prom
   await db
     .delete(unitSets)
     .where(and(eq(unitSets.studyId, studyId), eq(unitSets.grp, CODER_SET), inArray(unitSets.name, ids)));
-  await db.delete(coders).where(and(eq(coders.studyId, studyId), inArray(coders.coder, ids)));
+  const removed = await db
+    .delete(coders)
+    .where(and(eq(coders.studyId, studyId), inArray(coders.coder, ids)))
+    .returning({ userId: coders.userId });
+  await dropUnusedShadowUsers(
+    db,
+    removed.map((c) => c.userId),
+  );
 }
 
 /** Deletes later: the request stays, marked postponed, and is no longer brought up. Returns false if there is none. */

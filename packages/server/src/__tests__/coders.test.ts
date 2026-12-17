@@ -494,11 +494,11 @@ describe("coders who sign in", () => {
     expect((await session("dora", secret)).body.session.coder).toBe(await coderId("dora@uni.nl"));
   });
 
-  it("need units: a coder outside the deployed coder set has no access", async () => {
+  it("need units: a coder outside the deployed coder set has none yet", async () => {
     const secret = await setUp();
     await patch(await coderId("carl"), { email: "carl@uni.nl" });
     await loggedIn("carl", "carl@uni.nl");
-    expect(await session("carl", secret)).toMatchObject({ status: 403, body: { code: "email_not_allowed" } });
+    expect(await session("carl", secret)).toMatchObject({ status: 403, body: { code: "no_units_yet" } });
   });
 
   it("sign in with the coder's current address; the session keeps the address it started with", async () => {
@@ -694,28 +694,5 @@ describe("deleting a coder", () => {
       ["panel-1", p1.session.coder],
     ]);
     expect(found.notFound).toEqual(["P9"]);
-  });
-});
-
-describe("a team's coder without an email address", () => {
-  it("keeps their answers but can't continue until the researchers set one", async () => {
-    await createSet("anna", ["unit-1"], "coder_set");
-    await redeploy({}, [teamSession()]);
-    const anna = await signedInCoder("anna");
-    expect((await anna.next())?.externalId).toBe("unit-1");
-    const id = await coderId("anna");
-    await query(db, "UPDATE coders SET email = NULL WHERE coder = $1", [id]);
-    useServer(restart());
-    const refused = await anna.call("/loop/loop_1/next");
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ code: "coder_blocked", error: expect.stringContaining("email") });
-    const set = await server.request(`/api/study/1/coders/${id}`, {
-      method: "PATCH",
-      headers: adminHeaders,
-      body: JSON.stringify({ email: "anna@example.org" }),
-    });
-    expect(set.status).toBe(200);
-    useServer(restart());
-    expect((await anna.call("/loop/loop_1/next")).status).toBe(200);
   });
 });

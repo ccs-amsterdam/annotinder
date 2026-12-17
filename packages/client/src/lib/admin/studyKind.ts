@@ -17,6 +17,7 @@ import {
 /** How a coder came in, as the Coders table says it. */
 export const JOINED_BY_LABELS: Record<JoinedBy, string> = {
   invited: "Added by you",
+  signed_up: "Signed up",
   participant_id: "Participant id",
   public: "Public link",
 };

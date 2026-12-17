@@ -37,6 +37,7 @@ import { idParam, parseJson, parseQuery } from "../shared/request.js";
 import { noteChange } from "../shared/studyChanges.js";
 import { assignCoderUnits } from "../shared/coderAssignment.js";
 import { importAssignments } from "../shared/importAssignments.js";
+import { makeClaimLink } from "../shared/claimLinks.js";
 
 /**
  * Whether the request may see coders' personal data (their names, email
@@ -150,6 +151,23 @@ export function coders(server: Server): Hono<Env> {
     const [updated] = await listed(studyId, { ids: [coder], details: maySeeCoderDetails(c) });
     return c.json(updated);
   });
+
+  // A claim link for a team's coder not linked to an account: it names who joins as the coder, as their address does
+  app.post(
+    "/study/:studyId/coders/:coder/claim-link",
+    requireStudyUser(server, "WRITE", "studies:write"),
+    async (c) => {
+      if (!maySeeCoderDetails(c))
+        throw new HttpError(
+          403,
+          "A claim link names who joins as the coder: it needs the scopes coders:details and results:read",
+          "insufficient_scope",
+        );
+      const studyId = c.get("studyId");
+      const coder = c.req.param("coder")!;
+      return c.json(await db.transaction((tx) => makeClaimLink(tx, studyId, coder)));
+    },
+  );
 
   // Units added to coders or taken away, in the draft's coder set (all or nothing)
   app.post("/study/:studyId/coders/assign", requireStudyUser(server, "WRITE", "studies:write"), async (c) => {

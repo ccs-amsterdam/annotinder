@@ -51,6 +51,7 @@ import {
   type ResultsUnits,
   type CoderProgress,
   type CoderList,
+  type ClaimLink,
   type CoderPatch,
   type CoderResponse,
   type CodersCreate,
@@ -298,6 +299,8 @@ export interface ResearcherApi {
   importAssignments(body: AssignmentsImport): Promise<void>;
   /** Changes a coder's name, email address or pseudoId, by id. */
   updateCoder(coder: string, body: CoderPatch): Promise<CoderResponse>;
+  /** A new claim link for a team's coder not linked to an account; their earlier one stops working. */
+  makeClaimLink(coder: string): Promise<ClaimLink>;
   /** A page of the coder sessions with their progress, newest first; `q` finds them by their coder (contracts `SessionsQuery`). */
   listSessions(query?: SessionsQuery): Promise<ListPage<"sessions", CoderProgress>>;
   /** Every session whose coder asks to delete their answers (also those to delete later). */
@@ -955,6 +958,13 @@ export class HttpResearcherApi implements ResearcherApi {
     return this.request(
       this.studyPath(researcherEndpoints.updateCoder.path).replace(":coder", encodeURIComponent(coder)),
       { method: "PATCH", body: JSON.stringify(body) },
+    );
+  }
+
+  async makeClaimLink(coder: string): Promise<ClaimLink> {
+    return this.request(
+      this.studyPath(researcherEndpoints.makeClaimLink.path).replace(":coder", encodeURIComponent(coder)),
+      { method: "POST" },
     );
   }
 

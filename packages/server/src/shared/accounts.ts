@@ -13,8 +13,10 @@ import {
   lt,
   ne,
   not,
+  notExists,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type {
@@ -33,6 +35,7 @@ import { API_SCOPES, StudyKeySchema } from "@annotinder/contracts";
 import type { Db } from "../db/index.js";
 import {
   apiKeys,
+  coders,
   domainPlans,
   identities,
   oauthClients,
@@ -45,7 +48,7 @@ import {
   units,
   users,
 } from "../db/schema/index.js";
-import { accountRole, studyRole } from "../db/sql.js";
+import { accountRole, anyOf, studyRole } from "../db/sql.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
 import { keyLastAddresses, keyUsageDays, type KeyUsage } from "./keyUsage.js";
@@ -129,6 +132,9 @@ async function userById(db: Db, id: number): Promise<User | null> {
   return user ?? null;
 }
 
+/** Of users sharing an address, who it names: a registered user, the most recently active. */
+const whoTheAddressNames = [desc(sql`${users.registeredAt} IS NOT NULL`), ...mostRecentlyActive];
+
 /**
  * Who an email address is, to give them a role (study users, invitations):
  * the most recently active registered user with it, else its shadow user,
@@ -137,12 +143,11 @@ async function userById(db: Db, id: number): Promise<User | null> {
  */
 export async function userForEmail(db: Db, email: string): Promise<{ id: number; registered: boolean }> {
   const address = email.trim().toLowerCase();
-  const registered = sql<boolean>`${users.registeredAt} IS NOT NULL`;
   const [found] = await db
-    .select({ id: users.id, registered })
+    .select({ id: users.id, registered: sql<boolean>`${users.registeredAt} IS NOT NULL` })
     .from(users)
     .where(eq(users.email, address))
-    .orderBy(desc(registered), ...mostRecentlyActive)
+    .orderBy(...whoTheAddressNames)
     .limit(1);
   if (found) return found;
   const [made] = await db
@@ -155,6 +160,67 @@ export async function userForEmail(db: Db, email: string): Promise<{ id: number;
     })
     .returning({ id: users.id });
   return { id: made!.id, registered: false };
+}
+
+/**
+ * Who each of these (lowercase) addresses is, as `userForEmail` says, at
+ * once: for linking a team's coders to logins (docs/coder-identity.md §2).
+ */
+export async function usersForEmails(db: Db, emails: readonly string[]): Promise<Map<string, number>> {
+  if (emails.length === 0) return new Map();
+  const given = sql`SELECT DISTINCT unnest(${sql.param([...emails])}::text[])`;
+  await db.execute(
+    sql`INSERT INTO ${users} ("email") SELECT e FROM (${given}) g(e)
+        WHERE NOT EXISTS (SELECT 1 FROM ${users} u WHERE u."email" = g.e) ON CONFLICT DO NOTHING`,
+  );
+  const found = await db
+    .selectDistinctOn([users.email], { id: users.id, email: users.email })
+    .from(users)
+    .where(anyOf(users.email, emails))
+    .orderBy(users.email, ...whoTheAddressNames);
+  return new Map(found.map((u) => [u.email, u.id]));
+}
+
+/**
+ * Deletes those of these users that are shadow users with nothing of their
+ * own any more: no roles, plan, limits or coders (a coder's address
+ * changed, the coder was deleted or claimed by another login).
+ */
+export async function dropUnusedShadowUsers(db: Db, ids: readonly (number | null)[]): Promise<void> {
+  const shadows = ids.filter((id): id is number => id !== null);
+  if (shadows.length === 0) return;
+  const theirs = (table: typeof roles | typeof coders) =>
+    db
+      .select({ one: sql`1` })
+      .from(table)
+      .where(eq(table.userId, users.id));
+  await db
+    .delete(users)
+    .where(
+      and(
+        anyOf(users.id, shadows),
+        isNull(users.registeredAt),
+        isNull(users.planId),
+        sql`${users.limits} = '{}'::jsonb`,
+        notExists(theirs(roles)),
+        notExists(theirs(coders)),
+      ),
+    );
+}
+
+/** Deletes these studies (cascading to their rows), and the shadow users that only their coders had. */
+export async function deleteStudies(db: Db, which: SQL): Promise<{ id: number; name: string }[]> {
+  const logins = await db
+    .select({ userId: coders.userId })
+    .from(coders)
+    .innerJoin(studies, eq(studies.id, coders.studyId))
+    .where(which);
+  const deleted = await db.delete(studies).where(which).returning({ id: studies.id, name: studies.name });
+  await dropUnusedShadowUsers(
+    db,
+    logins.map((c) => c.userId),
+  );
+  return deleted;
 }
 
 /** The conflict target of any role: the constraint roles_one_per_target. */
@@ -313,11 +379,30 @@ async function claimShadowUser(db: Db, userId: number, email: string): Promise<v
     ),
   );
   await db.update(roles).set({ userId }).where(eq(roles.userId, shadow.id));
+  await claimShadowCoders(db, userId, shadow.id);
   await db
     .update(users)
     .set({ planId: sql`COALESCE(${users.planId}, ${shadow.planId})` })
     .where(eq(users.id, userId));
   await db.delete(users).where(eq(users.id, shadow.id));
+}
+
+/**
+ * The coders linked to a shadow user move to the user who claims it
+ * (docs/coder-identity.md §2); where the user is a coder of that study
+ * already, that coder stays theirs and the other is linked to no one (a
+ * claim link links it).
+ */
+async function claimShadowCoders(db: Db, userId: number, shadowId: number): Promise<void> {
+  const own = alias(coders, "own");
+  const theirsThere = db
+    .select({ one: sql`1` })
+    .from(own)
+    .where(and(eq(own.studyId, coders.studyId), eq(own.userId, userId)));
+  await db
+    .update(coders)
+    .set({ userId: sql`CASE WHEN ${exists(theirsThere)} THEN NULL ELSE ${userId}::int END` })
+    .where(eq(coders.userId, shadowId));
 }
 
 /**
@@ -672,7 +757,7 @@ export async function deleteAccount(
     if (deletion.lastAdmin)
       throw new HttpError(409, "This is the server's only admin: make another user admin first", "last_admin");
     const studyIds = deletion.studies.map((study) => study.id);
-    if (studyIds.length > 0) await tx.delete(studies).where(inArray(studies.id, studyIds));
+    if (studyIds.length > 0) await deleteStudies(tx, inArray(studies.id, studyIds));
     const ended = await tx.delete(sessions).where(eq(sessions.userId, userId)).returning(endedSession);
     await tx.delete(users).where(eq(users.id, userId));
     return { email: deletion.email, studies: deletion.studies, sessions: ended };
@@ -682,7 +767,7 @@ export async function deleteAccount(
 // ---- registration ------------------------------------------------------------
 
 /** Whether an email address is at a domain rule's domain (`uni.nl`, or `*.uni.nl` for subdomains too). */
-function emailAtDomain(email: string, domain: string): boolean {
+export function emailAtDomain(email: string, domain: string): boolean {
   const host = email.slice(email.lastIndexOf("@") + 1).toLowerCase();
   if (domain.startsWith("*.")) {
     const base = domain.slice(2);

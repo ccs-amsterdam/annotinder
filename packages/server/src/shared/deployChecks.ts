@@ -107,14 +107,14 @@ export async function assignmentChecks(
 
 /**
  * Assigning units (team mode own) needs a `coder_set` column, and its coders (`coders`:
- * the column's values) sign in: each needs an email address (contracts
- * `coderSetChecks`). `known`: the study's coders who sign in.
+ * the column's values) sign in: one linked to no login codes once they used
+ * their claim link (contracts `coderSetChecks`). `known`: the study's coders who sign in.
  */
-function ownUnitsChecks(coders: string[], known: { coder: string; email: string | null }[]): DeployIssue[] {
+function ownUnitsChecks(coders: string[], known: { coder: string; userId: number | null }[]): DeployIssue[] {
   if (coders.length === 0) return [deployIssue("no_coder_set", {})];
   const byId = new Map(known.map((c) => [c.coder, c]));
   return coderSetChecks(
-    coders.map((coder) => ({ coder, known: byId.has(coder), email: byId.get(coder)?.email ?? null })),
+    coders.map((coder) => ({ coder, linked: byId.has(coder) ? byId.get(coder)!.userId !== null : undefined })),
   );
 }
 

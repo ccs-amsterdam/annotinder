@@ -17,6 +17,7 @@ import {
   CheckEndSchema,
 } from "../session.js";
 import { CoderEventSchema } from "../coderEvents.js";
+import { ClaimCheckSchema, ClaimRequestSchema, ClaimedSchema } from "../coder.js";
 
 /** The most units handed out (and, in a shared queue, leased) to a coder at once. */
 export const MAX_UNIT_BATCH = 20;
@@ -156,10 +157,18 @@ export type CoderEndpointName = keyof typeof coderEndpoints;
 
 /**
  * Outside a deployment (`/api/coder/...`): a signed-in coder's
- * studies on any device, by their login's email (401 without a login).
+ * studies on any device, by their login (401 without a login).
  */
 export const coderAccountEndpoints = {
   listSessions: { method: "GET", path: "/coder/sessions", request: z.void(), response: z.array(CoderStudySchema) },
+  /** The study a claim link joins (404 `claim_invalid`). */
+  checkClaim: { method: "POST", path: "/coder/claim/check", request: ClaimRequestSchema, response: ClaimCheckSchema },
+  /**
+   * Becomes the claim link's coder (404 `claim_invalid`; 409 `coder_exists`
+   * when the login is a coder of the study already, or its address is
+   * another coder's).
+   */
+  claim: { method: "POST", path: "/coder/claim", request: ClaimRequestSchema, response: ClaimedSchema },
   /** The logged-in person's own settings (theme, keys), on every device (401 without a login). */
   getSettings: { method: "GET", path: "/coder/settings", request: z.void(), response: UserSettingsSchema },
   /** Replaces them. */

@@ -24,6 +24,7 @@ import {
   SessionsQuerySchema,
   CoderListSchema,
   CoderPatchSchema,
+  ClaimLinkSchema,
   CoderResponseSchema,
   CodersCreateSchema,
   CodersUpdateSchema,
@@ -428,6 +429,17 @@ export const researcherEndpoints = {
     path: "/study/:studyId/coders/:coder",
     request: CoderPatchSchema,
     response: CoderResponseSchema,
+  },
+  /**
+   * A new claim link for a team's coder not linked to an account (WRITE,
+   * and coders' details; never an AI assistant's): replaces their earlier
+   * one (409 for a coder linked to an account; 400 for a crowd's).
+   */
+  makeClaimLink: {
+    method: "POST",
+    path: "/study/:studyId/coders/:coder/claim-link",
+    request: z.void(),
+    response: ClaimLinkSchema,
   },
   /** The coder sessions with their progress, newest first. */
   listSessions: {

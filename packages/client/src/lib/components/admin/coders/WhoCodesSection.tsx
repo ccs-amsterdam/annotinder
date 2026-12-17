@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { StudyResponse } from "@annotinder/contracts";
+import type { SelfSignUp, StudyResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { KIND_LABELS } from "../../../admin/studyKind";
 import { useStudyQuery, useUpdateStudyMutation } from "../../../admin/queries";
@@ -9,9 +9,9 @@ import { HelpButton } from "../../../help/HelpButton";
 
 /**
  * Who the coders are, in Settings (contracts studyKind.ts): a team or a
- * crowd, fixed when the study was made; the most coders; and the contact
- * address coders see where they need it. Saving applies them at once. (A
- * crowd's participant id is on the Coders page.)
+ * crowd, fixed when the study was made; a team's self sign-up; the most
+ * coders; and the contact address coders see where they need it. Saving
+ * applies them at once. (A crowd's participant id is on the Coders page.)
  */
 export function WhoCodesSection({ client }: { client: ResearcherApi }) {
   const study = useStudyQuery(client).data;
@@ -23,10 +23,16 @@ function WhoCodesForm({ client, study }: { client: ResearcherApi; study: StudyRe
   const update = useUpdateStudyMutation(client);
   const [maxCoders, setMaxCoders] = useState(study.maxCoders);
   const [contactEmail, setContactEmail] = useState(study.contactEmail ?? "");
+  const [signUp, setSignUp] = useState(study.selfSignUp);
   const crowd = study.kind === "crowd";
   const contact = contactEmail.trim() || null;
-  const dirty = maxCoders !== study.maxCoders || contact !== study.contactEmail;
-  const save = () => update.mutate({ id: study.id, body: { name: study.name, maxCoders, contactEmail: contact } });
+  const signUpChanged = JSON.stringify(signUp) !== JSON.stringify(study.selfSignUp);
+  const dirty = maxCoders !== study.maxCoders || contact !== study.contactEmail || signUpChanged;
+  const save = () =>
+    update.mutate({
+      id: study.id,
+      body: { name: study.name, maxCoders, contactEmail: contact, ...(crowd ? {} : { selfSignUp: signUp }) },
+    });
   return (
     <section data-guide="who-codes" className="flex flex-col gap-3 text-sm">
       <p>
@@ -36,6 +42,7 @@ function WhoCodesForm({ client, study }: { client: ResearcherApi; study: StudyRe
           studies list.
         </span>
       </p>
+      {!crowd && <SelfSignUpField value={signUp} onChange={setSignUp} />}
       <MaxCodersField crowd={crowd} value={maxCoders} onChange={setMaxCoders} />
       <ContactEmailField value={contactEmail} onChange={setContactEmail} />
       {update.isError && <p className="text-xs text-destructive">{update.error.message}</p>}
@@ -45,6 +52,45 @@ function WhoCodesForm({ client, study }: { client: ResearcherApi; study: StudyRe
         </Button>
       </div>
     </section>
+  );
+}
+
+/** A team's self sign-up: anyone who signs in on the study's link joins, optionally only with an address at a domain. */
+function SelfSignUpField({
+  value,
+  onChange,
+}: {
+  value: SelfSignUp | null;
+  onChange: (value: SelfSignUp | null) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <label className="flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          checked={value !== null}
+          onChange={(e) => onChange(e.target.checked ? { emailDomain: null } : null)}
+        />
+        Anyone with the link can join
+      </label>
+      {value !== null && (
+        <label className="flex items-center gap-1.5">
+          with an email address at
+          <Input
+            aria-label="Email domain"
+            className="h-8 w-40 text-xs"
+            placeholder="any domain"
+            value={value.emailDomain ?? ""}
+            onChange={(e) => onChange({ emailDomain: e.target.value.trim() || null })}
+          />
+        </label>
+      )}
+      <HelpButton label="About joining with the link">
+        Whoever signs in on the study&apos;s link and isn&apos;t a coder yet becomes one, with the address they sign in
+        with. Units divided automatically: they start at once. Units you assign: they wait until you give them units.
+        They count toward the most coders.
+      </HelpButton>
+    </div>
   );
 }
 
@@ -74,7 +120,7 @@ function MaxCodersField({
       <HelpButton label="About the most coders">
         {crowd
           ? "The study takes at most this many coders (the sample size); then the link says the study is full."
-          : "You can add at most this many coders."}
+          : "At most this many coders, added by you or joined with the link."}
       </HelpButton>
     </label>
   );

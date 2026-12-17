@@ -6,14 +6,14 @@ import { sessionDevices, coderSessions, coders, links, studies } from "../db/sch
 import { type SessionRow } from "../shared/coders.js";
 import { HttpError } from "../shared/http.js";
 import { coderDetailValues, linkParticipantId, sessionValues, type SessionRules } from "./sessionValues.js";
-import { coderOfEmail, confirmCoderEmail, linkCoder, type StudyCoder } from "../shared/studyCoders.js";
+import { coderOfUser, confirmCoder, linkCoder, signUpCoder, type StudyCoder } from "../shared/studyCoders.js";
 import { nothingHere } from "./session.js";
-import type { ResolveCoderRequest } from "./types.js";
+import type { CoderLogin, ResolveCoderRequest } from "./types.js";
 import { advisoryLock } from "../db/locks.js";
 
 // Starting a coder's session (docs/coder-identity.md §4-5): the session a
-// device has, the session of the team's coder the login is, or a crowd's
-// new one.
+// device has, the session of the team's coder the login is (who may have
+// just signed up), or a crowd's new one.
 
 /**
  * The most sessions one coder id has in a study. A new session of a known
@@ -80,7 +80,7 @@ export async function addDevice(
 
 /** Who opened the link: their verified login, and whether they are a researcher of the study. */
 export interface Opener {
-  login: { email: string; name?: string | null } | null;
+  login: CoderLogin | null;
   researcher: boolean;
 }
 
@@ -90,9 +90,9 @@ export const coderBlocked = (message: string | null) =>
 
 /**
  * The session of a device that has none here (docs/coder-identity.md §5).
- * A team's coders sign in: a login whose address is one of them is that
- * coder (401 `auth_required` without a login, 403 `email_not_allowed` for
- * anyone else). A crowd's coders come by the link.
+ * A team's coders sign in: a login that is one of them is that coder (401
+ * `auth_required` without a login, 403 `email_not_allowed` for anyone
+ * else). A crowd's coders come by the link.
  */
 export async function findOrCreateCoder(
   db: Db,
@@ -105,7 +105,7 @@ export async function findOrCreateCoder(
   if (rules.kind === "crowd") return linkSession(db, studyId, request, rules, opener);
   const { login } = opener;
   if (!login) throw new HttpError(401, "This study requires login", "auth_required");
-  const mine = await coderOfEmail(db, studyId, login.email);
+  const mine = await coderOfUser(db, studyId, login.id);
   if (!mine) {
     // Without a link that starts sessions, nothing here (404), as for anyone
     await openLink(db, studyId, request);
@@ -114,14 +114,31 @@ export async function findOrCreateCoder(
   return signedInSession(db, studyId, request, rules, mine, login);
 }
 
-/** 403 `email_not_allowed`: the login isn't one of the team's coders, or has no units of their own yet. */
+/** 403 `email_not_allowed`: the login isn't one of the team's coders. */
 const noAccess = () => new HttpError(403, "This email address has no access to this study", "email_not_allowed");
+
+/** 403 `no_units_yet`: a team's coder whose units the researchers give has none yet. */
+const noUnitsYet = () =>
+  new HttpError(403, "You've joined. The researchers haven't given you units yet.", "no_units_yet");
+
+/**
+ * Self sign-up on a team's link (`signUpCoder`): a login on the link that
+ * is no coder of the study becomes one, where the study takes them. Before
+ * the session starts, in a transaction of its own, so the new coder stays
+ * when they can't start yet (no units of their own).
+ */
+export async function signUpOnLink(db: Db, studyId: number, request: ResolveCoderRequest, login: CoderLogin) {
+  if (request.sessionRules?.kind !== "team" || !request.linkSecret) return;
+  if (await coderOfUser(db, studyId, login.id)) return;
+  await openLink(db, studyId, request);
+  await signUpCoder(db, studyId, login);
+}
 
 /**
  * The session of a team's coder (one each, also when a new one is asked
  * for): theirs, or their first, started from the link. Where the
  * researchers assign units, a coder starts only once they have a set of
- * their own (403 `email_not_allowed`).
+ * their own (403 `no_units_yet`).
  */
 async function signedInSession(
   db: Db,
@@ -129,9 +146,9 @@ async function signedInSession(
   request: ResolveCoderRequest,
   rules: SessionRules,
   coder: StudyCoder,
-  login: { email: string; name?: string | null },
+  login: CoderLogin,
 ): Promise<Started> {
-  await confirmCoderEmail(db, studyId, coder.coder, login);
+  await confirmCoder(db, studyId, coder.coder, login);
   const { coderKey, device } = request;
   await lockCoder(db, studyId, coder.coder);
   const mine = await sessionOfCoder(db, studyId, coder.coder);
@@ -139,7 +156,7 @@ async function signedInSession(
   if (mine) return { session: mine, coder, deviceId: await addDevice(db, studyId, mine.id, coderKey, device) };
   if (coder.blockedAt) throw coderBlocked(coder.blockMessage);
   const link = await openLink(db, studyId, request);
-  if (rules.setPerCoder && !rules.ownCoders.includes(coder.coder)) throw noAccess();
+  if (rules.setPerCoder && !rules.ownCoders.includes(coder.coder)) throw noUnitsYet();
   const session = { ...sessionValues(rules, request.urlParams ?? {}), coder: coder.coder };
   if (request.paused) throw new HttpError(409, "This study is paused", "study_paused");
   await countLinkUse(db, link.id);

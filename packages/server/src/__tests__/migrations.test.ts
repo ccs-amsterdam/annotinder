@@ -10,6 +10,7 @@ import { migrationsFolder, onPglite, openPglite } from "../db/index.js";
 import { upgradeDatabase } from "../db/upgrade.js";
 import { DATA_STEPS } from "../db/dataSteps.js";
 import { query } from "./testDb.js";
+import { linksCodersFrom0101 } from "./coderAccountsMigration.js";
 
 /** Runs a migration's statements (`migrations/<tag>.sql`). */
 async function migrate(db: PGlite, tag: string): Promise<void> {
@@ -72,7 +73,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 15 },
+      { n: 16 },
     ]);
     // 0.9.0's experts are a team; a new study says what it is
     expect((await client.query(`SELECT kind FROM studies`)).rows).toEqual([{ kind: "team" }]);
@@ -680,6 +681,12 @@ describe("migrations", () => {
     ]);
     await db.close();
   }, 30_000);
+
+  it("0.11 links a team's coders to the login of their address: its account, else a shadow user", async () => {
+    const db = await PGlite.create();
+    await linksCodersFrom0101(async (text) => (await db.exec(text)).at(-1)?.rows ?? []);
+    await db.close();
+  }, 60_000);
 
   it("one role per target: a user, a domain or everyone, on the server or on a study", async () => {
     const db = await openPglite();
