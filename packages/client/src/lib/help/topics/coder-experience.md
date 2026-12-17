@@ -37,7 +37,8 @@ download's `sessions.csv`, so you can leave it out of the results
 
 ## The Code page
 
-A coder's home (**Code**, `/code`) has three tabs:
+A coder's home (**Code**, `/code`) has three tabs (it opens on the
+first, when there are team studies):
 
 - **Team studies**: the team studies of the account they signed in
   with, on any device, with their researchers. **Leave** stops coding in

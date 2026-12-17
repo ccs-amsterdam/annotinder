@@ -153,7 +153,12 @@ function ContactField({
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
       <label className="flex items-center gap-1.5">
         Contact person
-        <select className={selectClass} value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))}>
+        <select
+          aria-label="Contact person"
+          className={selectClass}
+          value={value ?? ""}
+          onChange={(e) => onChange(Number(e.target.value))}
+        >
           {value === null && <option value="">none</option>}
           {users.map((u) => (
             <option key={u.userId} value={u.userId}>

@@ -34,7 +34,7 @@ export function CodeHomePage({
   canLogIn?: boolean;
 }) {
   const [studies, setStudies] = useState<StudyEntry[] | null>(null);
-  const [tab, setTab] = useState<Tab>("team");
+  const [chosen, setTab] = useState<Tab | null>(null);
   const team = useTeam(apiUrl);
   useEffect(() => {
     let live = true;
@@ -43,6 +43,10 @@ export function CodeHomePage({
       live = false;
     };
   }, [apiUrl]);
+
+  // At first the team studies, if there are any; else the crowd studies of this device
+  const hasTeam = !!team.overview?.studies.length || !!studies?.some((e) => e.study.kind === "team");
+  const tab = chosen ?? (hasTeam ? "team" : "crowd");
 
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-10">
