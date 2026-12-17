@@ -21,8 +21,8 @@ export function LiveStatus({ client, deployment }: { client: ResearcherApi; depl
     <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-4 text-sm">
       <span>
         {deployment.active
-          ? "The study is live: coders get units."
-          : "The study is paused: coders get no new units until you resume it."}
+          ? "The study is live"
+          : "The study is paused: coders get no new units."}
       </span>
       <LiveControls client={client} deployment={deployment} />
     </section>
@@ -50,6 +50,7 @@ export function DeployedNotice({ warnings, openCoders }: { warnings: DeployIssue
 
 /** Nothing left to deploy: coders use the live version. */
 export function AllDeployed({ liveNumber }: { liveNumber: number | null }) {
+  return null // not sure yet, might bring this back
   return (
     <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-5 text-sm">
       <CircleDot className="h-4 w-4 text-ember" />
@@ -76,7 +77,7 @@ export function DeploysSection({ client }: { client: ResearcherApi }) {
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
       <h2 className="text-sm font-semibold">
-        Deploys <span className="font-normal text-muted-foreground">what each deploy made live, with its note</span>
+        Version history <span className="font-normal text-muted-foreground ml-1"></span>
       </h2>
       <DeployHistory client={client} />
     </section>

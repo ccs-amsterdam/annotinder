@@ -11,10 +11,10 @@ import { getItemKey, insertableTypesAt, type ItemType, type TreeNode } from "./u
 export const MENU_GROUPS = { move: "Move", block: "New block", item: "New item" } as const;
 
 /**
- * A row's menu (docs/client.md, "Lists"; the design tree): where to add
- * (each place a submenu of the types that fit there, its insertion line
- * shown while it is open), then Move (up and down, on one line), then
- * Delete:
+ * A row's menu (docs/client.md, "Lists"; the design tree): Move (up and
+ * down, on one line), then where to add, New item before New block (each
+ * place a submenu of the types that fit there, its insertion line shown
+ * while it is open), then Delete:
  *
  * - a block: New block above or below it, New item inside (at its end);
  * - a branch: New item above it or inside (after its own items), and
@@ -35,10 +35,10 @@ export function useRowMenuEntries(item: TreeNode): MenuEntry[] {
   const [moves, rest] = splitMoves(tree.actions(key));
   if (isBlock(item)) {
     return keep([
+      ...moves,
+      at(newItem, "Inside", ListIndentIncrease, { into: key }),
       at(block, "Above", ArrowUpToLine, { before: key }),
       at(block, "Below", ArrowDownToLine, { after: key }),
-      at(newItem, "Inside", ListIndentIncrease, { into: key }),
-      ...moves,
       ...rest,
     ]);
   }
@@ -49,14 +49,14 @@ export function useRowMenuEntries(item: TreeNode): MenuEntry[] {
     const inside = otherwise ? { before: getItemKey(otherwise) } : { into: key };
     const hasElseItems = (childrenOf(otherwise) ?? []).length > 0;
     return keep([
+      ...moves,
       above,
       at(newItem, "Inside", ListIndentIncrease, inside),
       !hasElseItems && otherwiseSubmenu(tree, key),
-      ...moves,
       ...rest,
     ]);
   }
-  return keep([above, at(newItem, "Below", ArrowDownToLine, { after: key }), ...moves, ...rest]);
+  return keep([...moves, above, at(newItem, "Below", ArrowDownToLine, { after: key }), ...rest]);
 }
 
 /** New items at the start or the end of the design's blocks: the Start row's menu. */

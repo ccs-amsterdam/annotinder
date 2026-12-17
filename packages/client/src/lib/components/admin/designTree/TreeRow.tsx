@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "cn";
+import { useTreeEditable } from "./context";
 
 /**
  * A row's column at one level of the tree (index.css `.tree-rail-*`): the
@@ -9,13 +10,31 @@ import { cn } from "cn";
  */
 export type Rail = "pass" | "tee" | "end" | "root" | "node" | "none";
 
-/** The lines of a row, a column per level; `knot` sits on the last column's line. */
-export function Rails({ rails, knot }: { rails: Rail[]; knot?: ReactNode }) {
-  return rails.map((rail, i) => (
-    <span key={i} aria-hidden className={`tree-rail tree-rail-${rail}`}>
-      {i === rails.length - 1 && knot}
-    </span>
-  ));
+/** The width of the column on the left of an editable tree's rows that holds their drag handles. */
+export const HANDLE_COLUMN = 20;
+
+/**
+ * The lines of a row, a column per level; `knot` sits on the last column's
+ * line. In an editable tree they come after a column for the row's drag
+ * handle (`handle`; empty on rows that aren't dragged), the same on every
+ * row so the lines line up.
+ */
+export function Rails({ rails, knot, handle }: { rails: Rail[]; knot?: ReactNode; handle?: ReactNode }) {
+  const editable = useTreeEditable();
+  return (
+    <>
+      {editable && (
+        <span className="flex shrink-0 items-center" style={{ width: HANDLE_COLUMN }}>
+          {handle}
+        </span>
+      )}
+      {rails.map((rail, i) => (
+        <span key={i} aria-hidden className={`tree-rail tree-rail-${rail}`}>
+          {i === rails.length - 1 && knot}
+        </span>
+      ))}
+    </>
+  );
 }
 
 /** A knot on the line: a small box with an icon (a loop's, a layout's, the start's). */
@@ -43,6 +62,8 @@ interface TreeRowProps extends Omit<ComponentProps<"div">, "children"> {
   children?: ReactNode;
   /** Right-hand action buttons. */
   actions?: ReactNode;
+  /** The drag handle, on the far left (dimmed with the actions). */
+  handle?: ReactNode;
   /** When true, actions are dimmed until the row is hovered. */
   dimActions?: boolean;
   className?: string;
@@ -59,27 +80,27 @@ export function TreeRow({
   knot,
   children,
   actions,
+  handle,
   dimActions = false,
   className,
   ...props
 }: TreeRowProps) {
+  const dim =
+    dimActions &&
+    "opacity-30 group-hover:opacity-100 focus-within:opacity-100 has-[[data-open]]:opacity-100 has-[[data-state=open]]:opacity-100";
   return (
     <div
       {...props}
       className={cn("group relative flex h-8 items-center rounded px-2 text-sm transition-colors", className)}
     >
-      <Rails rails={rails} knot={knot} />
+      <Rails
+        rails={rails}
+        knot={knot}
+        handle={handle && <span className={cn("flex transition-opacity", dim)}>{handle}</span>}
+      />
       <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
       {actions && (
-        <div
-          className={cn(
-            "ml-1 flex shrink-0 items-center gap-0.5 transition-opacity",
-            dimActions &&
-              "opacity-30 group-hover:opacity-100 focus-within:opacity-100 has-[[data-open]]:opacity-100 has-[[data-state=open]]:opacity-100",
-          )}
-        >
-          {actions}
-        </div>
+        <div className={cn("ml-1 flex shrink-0 items-center gap-0.5 transition-opacity", dim)}>{actions}</div>
       )}
     </div>
   );

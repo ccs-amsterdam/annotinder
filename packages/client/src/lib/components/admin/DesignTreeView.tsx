@@ -183,7 +183,12 @@ export function DesignTreeView({
         </div>
       )}
       {/* A click on the tree's empty space (not on a row) ends a selection */}
-      <div ref={list} className="flex flex-col px-1.5 pt-1 pb-3" onClick={(e) => clearOnEmptySpace(e, selection.clear)}>
+      <div
+        ref={list}
+        {...(readOnly ? {} : drag.listProps)}
+        className="flex flex-col px-1.5 pt-1 pb-3"
+        onClick={(e) => clearOnEmptySpace(e, selection.clear)}
+      >
         <StartRow items={items} selected={selected} onSelect={onSelect} />
         {!items.some(isBlock) && !readOnly && (
           <p className="px-3 py-2 text-sm text-muted-foreground">

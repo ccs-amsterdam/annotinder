@@ -20,8 +20,8 @@ export function DragHandle({
       title={block ? "Drag to move the block (among the blocks)" : "Drag to move"}
       aria-hidden="true"
       className={cn(
-        "inline-flex cursor-grab active:cursor-grabbing pointer-coarse:hidden",
-        block ? "text-primary/70 hover:text-primary" : "text-muted-foreground hover:text-foreground",
+        "inline-flex text-right cursor-grab active:cursor-grabbing pointer-coarse:hidden",
+        block ? "text-primary/70 hover:text-primary" : "ml-[2.5px] text-muted-foreground hover:text-foreground",
       )}
     >
       <Icon className="h-4 w-4" />

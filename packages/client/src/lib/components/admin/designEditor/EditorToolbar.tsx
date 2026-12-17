@@ -95,20 +95,6 @@ export function EditorToolbar({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 pb-2">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <IssuesMenu
-          issues={errors}
-          label="issue"
-          icon={AlertCircle}
-          tone="bg-destructive/10 text-destructive"
-          onOpen={onOpenIssue}
-        />
-        <IssuesMenu
-          issues={warnings}
-          label="warning"
-          icon={AlertTriangle}
-          tone="bg-amber-500/15 text-amber-700 dark:text-amber-400"
-          onOpen={onOpenIssue}
-        />
 
         <SegmentedToggle
           value={view}
@@ -122,6 +108,7 @@ export function EditorToolbar({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+
         {!readOnly && (
           <div className="flex items-center">
             <Button
@@ -192,6 +179,21 @@ export function EditorToolbar({
         )}
 
         {onOpenVersions && <IconButton icon={History} label="Versions" onClick={onOpenVersions} />}
+
+        <IssuesMenu
+          issues={errors}
+          label="issue"
+          icon={AlertCircle}
+          tone="bg-destructive/10 text-destructive"
+          onOpen={onOpenIssue}
+        />
+        <IssuesMenu
+          issues={warnings}
+          label="warning"
+          icon={AlertTriangle}
+          tone="bg-amber-500/15 text-amber-700 dark:text-amber-400"
+          onOpen={onOpenIssue}
+        />
 
         {!readOnly && (
           <Button

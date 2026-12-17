@@ -74,10 +74,11 @@ export function DesignStatusBanner({
       <Banner
         tone="live"
         icon={CircleDot}
-        title={openIsLive ? `v${openNumber} · live` : `v${openNumber} · deployed before`}
+        title={openIsLive ? `Version ${openNumber} · live` : `v${openNumber} · deployed before`}
       >
-        It can't be changed anymore, so your edits are saved as a new draft.
-        {openIsLive && ` Coders keep using v${openNumber} until you deploy the draft.`}
+
+        The study is currently live with version {liveNumber}, but you can still make changes.
+        These are stored as the version {openNumber+1} draft, and only become visible to coders when you deploy them.
       </Banner>
     );
   }
@@ -86,7 +87,7 @@ export function DesignStatusBanner({
     <Banner
       tone="draft"
       icon={FilePen}
-      title={`Draft v${openNumber} · not deployed`}
+      title={`Version ${openNumber} draft · not deployed`}
       actions={
         onOpenDeploy && (
           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onOpenDeploy}>
@@ -96,7 +97,7 @@ export function DesignStatusBanner({
       }
     >
       {liveNumber !== null
-        ? `Coders are using v${liveNumber} until you deploy this draft on the Deploy page.`
+        ? `You are looking at the Version ${openNumber} draft. Coders are still using Version ${liveNumber}. Once you are ready, go to the deploy page to change the live version.`
         : "Nothing is deployed yet, so coders can't start this study. Save, then deploy on the Deploy page."}
     </Banner>
   );
@@ -126,7 +127,7 @@ function Banner({
     <div role="status" className="flex min-w-0 flex-wrap items-center gap-2">
       <span
         className={cn(
-          "inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium text-foreground",
+          "flex min-w-0 items-center py-1 h-full gap-1.5 rounded-full border px-2.5 text-xs font-medium text-foreground",
           TONES[tone].box,
         )}
       >

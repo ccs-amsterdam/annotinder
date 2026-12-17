@@ -89,10 +89,7 @@ function ItemRow({ item, rails, fold }: { item: TreeNode; rails: Rail[]; fold?: 
   // Inside a selected item: selected with it
   const withParent = !picked && tree.isChecked(key);
   const actions = editable && (
-    <>
-      <DragHandle {...tree.drag.handleProps(key)} block={isBlock(item)} />
-      <RowMenu label={`Actions for ${rowTitle(item)}`} actions={entries} className={MENU_BUTTON} {...menu} />
-    </>
+    <RowMenu label={`Actions for ${rowTitle(item)}`} actions={entries} className={MENU_BUTTON} {...menu} />
   );
   // Space on the focused row adds it to the selection, or takes it out
   const onKeyDown = (e: KeyboardEvent) => {
@@ -108,6 +105,7 @@ function ItemRow({ item, rails, fold }: { item: TreeNode; rails: Rail[]; fold?: 
       rails={rails}
       knot={onLine && <ItemKnot item={item} />}
       actions={actions}
+      handle={editable && <DragHandle {...tree.drag.handleProps(key)} block={isBlock(item)} />}
       dimActions
       className={cn(
         "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",

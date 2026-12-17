@@ -159,6 +159,7 @@ export function DesignManager({
           }}
           banner={
             <DesignStatusBanner
+
               mode={mode}
               openNumber={openNumber}
               liveNumber={liveNumber}

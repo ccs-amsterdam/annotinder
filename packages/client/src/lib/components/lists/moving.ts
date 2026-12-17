@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ListAction } from "./listAction";
 
@@ -37,7 +37,9 @@ const halfOf = (e: DragEvent): RowHalf => {
  * place (default: any). Both hear which half of the row it is over.
  * `handleProps` go on the handle, `targetProps` on each row; `dragging` is
  * the item being dragged, `over` the row it is over (and `half`), to mark
- * them.
+ * them. `listProps` (optional) go on the element around the rows: then the
+ * mark stays on the last row while the pointer is in the gaps between rows
+ * (no flicker), and a drop anywhere in it moves to that row.
  */
 export function useDragMove<Id extends string | number>(
   type: string,
@@ -50,9 +52,12 @@ export function useDragMove<Id extends string | number>(
   const takes = (e: DragEvent, id: Id) =>
     e.dataTransfer.types.includes(type) && dragging !== null && dragging !== id && canMove(dragging, id, halfOf(e));
   const end = () => {
+    inList.current = 0;
     setDragging(null);
     setOver(null);
   };
+  // Enters minus leaves of the list around the rows (they bubble from every element in it): 0 when out of it
+  const inList = useRef(0);
   return {
     dragging,
     over,
@@ -80,7 +85,14 @@ export function useDragMove<Id extends string | number>(
         setOver(id);
         setHalf(halfOf(e));
       },
-      onDragLeave: () => setOver((o) => (o === id ? null : o)),
+      onDragLeave: (e: DragEvent) => {
+        // In a list with listProps the mark stays until another row takes it or the pointer leaves the list
+        const row = e.currentTarget as Element;
+        if (row.closest("[data-drag-list]")) return;
+        // Entering the row's own child is no leaving
+        if (e.relatedTarget instanceof Node && row.contains(e.relatedTarget)) return;
+        setOver((o) => (o === id ? null : o));
+      },
       onDrop: (e: DragEvent) => {
         const from = dragging;
         if (from === null || !takes(e, id)) return;
@@ -89,5 +101,30 @@ export function useDragMove<Id extends string | number>(
         onMove(from, id, halfOf(e));
       },
     }),
+    listProps: {
+      "data-drag-list": "",
+      onDragOver: (e: DragEvent) => {
+        // In a gap with a row marked: may drop (on the marked row)
+        if (e.defaultPrevented || !e.dataTransfer.types.includes(type) || dragging === null || over === null) return;
+        e.preventDefault();
+      },
+      onDragEnter: () => {
+        inList.current += 1;
+      },
+      onDragLeave: () => {
+        inList.current = Math.max(0, inList.current - 1);
+        if (inList.current === 0) setOver(null);
+      },
+      onDrop: (e: DragEvent) => {
+        // A row's own drop has moved it already
+        if (e.defaultPrevented || dragging === null || over === null || !canMove(dragging, over, half)) return;
+        e.preventDefault();
+        const from = dragging;
+        const to = over;
+        inList.current = 0;
+        end();
+        onMove(from, to, half);
+      },
+    },
   };
 }

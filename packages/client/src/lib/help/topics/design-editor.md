@@ -113,7 +113,7 @@ on the row (with the keyboard: Shift+F10 or the menu key on the row):
 
 A right-click opens the menu where you clicked.
 
-To move an item further, drag it by its handle (the dots) onto another
+To move an item further, drag it by its handle (the dots at the start of its row) onto another
 item's place; a line shows where it goes. Drop it on a block's row to put
 it inside that block, at its end (also an empty one, or out of an **Only
 for some coders** at the end of the block), on the lower half of an

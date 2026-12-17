@@ -5,7 +5,7 @@ import type { TreePosition } from "../../../design/itemEdit";
 import { childrenOf, isBlock, isElse } from "../../../codebook/tree";
 import { TreeItemRow } from "./TreeItemRow";
 import { ITEM_TYPES } from "./itemTypes";
-import { InsertionLine, Rails, type Rail } from "./TreeRow";
+import { HANDLE_COLUMN, InsertionLine, Rails, type Rail } from "./TreeRow";
 import { samePosition, useDesignTree } from "./context";
 import { getItemKey, type TreeNode } from "./utils";
 
@@ -188,10 +188,11 @@ function RailGap({ lines }: { lines: Rail[] }) {
 
 /** Where an add button or menu will put items: from where that level's rows start (`depth`: their lines). */
 function PreviewLine({ position, depth }: { position: TreePosition; depth: number }) {
-  const { preview } = useDesignTree();
+  const { preview, readOnly } = useDesignTree();
   if (!preview.some((p) => samePosition(p, position))) return null;
+  const handles = readOnly ? 0 : HANDLE_COLUMN;
   return (
-    <div className="relative h-0" style={{ marginLeft: 8 + 22 * Math.max(0, depth - 1) + 11 }}>
+    <div className="relative h-0" style={{ marginLeft: 8 + handles + 22 * Math.max(0, depth - 1) + 11 }}>
       <InsertionLine />
     </div>
   );

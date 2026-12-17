@@ -892,6 +892,11 @@ confirmLabel, destructive })) ) return;`. Closing the dialog cancels;
   as the layout designer does; `useDragMove` takes the places an item may
   go; on a touch screen the handle is left out), and **Move up** and **Move
   down** in the row's menu (`moveActions`) for the keyboard and phones.
+  A row's mark stays while the pointer crosses its own parts; with
+  `listProps` on the element around the rows (the design tree) it also
+  stays in the gaps between rows, a drop there goes to the marked row,
+  and it clears when the pointer leaves the list (counted enters and
+  leaves: browsers don't always say where a drag went).
 
 The lists: the Coders table (`coders/CodersTable.tsx`), the design tree
 (`DesignTreeView.tsx`), the options of a question (`OptionsEditor.tsx`),
@@ -1139,11 +1144,14 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     on a focused row select; a selected row is marked (tinted, a bar on
     its left; the items inside it lighter); a plain click on an item, a
     click on the tree's empty space and Escape clear. An item's menu:
-    the add groups above, **Move** (up and down on one line, past the item
-    before or after it at its own level, `levelMoves`), and **Delete…**; the
+    **Move** first (up and down on one line, past the item before or after
+    it at its own level, `levelMoves`), then the add groups (New item
+    before New block), and **Delete…**; the
     selected items (a selected container brings its children,
     `topmostSelected`) have **Delete…** in the bar above the tree. Moving
-    further is by drag and drop: an item dragged by its handle onto
+    further is by drag and drop: an item dragged by its handle (on the
+    far left of its row, in a column every row of an editable tree holds,
+    `Rails`, so the lines line up) onto
     another takes that one's place (`dropPosition`), shown by the
     insertion line; onto a block, an "otherwise" row or the lower half of
     a branch's row it goes inside at the end, as the menu's New item ›

@@ -53,6 +53,12 @@ const DesignTreeContext = createContext<DesignTreeState | null>(null);
 
 export const DesignTreeProvider = DesignTreeContext.Provider;
 
+/** Whether the tree around a row can be edited (false outside a tree): its rows then hold room for a drag handle on the left. */
+export function useTreeEditable(): boolean {
+  const state = useContext(DesignTreeContext);
+  return !!state && !state.readOnly;
+}
+
 export function useDesignTree(): DesignTreeState {
   const state = useContext(DesignTreeContext);
   if (!state) throw new Error("useDesignTree must be used inside <DesignTreeProvider>");

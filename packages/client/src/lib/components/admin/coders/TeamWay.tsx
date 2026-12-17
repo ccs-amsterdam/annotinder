@@ -10,9 +10,9 @@ import { Answer, DeployToApply, Question } from "./RadioQuestion";
 /** What switching a team's way does (the server keeps each coder only the units they coded), asked before it happens. */
 const SWITCH: Partial<Record<DistributionMode, ConfirmOptions>> = {
   divided: {
-    title: "Divide units automatically?",
-    text: "The units coders were assigned and haven't coded go back: units are divided while coders code. Switching back means assigning them again.",
-    confirmLabel: "Divide automatically",
+    title: "Remove custom assignments?",
+    text: "Switching to automatic division removes the custom assignments. Coders do keep the units they already coded.",
+    confirmLabel: "Yes, switch to automatic",
   },
   own: {
     title: "Assign units yourself?",

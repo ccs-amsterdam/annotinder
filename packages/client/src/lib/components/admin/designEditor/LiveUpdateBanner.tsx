@@ -40,7 +40,7 @@ function NewerNotice({ newer, onDismiss }: { newer: NewerSave; onDismiss: () => 
     <div
       role="status"
       className={cn(
-        "flex items-center gap-2 rounded-md border px-2.5 py-1 text-sm",
+        "flex items-center gap-2 rounded-md border px-2.5 py-1 text-sm ",
         newer.kept ? "border-amber-500/50 bg-amber-500/10" : "border-border bg-muted/50 text-muted-foreground",
       )}
     >

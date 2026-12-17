@@ -175,14 +175,14 @@ describe("the design tree's blocks", () => {
     expect(onAdd).toHaveBeenLastCalledWith({ before: key("Intro") }, "coder_block");
   });
 
-  it("have a menu: move, a block above or below, an item inside, delete", () => {
+  it("have a menu: move, an item inside, a block above or below, delete", () => {
     const { onAdd, names } = tree();
     expect(entries("Intro")).toEqual([
-      "New block › Above",
-      "New block › Below",
-      "New item › Inside",
       "Move › Move up",
       "Move › Move down",
+      "New item › Inside",
+      "New block › Above",
+      "New block › Below",
       "Delete…",
     ]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
@@ -201,10 +201,10 @@ describe("the design tree's items", () => {
     tree();
     openAll();
     expect(entries("consent")).toEqual([
-      "New item › Above",
-      "New item › Below",
       "Move › Move up",
       "Move › Move down",
+      "New item › Above",
+      "New item › Below",
       "Delete…",
     ]);
   });
@@ -301,10 +301,10 @@ describe("the design tree's items", () => {
     const otherwise = (fans as unknown as { children: { type: string; _key: string }[] }).children.find(isElse)!;
     // Its else items begun: no Otherwise in its menu
     expect(entries("Fans")).toEqual([
-      "New item › Above",
-      "New item › Inside",
       "Move › Move up",
       "Move › Move down",
+      "New item › Above",
+      "New item › Inside",
       "Delete…",
     ]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
@@ -367,5 +367,50 @@ describe("the design tree's items", () => {
     expect(row("Intro").className).toContain("ring-primary/50");
     fireEvent.drop(row("Intro"), { dataTransfer });
     expect(names()).toEqual(["Intro", "age", "consent", "framing", "done", "News", "topic", "Outro"]);
+  });
+  it("keeps the mark while the pointer crosses a row's parts or a gap, and a drop in the gap goes there", () => {
+    const { names } = tree();
+    openAll();
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()];
+      },
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? "",
+      setDragImage: () => {},
+      effectAllowed: "",
+    };
+    const list = row("Intro").closest("[data-drag-list]")!;
+    fireEvent.dragStart(row("done").querySelector("[draggable]")!, { dataTransfer });
+    fireEvent.dragOver(row("Intro"), { dataTransfer });
+    // Into the list, over the row, then into a gap: still marked
+    fireEvent.dragEnter(list, { dataTransfer });
+    fireEvent.dragEnter(row("Intro"), { dataTransfer });
+    fireEvent.dragLeave(row("Intro"), { dataTransfer });
+    expect(row("Intro").className).toContain("ring-primary/50");
+    fireEvent.dragOver(list, { dataTransfer });
+    fireEvent.drop(list, { dataTransfer });
+    expect(names()).toEqual(["Intro", "age", "consent", "framing", "done", "News", "topic", "Outro"]);
+  });
+  it("unmarks the row when the pointer leaves the tree", () => {
+    tree();
+    openAll();
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      get types() {
+        return [...data.keys()];
+      },
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? "",
+      setDragImage: () => {},
+      effectAllowed: "",
+    };
+    const list = row("Intro").closest("[data-drag-list]")!;
+    fireEvent.dragStart(row("done").querySelector("[draggable]")!, { dataTransfer });
+    fireEvent.dragEnter(list, { dataTransfer });
+    fireEvent.dragOver(row("Intro"), { dataTransfer });
+    fireEvent.dragLeave(list, { dataTransfer });
+    expect(row("Intro").className).not.toContain("ring-primary/50");
   });
 });
