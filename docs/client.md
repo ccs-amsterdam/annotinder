@@ -1348,9 +1348,9 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 - **Overview** (`overview/`), kept simple: live/paused/not deployed with
   the live and draft versions; the study in one card of facts (who the coders are, "a team, signing in" or
   "a crowd, by the link", and how many started;
-  units; finished units and answers; last activity; active links), each
-  opening its page; the answers per day; and the study's **History**
-  (`overview/StudyHistory.tsx`, `GET /study/:id/history`,
+  units; finished units and answers; last activity; the link), each
+  opening its page; the answers per day; and a **Study history…** button
+  that opens the study's history in a dialog (`overview/StudyHistory.tsx`, `GET /study/:id/history`,
   `architecture.md` §8.6): who changed what, and how, in plain words
   ("Uploaded 200 units · Jane Doe with API key 'laptop R'", "Deployed
   version 3 · Jane Doe via Claude"; `admin/logText.ts`), the latest 20 with

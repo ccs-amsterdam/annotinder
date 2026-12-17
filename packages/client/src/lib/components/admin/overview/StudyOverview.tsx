@@ -17,7 +17,7 @@ import { TeamSettings } from "./TeamSettings";
 import { KeySettings } from "./KeySettings";
 import { ExampleNotice } from "./ExampleNotice";
 import { TabList } from "@/components/ui/tab-list";
-import { StudyHistory } from "./StudyHistory";
+import { StudyHistoryButton } from "./StudyHistory";
 
 type OverviewTarget = "Units" | "Coders" | "Results";
 
@@ -32,7 +32,7 @@ interface StudyOverviewProps {
  * The study's front page (docs/client.md §7), kept simple: whether it's
  * live (and which design versions are live and in draft), the study in a
  * few facts (who the coders are, units, coded, last activity, the link), the answers
- * per day, and its history (who changed what). The study's settings are on
+ * per day, and a button for its history (who changed what), in a dialog. The study's settings are on
  * their own page (`StudySettingsPage`).
  */
 export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOverviewProps) {
@@ -118,9 +118,7 @@ export function StudyOverview({ client, onNavigate, onOpenDesign }: StudyOvervie
         {overview ? <ActivityChart activity={overview.activity} /> : <Loading />}
       </Card>
 
-      <Card title="History" subtitle="Who changed what in the study, and how">
-        <StudyHistory client={client} />
-      </Card>
+      <StudyHistoryButton client={client} />
     </div>
   );
 }

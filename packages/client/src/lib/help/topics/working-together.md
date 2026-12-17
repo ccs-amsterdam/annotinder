@@ -61,7 +61,7 @@ Scripts use an API key that acts as you, with your roles. See
 
 ## The study's history
 
-The **Overview** ends with the study's **History**: who changed what, and
+**Study history…** at the end of the **Overview** opens who changed what, and
 how (in the web page, with an API key, or by an AI assistant), newest
 first: designs saved, units uploaded, coders added or deleted, deploys,
 pauses, who has access, and more. It names people and counts things, never
