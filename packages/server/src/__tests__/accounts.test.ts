@@ -240,6 +240,7 @@ describe("identities and invitations (JIT account claiming, safeguards)", () => 
     ];
     expect((await call(owner, "putStudyUsers", { id: study.id }, { users })).status).toBe(204);
     expect((await call(owner, "getStudyUsers", { id: study.id })).data).toContainEqual({
+      userId: expect.any(Number),
       email: "coll@uni.nl",
       name: null,
       role: "WRITE",
@@ -251,6 +252,7 @@ describe("identities and invitations (JIT account claiming, safeguards)", () => 
     const collKey = (await createApiKey(db, coll.id, { label: "t" })).key;
     expect((await call(collKey, "listStudies")).data.studies.map((s: { id: number }) => s.id)).toContain(study.id);
     expect((await call(owner, "getStudyUsers", { id: study.id })).data).toContainEqual({
+      userId: expect.any(Number),
       email: "coll@uni.nl",
       name: null,
       role: "WRITE",

@@ -49,6 +49,7 @@ import {
   users,
 } from "../db/schema/index.js";
 import { accountRole, anyOf, studyRole } from "../db/sql.js";
+import { connectUserStudies } from "./connections.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { HttpError } from "./http.js";
 import { keyLastAddresses, keyUsageDays, type KeyUsage } from "./keyUsage.js";
@@ -311,6 +312,8 @@ export async function loginUser(db: Db, login: LoginIdentity, admins: readonly s
         lastLoginAt: sql`now()`,
       })
       .where(eq(users.id, userId));
+    // A shadow user's roles count from its first login: their studies' connections (shared/connections.ts)
+    if (known === undefined) await connectUserStudies(tx, userId);
     await tx
       .update(identities)
       .set({ lastLoginAt: sql`now()` })
@@ -380,6 +383,7 @@ async function claimShadowUser(db: Db, userId: number, email: string): Promise<v
   );
   await db.update(roles).set({ userId }).where(eq(roles.userId, shadow.id));
   await claimShadowCoders(db, userId, shadow.id);
+  await connectUserStudies(db, userId);
   await db
     .update(users)
     .set({ planId: sql`COALESCE(${users.planId}, ${shadow.planId})` })

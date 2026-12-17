@@ -49,7 +49,7 @@ export type StudyCoder = typeof coders.$inferSelect;
 
 /** What a new coder has besides its id and pseudo-ID. */
 type NewCoder = Pick<StudyCoder, "joinedBy"> &
-  Partial<Pick<StudyCoder, "name" | "email" | "userId" | "participantId" | "urlDetails">>;
+  Partial<Pick<StudyCoder, "name" | "email" | "userId" | "participantId" | "urlDetails" | "joinedAt">>;
 
 /** The ways of joining by the link, without sign-in (contracts `signsIn`). */
 const BY_LINK: JoinedBy[] = ["participant_id", "public"];
@@ -393,27 +393,37 @@ export async function confirmCoder(
 }
 
 /**
- * Makes the login a coder of the team (`joined_by: signed_up`) when the
- * study's self sign-up takes them (docs/coder-identity.md §5): it is on,
- * their (verified) address is at its domain and no coder's of the study
- * yet, and the study takes more coders (403 `study_full` otherwise, as
- * `checkNewCoders` counts). Returns the coder, or null when sign-up
- * doesn't take them. Never a crowd's coder, and never one that exists.
+ * Whether the team's self sign-up takes the login (docs/coder-identity.md
+ * §5): it is on, and their (verified) address is at its domain and no
+ * coder's of the study yet.
  */
-export async function signUpCoder(db: Db, studyId: number, login: CoderLogin): Promise<StudyCoder | null> {
-  await lockCoders(db, studyId);
+export async function signUpTakes(db: Db, studyId: number, login: CoderLogin): Promise<boolean> {
   const [study] = await db
     .select({ selfSignUp: studies.selfSignUp })
     .from(studies)
     .where(and(eq(studies.id, studyId), eq(studies.kind, "team")));
   const domain = study?.selfSignUp?.emailDomain;
-  if (!study?.selfSignUp || (domain && !emailAtDomain(login.email, domain))) return null;
-  const email = lower(login.email);
-  const taken = await db.$count(coders, and(eq(coders.studyId, studyId), sql`lower(${coders.email}) = ${email}`));
-  if (taken > 0 || (await coderOfUser(db, studyId, login.id))) return null;
+  if (!study?.selfSignUp || (domain && !emailAtDomain(login.email, domain))) return false;
+  return !(await addressTaken(db, studyId, login.email));
+}
+
+/** Whether an address is a coder's of the study (ignoring case). */
+export async function addressTaken(db: Db, studyId: number, email: string): Promise<boolean> {
+  return (await db.$count(coders, and(eq(coders.studyId, studyId), sql`lower(${coders.email}) = ${lower(email)}`))) > 0;
+}
+
+/**
+ * The login becomes a coder of the team who joined now (`joined_by:
+ * signed_up`), with its address and name: self sign-up, or a researcher
+ * of the study joining as a coder. 403 `study_full` past the most coders
+ * (`checkNewCoders`). Under `lockCoders`.
+ */
+export async function signUpCoder(db: Db, studyId: number, login: CoderLogin): Promise<StudyCoder> {
   await checkNewCoders(db, studyId, { added: 1, code: "study_full" });
   const name = nameOfLogin(login.name);
-  const [made] = await insertCoders(db, studyId, [{ joinedBy: "signed_up", email, name, userId: login.id }]);
+  const email = lower(login.email);
+  const joinedAt = new Date();
+  const [made] = await insertCoders(db, studyId, [{ joinedBy: "signed_up", email, name, userId: login.id, joinedAt }]);
   return made!;
 }
 
@@ -553,6 +563,8 @@ interface CoderListRow {
   joinedBy: JoinedBy;
   blockedAt: Date | null;
   blockMessage: string | null;
+  joinedAt: Date | null;
+  leftAt: Date | null;
   pseudoId: string;
   name: string | null;
   email: string | null;
@@ -643,7 +655,7 @@ export async function listCoders(db: Db, studyId: number, only: CoderListOptions
       WHERE study_id = ${studyId} AND coder IN (SELECT coder FROM chosen) ORDER BY coder, id DESC
     )
     SELECT c.coder, c.joined_by AS "joinedBy", c.blocked_at AS "blockedAt", c.block_message AS "blockMessage",
-      c.pseudo_id AS "pseudoId", c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
+      c.joined_at AS "joinedAt", c.left_at AS "leftAt", c.pseudo_id AS "pseudoId", c.name, c.email, c.email_verified_at AS "emailVerifiedAt",
       CASE WHEN ${anyOf(sql`c.joined_by`, SIGNS_IN)} THEN
         CASE WHEN u.registered_at IS NOT NULL THEN 'registered' WHEN u.id IS NOT NULL THEN 'address' ELSE 'none' END
       END AS account,
@@ -713,6 +725,8 @@ function toCoderResponse(c: CoderListRow, rules: AccessRules, shown: ReadonlySet
     blockedAt: c.blockedAt ? new Date(c.blockedAt) : null,
     blockMessage: c.blockMessage,
     access: accessOf(rules, c.blockedAt !== null, c.hasSession ? { ...c, created: c.started ?? c.created } : null),
+    joinedAt: c.joinedAt ? new Date(c.joinedAt) : null,
+    leftAt: c.leftAt ? new Date(c.leftAt) : null,
     pseudoId: c.pseudoId,
     ...(details
       ? {

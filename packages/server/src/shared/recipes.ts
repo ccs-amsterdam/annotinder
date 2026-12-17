@@ -17,7 +17,7 @@ import type { Db } from "../db/index.js";
 import { designVersions, links, roles, studies } from "../db/schema/index.js";
 import { putDeployment } from "./deployments.js";
 import { HttpError } from "./http.js";
-import type { StudyRow } from "./studies.js";
+import { addCreator, type StudyRow } from "./studies.js";
 import { checkUnitUpload } from "./limits.js";
 import { ensureLinks } from "./links.js";
 import { assignmentChecks } from "./deployChecks.js";
@@ -151,8 +151,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     })
     .returning();
   const study = made!;
-  if (options.ownerId !== null && options.ownerIsAdmin)
-    await tx.insert(roles).values({ role: "ADMIN", studyId: study.id, userId: options.ownerId });
+  if (options.ownerId !== null && options.ownerIsAdmin) await addCreator(tx, study.id, options.ownerId);
 
   const declared = recipe.design.units?.fields ?? [];
   const names = declared.map((f) => f.name);

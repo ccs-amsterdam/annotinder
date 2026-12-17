@@ -55,6 +55,10 @@ export type SessionEnd = z.infer<typeof SessionEndSchema>;
  * researcher may already hold the data elsewhere, and a request could
  * otherwise undo paid panel work at once.
  */
+/** A study's contact person, as coders see them (docs/coder-identity.md §2). */
+export const StudyContactSchema = z.object({ name: z.string().nullable(), email: z.string() });
+export type StudyContact = z.infer<typeof StudyContactSchema>;
+
 export const DeletionRequestSchema = z.object({
   at: z.coerce.date(),
   /** Set when the researcher chose to delete later: the request stays, but is no longer brought up. */
@@ -257,8 +261,8 @@ export const SessionResponseSchema = z.object({
   access: CoderAccessSchema,
   /** With access `blocked`: what the coder is told (the researchers' text, or `DEFAULT_BLOCK_MESSAGE`). */
   blockMessage: z.string().nullable().optional(),
-  /** The study's contact address (null: none): what a coder the study is closed to can write to. */
-  contactEmail: z.string().nullable().optional(),
+  /** The study's contact person (`StudyContact`; null: not shown): whom a coder the study is closed to can write to. */
+  contact: StudyContactSchema.nullable().optional(),
   /** With `ended`: whether the coder can go back. */
   reopen: ReopenSchema.optional(),
   /** When the coder's time to finish ends (`finishDeadline`); null: no limit. */
@@ -278,7 +282,7 @@ export type SessionResponse = z.infer<typeof SessionResponseSchema>;
  * client handles specially (docs/coder-identity.md).
  */
 export const CoderErrorCodeSchema = z.enum([
-  /** The coder id already has a session (409, with the study's `contactEmail` if it has one); retry with `x-new-session: 1` to start another. */
+  /** The coder id already has a session (409, with the study's `contact` if it shows one); retry with `x-new-session: 1` to start another. */
   "coder_has_session",
   /** The coder id has as many sessions in the study as one coder can have (5): no new one, also with `x-new-session` (403). */
   "coder_session_limit",
@@ -315,6 +319,14 @@ export const CoderErrorCodeSchema = z.enum([
    * address has no access to this study".
    */
   "email_not_allowed",
+  /**
+   * The login may join the team's study but hasn't (409): an invited coder,
+   * one self sign-up takes, or a researcher of the study. The join screen
+   * (`coderAccountEndpoints.checkJoin`, `join`) comes first.
+   */
+  "join_required",
+  /** The coder left the study (403): no more units; their answers stay unless they asked for deletion. */
+  "coder_left",
   /** The login is one of the team's coders, who get the units the researchers give them, and has none yet (403). */
   "no_units_yet",
   /** No link (a new session needs one), or an unknown link secret: 404. */

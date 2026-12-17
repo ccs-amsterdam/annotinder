@@ -10,6 +10,7 @@ import type {
   JoinedBy,
   ParticipantParam,
   SessionEnd,
+  StudyContact,
   StudyKind,
   UnitData,
   VariableValue,
@@ -35,8 +36,8 @@ export interface DeploymentSpec {
   kind: StudyKind;
   /** A crowd's participant id parameter (null: none). */
   participantParam: ParticipantParam | null;
-  /** The address coders can write to (null: none): shown where they need it. */
-  contactEmail: string | null;
+  /** The contact person as coders see them (`studyContact`; null: not shown): shown where they need it. */
+  contact: StudyContact | null;
   /** How coders are spread over the groups of several group sets (contracts groups.ts). */
   groupBalance: GroupBalance;
   /** All sets coders get, keyed `group/set` (contracts `setKey`), plus `__all__` (every unit); `ordered`: in position order. */

@@ -249,6 +249,10 @@ export const CoderResponseSchema = z.object({
   blockMessage: z.string().nullable(),
   /** Where the coder stands (`CoderAccess`), by their latest session. */
   access: CoderAccessSchema,
+  /** When a team's coder joined (the join screen, docs/coder-identity.md §5); null: invited, not joined yet, or a crowd's coder. */
+  joinedAt: z.coerce.date().nullable(),
+  /** When a team's coder left the study: they get no more units. */
+  leftAt: z.coerce.date().nullable(),
   /**
    * What researchers see and download: unique in the study (ignoring case),
    * the link's participant id where it has one (and it fits a name), else
@@ -382,18 +386,6 @@ export type ClaimLink = z.infer<typeof ClaimLinkSchema>;
 /** The page of a claim link: `/code/<deployment>/join?key=<token>`. */
 export const claimLinkPath = (deployment: string, token: string) =>
   `/code/${deployment}/join?key=${encodeURIComponent(token)}`;
-
-/** Body of `POST /coder/claim/check` and `POST /coder/claim`: the claim link's study and token. */
-export const ClaimRequestSchema = z.object({ deployment: z.string().min(1), token: z.string().min(1).max(200) });
-export type ClaimRequest = z.infer<typeof ClaimRequestSchema>;
-
-/** Response of `POST /coder/claim/check`: the study the link joins (its public title; null without one). */
-export const ClaimCheckSchema = z.object({ title: z.string().nullable() });
-export type ClaimCheck = z.infer<typeof ClaimCheckSchema>;
-
-/** Response of `POST /coder/claim`: the study's link secret, to start coding there (null: no link takes coders yet). */
-export const ClaimedSchema = z.object({ link: z.string().nullable() });
-export type Claimed = z.infer<typeof ClaimedSchema>;
 
 /** What a blocked coder sees when the researchers wrote nothing else. */
 export const DEFAULT_BLOCK_MESSAGE = "You can't continue in this study. Your answers are saved.";

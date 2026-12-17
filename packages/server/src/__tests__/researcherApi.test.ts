@@ -428,7 +428,7 @@ describe("what a key's scopes keep from it", () => {
         headers: { authorization: `Bearer ${key}`, "content-type": "application/octet-stream" },
         body: bytes,
       });
-      expect(res.status).toBe(201);
+      expect(res.status, await res.clone().text()).toBe(201);
       const { id } = (await res.json()) as { id: number };
       const [deployment] = await query<{ active: boolean }>(db, "SELECT active FROM deployments WHERE study_id = $1", [
         id,

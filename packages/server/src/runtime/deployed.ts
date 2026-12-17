@@ -108,7 +108,7 @@ export class Deployed {
       newUnitsMessage: spec.newUnitsMessage,
       sets: spec.sets,
       redirectUrls: spec.redirectUrls,
-      contactEmail: spec.contactEmail,
+      contact: spec.contact,
       groupBalance: spec.groupBalance,
     };
     this.applySets(spec);

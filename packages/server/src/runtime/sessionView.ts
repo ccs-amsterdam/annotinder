@@ -60,7 +60,7 @@ export async function sessionResponse(d: Deployed, coder: Coder): Promise<Sessio
     reopen: reopen(d, coder),
     deadline: deadline(d, coder),
     access,
-    contactEmail: d.spec.contactEmail,
+    contact: d.spec.contact,
     blockMessage: coder.blocked ? (coder.blockMessage ?? DEFAULT_BLOCK_MESSAGE) : null,
     deletionRequest: coder.deletionRequest,
     // Who the coder is, for their own session: read from the coder, not stored with the session

@@ -118,7 +118,7 @@ describe("coders who join by the link never sign in", () => {
     // With the study's contact address (none here)
     expect(elsewhere).toEqual({
       status: 409,
-      body: { error: expect.any(String), code: "coder_has_session", contactEmail: null },
+      body: { error: expect.any(String), code: "coder_has_session", contact: null },
     });
     const headers = { "x-link-secret": LINK, "x-url-params": "pid=P1", "x-new-session": "1", "x-anonymous-start": "1" };
     const another = (await (await send("second", "/session", {}, headers)).json()) as Session;
@@ -126,22 +126,19 @@ describe("coders who join by the link never sign in", () => {
     expect(await emails()).toEqual([null, null]);
   });
 
-  it("tell a coder the study's contact address: with a link used on another device, and in the session", async () => {
-    const name = ((await (await server.request("/api/study/1", { headers: adminHeaders })).json()) as { name: string })
-      .name;
-    const put = await server.request("/api/study/1", {
-      method: "PUT",
-      headers: adminHeaders,
-      body: JSON.stringify({ name, contactEmail: "lab@uni.example" }),
-    });
-    expect(put.status).toBe(200);
+  it("tell a coder the study's contact person: with a link used on another device, and in the session", async () => {
+    // (The development headers' study has no user roles: the contact person is set as such)
+    const lab = await ensureUser(db, "lab@uni.example");
+    await query(db, `UPDATE studies SET contact_user_id = ${lab.id} WHERE id = 1`);
     await redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid" } })]);
+    const contact = { name: null, email: "lab@uni.example" };
     const first = await session("first", { params: "pid=P1" });
-    expect(first.body.contactEmail).toBe("lab@uni.example");
-    expect((await session("second", { params: "pid=P1" })).body).toMatchObject({
-      code: "coder_has_session",
-      contactEmail: "lab@uni.example",
-    });
+    expect(first.body.contact).toEqual(contact);
+    expect((await session("second", { params: "pid=P1" })).body).toMatchObject({ code: "coder_has_session", contact });
+    // A crowd that doesn't show them
+    await query(db, "UPDATE studies SET show_contact = false WHERE id = 1");
+    await redeploy({}, [crowdSession(undefined, { participantParam: { param: "pid" } })]);
+    expect((await session("first", { params: "pid=P1" })).body.contact).toBeNull();
   });
 });
 

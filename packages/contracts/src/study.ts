@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { IdSchema, RoleSchema, SafeNameSchema } from "./common.js";
-import { ParticipantParamSchema, isEmail } from "./design/session.js";
+import { ParticipantParamSchema } from "./design/session.js";
 import { GroupBalanceSchema } from "./groups.js";
 import { DistributionSchema } from "./distribution.js";
 import { StudyKindSchema } from "./studyKind.js";
@@ -98,11 +98,13 @@ export const StudyWriteSchema = z.object({
   /** A team's self sign-up (null: off). Only for a team (400 for a crowd). Left out: unchanged. */
   selfSignUp: SelfSignUpSchema.nullable().optional(),
   /**
-   * The address coders can write to (null: none), shown to them where they
-   * need it: a link used on another device, a study closed to them. Left
-   * out: unchanged.
+   * The contact person (docs/coder-identity.md §2): a user with a role in
+   * the study (400 `contact_without_role` otherwise), by user id. New
+   * studies: their creator. Left out: unchanged.
    */
-  contactEmail: z.string().trim().max(254).refine(isEmail, "Not an email address").nullable().optional(),
+  contactUserId: IdSchema.optional(),
+  /** A crowd shows the contact person's name and address to its coders (default on). Left out: unchanged. */
+  showContact: z.boolean().optional(),
   /**
    * A crowd with several group sets: whether coders are balanced over each
    * group set's groups, or over their combinations (groups.ts). Left out:
@@ -175,7 +177,9 @@ export const StudyResponseSchema = StudyWriteSchema.extend({
   maxCoders: z.number().int().nullable(),
   participantParam: ParticipantParamSchema.nullable(),
   selfSignUp: SelfSignUpSchema.nullable(),
-  contactEmail: z.string().nullable(),
+  /** The contact person's user id; null: none (their account was deleted, or a study made without a user). */
+  contactUserId: IdSchema.nullable(),
+  showContact: z.boolean(),
   groupBalance: GroupBalanceSchema,
   id: IdSchema,
   publicId: PublicStudyIdSchema,
@@ -235,6 +239,7 @@ export type StudyUser = z.infer<typeof StudyUserSchema>;
  * save it with `restore` to turn it on again.
  */
 export const StudyUserResponseSchema = StudyUserSchema.omit({ restore: true }).extend({
+  userId: IdSchema,
   /** Their name at the login provider (for display only); null: none, or not logged in yet. */
   name: z.string().nullable(),
   pending: z.boolean(),

@@ -10,7 +10,7 @@ import { migrationsFolder, onPglite, openPglite } from "../db/index.js";
 import { upgradeDatabase } from "../db/upgrade.js";
 import { DATA_STEPS } from "../db/dataSteps.js";
 import { query } from "./testDb.js";
-import { linksCodersFrom0101 } from "./coderAccountsMigration.js";
+import { teamsFrom0101 } from "./coderAccountsMigration.js";
 
 /** Runs a migration's statements (`migrations/<tag>.sql`). */
 async function migrate(db: PGlite, tag: string): Promise<void> {
@@ -73,7 +73,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 16 },
+      { n: 17 },
     ]);
     // 0.9.0's experts are a team; a new study says what it is
     expect((await client.query(`SELECT kind FROM studies`)).rows).toEqual([{ kind: "team" }]);
@@ -88,7 +88,7 @@ describe("migrations", () => {
       "SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
     );
     expect(tables.map((t) => t.name)).toContain("annotation_values");
-    expect(tables.length).toBe(40);
+    expect(tables.length).toBe(43);
     expect(await query(db, "SELECT relpersistence FROM pg_class WHERE relname = 'rate_limits'")).toEqual([
       { relpersistence: "u" },
     ]);
@@ -682,9 +682,9 @@ describe("migrations", () => {
     await db.close();
   }, 30_000);
 
-  it("0.11 links a team's coders to the login of their address: its account, else a shadow user", async () => {
+  it("0.11 links a team's coders to the login of their address, joins those with a session, and connects them", async () => {
     const db = await PGlite.create();
-    await linksCodersFrom0101(async (text) => (await db.exec(text)).at(-1)?.rows ?? []);
+    await teamsFrom0101(async (text) => (await db.exec(text)).at(-1)?.rows ?? []);
     await db.close();
   }, 60_000);
 

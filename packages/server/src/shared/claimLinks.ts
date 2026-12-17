@@ -1,6 +1,6 @@
-import { CLAIM_LINK_DAYS, nameOfLogin, signsIn, type ClaimLink, type ClaimRequest } from "@annotinder/contracts";
+import { CLAIM_LINK_DAYS, nameOfLogin, signsIn, type ClaimLink } from "@annotinder/contracts";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { row, type Db } from "../db/index.js";
+import type { Db } from "../db/index.js";
 import { coders, studies, users } from "../db/schema/index.js";
 import type { CoderLogin } from "../runtime/types.js";
 import { dropUnusedShadowUsers } from "./accounts.js";
@@ -10,7 +10,7 @@ import { coderOfUser, findCoder, lockCoders, type StudyCoder } from "./studyCode
 
 // Claim links (docs/coder-identity.md §5): the researchers give a team's
 // coder who isn't linked to an account a link; whoever signs in through it
-// becomes that coder. Its token is random and stored as a hash, one per
+// becomes that coder, on the join screen (shared/joining.ts). Its token is random and stored as a hash, one per
 // coder (a new one replaces it); it works once, for `CLAIM_LINK_DAYS`, and
 // not once the coder is linked to an account.
 
@@ -44,8 +44,8 @@ export async function makeClaimLink(db: Db, studyId: number, coder: string): Pro
 const claimInvalid = () =>
   new HttpError(404, "This claim link doesn't work (any more): ask the researchers for a new one", "claim_invalid");
 
-/** The coder a claim link names while it works, with its study's public title. */
-async function claimedCoder(db: Db, { deployment, token }: ClaimRequest) {
+/** The coder a claim link names while it works (404 `claim_invalid` otherwise), with its study's public title. */
+export async function claimedCoder(db: Db, { deployment, token }: { deployment: string; token: string }) {
   const [found] = await db
     .select({ coder: coders, title: sql<string | null>`(${publicTitle})` })
     .from(coders)
@@ -64,26 +64,16 @@ async function claimedCoder(db: Db, { deployment, token }: ClaimRequest) {
 }
 
 /** The deployed design's public title (never the study's name: that is private). */
-const publicTitle = sql`SELECT dv.public->>'title' FROM deployments d JOIN design_versions dv ON dv.id = d.design_version_id
+export const publicTitle = sql`SELECT dv.public->>'title' FROM deployments d JOIN design_versions dv ON dv.id = d.design_version_id
   WHERE d.study_id = ${studies.id}`;
 
-/** The study a claim link joins: its public title. */
-export async function checkClaim(db: Db, request: ClaimRequest): Promise<{ title: string | null }> {
-  return { title: (await claimedCoder(db, request)).title };
-}
-
 /**
- * The login becomes the claim link's coder: linked to it, with its
- * (verified) address, confirmed, and its name if the coder has none. The
- * link stops working. 409 `coder_exists` when the login is a coder of the
- * study already, or its address is another coder's. Returns the study's
- * link secret, to start coding (null: no link takes coders yet).
+ * The login becomes the claim link's coder, who joins: linked to it, with
+ * its (verified) address, confirmed, and its name if the coder has none.
+ * The link stops working. 409 `coder_exists` when the login is a coder of
+ * the study already, or its address is another coder's. Under `lockCoders`.
  */
-export async function claimCoder(db: Db, request: ClaimRequest, login: CoderLogin): Promise<{ link: string | null }> {
-  const { coder } = await claimedCoder(db, request);
-  await lockCoders(db, coder.studyId);
-  // Once more under the lock: two claims at once use the link once
-  const { coder: claimed } = await claimedCoder(db, request);
+export async function claimCoder(db: Db, claimed: StudyCoder, login: CoderLogin): Promise<void> {
   const { studyId } = claimed;
   if (await coderOfUser(db, studyId, login.id))
     throw new HttpError(409, "You're a coder of this study already", "coder_exists");
@@ -102,15 +92,11 @@ export async function claimCoder(db: Db, request: ClaimRequest, login: CoderLogi
       userId: login.id,
       email,
       emailVerifiedAt: sql`now()`,
+      joinedAt: sql`now()`,
       ...(name ? { name: sql`coalesce(${coders.name}, ${name})` } : {}),
       claimKeyHash: null,
       claimExpiresAt: null,
     })
     .where(and(eq(coders.studyId, studyId), eq(coders.coder, claimed.coder)));
   await dropUnusedShadowUsers(db, [claimed.userId]);
-  const link = await row<{ secret: string }>(
-    db,
-    sql`SELECT secret FROM links WHERE study_id = ${studyId} AND retired_at IS NULL AND revoked_at IS NULL ORDER BY id LIMIT 1`,
-  );
-  return { link: link?.secret ?? null };
 }

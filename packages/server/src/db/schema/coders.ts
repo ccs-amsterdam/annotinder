@@ -51,7 +51,9 @@ import { units, unitVersions } from "./units.js";
  * coder's details from the link, by URL parameter name: those the design
  * marks personal data). email_verified_at: when the coder
  * first signed in as this coder (cleared when the researchers change the
- * address). max_units: the coder's own most units per part where units are
+ * address). joined_at: when a team's coder joined on the join screen
+ * (none: invited, not joined yet; no units or session before); left_at:
+ * they left (no more units). max_units: the coder's own most units per part where units are
  * divided automatically (null: the distribution's `unitsPerCoder.max`).
  * Lists go by created, then coder.
  */
@@ -72,6 +74,8 @@ export const coders = pgTable(
     userId: integer().references(() => users.id, { onDelete: "set null" }),
     claimKeyHash: text().unique("coders_claim_key_hash_key"),
     claimExpiresAt: timestamptz(),
+    joinedAt: timestamptz(),
+    leftAt: timestamptz(),
     participantId: text(),
     urlDetails: jsonb().$type<Record<string, string>>().notNull().default({}),
     maxUnits: integer(),
@@ -93,10 +97,38 @@ export const coders = pgTable(
     check("coders_joined_by_check", sql`${t.joinedBy} IN ('invited', 'signed_up', 'participant_id', 'public')`),
     // A coder who signs in has no participant id; one who joined by a link no name, email address or login
     check("coders_sign_in_check", sql`${t.joinedBy} NOT IN ('invited', 'signed_up') OR ${t.participantId} IS NULL`),
+    // Only a team's coder joins; one who left had joined
+    check(
+      "coders_joined_check",
+      sql`(${t.joinedAt} IS NULL OR ${t.joinedBy} IN ('invited', 'signed_up')) AND (${t.leftAt} IS NULL OR ${t.joinedAt} IS NOT NULL)`,
+    ),
     check(
       "coders_link_check",
       sql`${t.joinedBy} NOT IN ('participant_id', 'public') OR (${t.name} IS NULL AND ${t.email} IS NULL AND ${t.userId} IS NULL AND ${t.claimKeyHash} IS NULL)`,
     ),
+  ],
+);
+
+/**
+ * A team's coder asked, on leaving, for their data in the study to be
+ * deleted (docs/coder-identity.md §8): by their login, so they can see it
+ * was done once none of their sessions is left, also after the coder's row
+ * is deleted. Their sessions carry the request for the researchers.
+ */
+export const coderDeletionRequests = pgTable(
+  "coder_deletion_requests",
+  {
+    studyId: integer()
+      .notNull()
+      .references(() => studies.id, { onDelete: "cascade" }),
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    requestedAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "coder_deletion_requests_pkey", columns: [t.studyId, t.userId] }),
+    index("coder_deletion_requests_user").on(t.userId),
   ],
 );
 

@@ -36,8 +36,8 @@ export async function coderStudies(db: Db, where: SQL | undefined): Promise<Code
 
 /**
  * The sessions of this login's coders (coders who sign in) who aren't
- * blocked: the session of a coder who joined by the link is never found by
- * a login.
+ * blocked and haven't left: the session of a coder who joined by the link
+ * is never found by a login.
  */
 export function signedInSessionsOf(userId: number): SQL {
   const mine = and(
@@ -46,6 +46,7 @@ export function signedInSessionsOf(userId: number): SQL {
     eq(coders.userId, userId),
     inArray(coders.joinedBy, [...SIGNS_IN]),
     isNull(coders.blockedAt),
+    isNull(coders.leftAt),
   );
   return sql`EXISTS (SELECT 1 FROM ${coders} WHERE ${mine})`;
 }
@@ -78,9 +79,9 @@ export function coderStudiesQuery(db: Db, where: SQL | undefined) {
 
 /**
  * The team studies where this login is a coder who may start and has
- * no session yet, for the coder home: where the researchers assign units
- * (and the design has unit blocks), only once the coder has units in the
- * deployed `coder_set`. Not a blocked coder.
+ * no session yet, for the coder home: one who hasn't joined, to join; one
+ * who joined, where the researchers assign units (and the design has unit
+ * blocks), only once they have units in the deployed `coder_set`. Not a blocked coder, nor one who left.
  * With the study's link, to start there. Only studies that are deployed, not
  * suspended, and have a link that takes new coders.
  */
@@ -95,8 +96,8 @@ export async function unopenedStudies(db: Db, userId: number): Promise<CoderStud
         JOIN LATERAL (
           SELECT secret FROM links WHERE study_id = s.id AND retired_at IS NULL AND revoked_at IS NULL ORDER BY id LIMIT 1
         ) l ON true
-        WHERE c.user_id = ${userId} AND ${anyOf(sql`c.joined_by`, SIGNS_IN)} AND c.blocked_at IS NULL
-          AND (d.distribution->>'mode' <> 'own'
+        WHERE c.user_id = ${userId} AND ${anyOf(sql`c.joined_by`, SIGNS_IN)} AND c.blocked_at IS NULL AND c.left_at IS NULL
+          AND (c.joined_at IS NULL OR d.distribution->>'mode' <> 'own'
             OR NOT jsonb_path_exists(dv.items, 'lax $.**.type ? (@ == "unit_loop")')
             OR EXISTS (
             SELECT 1 FROM unit_sets us JOIN unit_set_members m ON m.set_id = us.id

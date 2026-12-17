@@ -17,7 +17,14 @@ import {
   CheckEndSchema,
 } from "../session.js";
 import { CoderEventSchema } from "../coderEvents.js";
-import { ClaimCheckSchema, ClaimRequestSchema, ClaimedSchema } from "../coder.js";
+import {
+  JoinCheckSchema,
+  JoinRequestSchema,
+  JoinedSchema,
+  LeaveRequestSchema,
+  TeamOverviewSchema,
+  TeamSettingsSchema,
+} from "../connections.js";
 
 /** The most units handed out (and, in a shared queue, leased) to a coder at once. */
 export const MAX_UNIT_BATCH = 20;
@@ -161,14 +168,32 @@ export type CoderEndpointName = keyof typeof coderEndpoints;
  */
 export const coderAccountEndpoints = {
   listSessions: { method: "GET", path: "/coder/sessions", request: z.void(), response: z.array(CoderStudySchema) },
-  /** The study a claim link joins (404 `claim_invalid`). */
-  checkClaim: { method: "POST", path: "/coder/claim/check", request: ClaimRequestSchema, response: ClaimCheckSchema },
   /**
-   * Becomes the claim link's coder (404 `claim_invalid`; 409 `coder_exists`
-   * when the login is a coder of the study already, or its address is
-   * another coder's).
+   * The join screen of a team's study (docs/coder-identity.md §5): its title
+   * and researchers. For a login the study's researchers invited, one its
+   * self sign-up takes (with the `link`), a claim link's holder (`token`; 404
+   * `claim_invalid`), or a researcher of the study. 403 `email_not_allowed`
+   * for anyone else, `coder_left` for a coder who left.
    */
-  claim: { method: "POST", path: "/coder/claim", request: ClaimRequestSchema, response: ClaimedSchema },
+  checkJoin: { method: "POST", path: "/coder/join/check", request: JoinRequestSchema, response: JoinCheckSchema },
+  /**
+   * Joins as `checkJoin` allows: the coder is joined, signed up or claimed,
+   * and connected with the study's researchers. 409 `coder_exists` for a
+   * claim when the login is a coder of the study already, or its address is
+   * another coder's.
+   */
+  join: { method: "POST", path: "/coder/join", request: JoinRequestSchema, response: JoinedSchema },
+  /** The coder's team studies, connections and who may see their details. */
+  getTeam: { method: "GET", path: "/coder/team", request: z.void(), response: TeamOverviewSchema },
+  /** Leaves a team's study (no more units), and with `deleteData` asks for the coder's data to be deleted. 404: not their study. */
+  leaveTeamStudy: {
+    method: "POST",
+    path: "/coder/team/:deployment/leave",
+    request: LeaveRequestSchema,
+    response: z.void(),
+  },
+  /** Who may see the coder's name and address among their connections. */
+  putTeamSettings: { method: "PUT", path: "/coder/team/settings", request: TeamSettingsSchema, response: TeamSettingsSchema },
   /** The logged-in person's own settings (theme, keys), on every device (401 without a login). */
   getSettings: { method: "GET", path: "/coder/settings", request: z.void(), response: UserSettingsSchema },
   /** Replaces them. */

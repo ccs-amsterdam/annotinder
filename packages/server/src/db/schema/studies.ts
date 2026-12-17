@@ -30,7 +30,9 @@ import { bigId, timestamptz } from "./columns.js";
  * most coders (a team's who sign in, a crowd's); participant_param: the
  * URL parameter of a crowd's participant id (its individual links);
  * self_sign_up: a team's self sign-up (null: off; contracts `SelfSignUp`);
- * contact_email: the address coders can write to; group_balance: how a
+ * contact_user_id: the contact person, a user with a role in the study
+ * (docs/coder-identity.md §2); show_contact: a crowd shows them to its
+ * coders; group_balance: how a
  * crowd's coders are spread over the groups of several group sets
  * (contracts groups.ts); reopen_minutes: how long coders can go
  * back after finishing (null: always, the session stays open); finish_minutes
@@ -54,7 +56,8 @@ export const studies = pgTable(
     maxCoders: integer(),
     participantParam: jsonb().$type<ParticipantParam>(),
     selfSignUp: jsonb().$type<SelfSignUp>(),
-    contactEmail: text(),
+    contactUserId: integer().references(() => users.id, { onDelete: "set null" }),
+    showContact: boolean().notNull().default(true),
     groupBalance: text().$type<GroupBalance>().notNull().default("each"),
     /** The researcher said the study has no units (a survey): its pages don't wait for an upload. */
     archived: boolean().notNull().default(false),

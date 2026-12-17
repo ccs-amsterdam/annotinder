@@ -36,6 +36,7 @@ import { sha256Hex } from "./crypto.js";
 import { listFinished } from "./finished.js";
 import type { DeploymentSpec } from "../runtime/types.js";
 import { runtimeSets } from "./sets.js";
+import { studyContact } from "./studies.js";
 import { anyUnitChanges, deployUnits, unitChanges, versionScope } from "./units.js";
 import { draftDistribution, sameDistribution } from "./distribution.js";
 
@@ -333,7 +334,6 @@ async function buildSpec(
     .select({
       kind: studies.kind,
       participantParam: studies.participantParam,
-      contactEmail: studies.contactEmail,
       groupBalance: studies.groupBalance,
       reopenMinutes: studies.reopenMinutes,
       finishMinutes: studies.finishMinutes,
@@ -349,7 +349,7 @@ async function buildSpec(
     divide: distributionDivide(meta.distribution) ?? null,
     kind: study.kind,
     participantParam: study.participantParam,
-    contactEmail: study.contactEmail,
+    contact: await studyContact(db, studyId),
     groupBalance: study.groupBalance,
     reopenMinutes: study.reopenMinutes,
     finishMinutes: study.finishMinutes,

@@ -38,6 +38,7 @@ import {
   DeletionSearchResponseSchema,
 } from "../coder.js";
 import { StudyOverviewSchema } from "../overview.js";
+import { ConnectionSchema, ConnectionTagsSchema } from "../connections.js";
 import { RecruiterPageSchema } from "../recruiter.js";
 import { PresenceLeaveSchema, PresenceWriteSchema, StudyEventSchema } from "../studyEvents.js";
 import { AccountActivityPageSchema, LogPageQuerySchema, StudyHistorySchema } from "../logs.js";
@@ -131,6 +132,20 @@ export const researcherEndpoints = {
    * `current`: this one. Web session only: an API key gets 403
    * `not_with_api_key` here and in the two below.
    */
+  /**
+   * The user's connections (docs/coder-identity.md §5): coders and
+   * researchers they share or shared a study with, with name and address
+   * where they may see them, and their own private tags. Web session only
+   * (403 `not_with_api_key`), never through MCP: personal data.
+   */
+  listConnections: { method: "GET", path: "/me/connections", request: z.void(), response: z.array(ConnectionSchema) },
+  /** Replaces the user's own tags on a connection (404: not connected). Web session only. */
+  putConnectionTags: {
+    method: "PUT",
+    path: "/me/connections/:userId/tags",
+    request: ConnectionTagsSchema,
+    response: ConnectionTagsSchema,
+  },
   listLoginSessions: { method: "GET", path: "/me/sessions", request: z.void(), response: z.array(LoginSessionSchema) },
   /**
    * Ends one of the user's other sessions, and its login at the provider

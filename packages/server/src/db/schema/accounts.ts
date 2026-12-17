@@ -12,7 +12,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import type { ApiScope, KeyAudience, Limits, UserSettings } from "@annotinder/contracts";
+import type { ApiScope, DetailsShown, KeyAudience, Limits, UserSettings } from "@annotinder/contracts";
 import { timestamptz } from "./columns.js";
 import { studies } from "./studies.js";
 
@@ -52,6 +52,8 @@ export const users = pgTable(
     reactivatedAt: timestamptz(),
     /** Their own settings (contracts `UserSettings`: theme, keys), on every device. */
     settings: jsonb().$type<UserSettings>().notNull().default({}),
+    /** Who among their connections sees their name and address (contracts `DetailsShown`). */
+    detailsShown: text().$type<DetailsShown>().notNull().default("shared"),
   },
   (t) => [
     index("users_email").on(t.email),
@@ -60,7 +62,48 @@ export const users = pgTable(
       .where(sql`${t.registeredAt} IS NULL`),
     // Addresses are compared as stored: always lowercase
     check("users_email_lower_check", sql`${t.email} = lower(${t.email})`),
+    check("users_details_shown_check", sql`${t.detailsShown} IN ('shared', 'always')`),
   ],
+);
+
+/**
+ * Connections between users (docs/coder-identity.md §5): a team's coder who
+ * joined and the study's researchers, and researchers of the same study.
+ * One row per pair (user_a < user_b); never removed, but whether one sees
+ * the other's name and address depends on what they share now
+ * (shared/connections.ts). Registered users only.
+ */
+export const connections = pgTable(
+  "connections",
+  {
+    userA: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    userB: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    created: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "connections_pkey", columns: [t.userA, t.userB] }),
+    index("connections_user_b").on(t.userB),
+    check("connections_order_check", sql`${t.userA} < ${t.userB}`),
+  ],
+);
+
+/** A user's own private tags on a connection (only they see them). */
+export const connectionNotes = pgTable(
+  "connection_notes",
+  {
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    otherId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tags: text().array().notNull(),
+  },
+  (t) => [primaryKey({ name: "connection_notes_pkey", columns: [t.userId, t.otherId] })],
 );
 
 /** Accounts from identity providers: the issuer's subject, linked to a user. */

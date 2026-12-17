@@ -30,6 +30,7 @@ import { upgradeImported } from "../db/upgrade.js";
 import { newPublicId } from "../db/publicId.js";
 import {
   annotationValues,
+  coderDeletionRequests,
   sessionDeletions,
   sessionDevices,
   coderSessions,
@@ -61,7 +62,7 @@ import { designVersionItems, designVersionUnits, itemsValid, type DesignVersionR
 import { HttpError, type RequestIssue } from "./http.js";
 import { randomToken, sha256Hex } from "./crypto.js";
 import { newLinkSecret } from "./links.js";
-import type { StudyRow } from "./studies.js";
+import { addCreator, type StudyRow } from "./studies.js";
 
 // Study exports (contracts `StudyExportManifestSchema`, docs/hosting.md
 // "Moving a study"): the study's rows as the database holds them, to
@@ -106,13 +107,21 @@ const EXPORTED: { table: PgTable; coders?: true }[] = [
 
 /**
  * Tables that refer to a study but stay behind: roles (users are this
- * server's; the importer becomes the study's ADMIN), leases (short-lived),
+ * server's; the importer becomes the study's ADMIN and contact person),
+ * coders' deletion requests (by their logins, also this server's), leases (short-lived),
  * the codings (derived from the answers again, `deployments.codings_basis`
  * cleared) and the recruiter page (its address is this server's: the
  * researchers make it again). A test checks every table that refers to a
  * study is in one of these lists.
  */
-export const NOT_EXPORTED: readonly PgTable[] = [roles, unitLeases, unitCodings, studyAiConsents, recruiterPages];
+export const NOT_EXPORTED: readonly PgTable[] = [
+  roles,
+  coderDeletionRequests,
+  unitLeases,
+  unitCodings,
+  studyAiConsents,
+  recruiterPages,
+];
 export const EXPORTED_TABLES: readonly PgTable[] = EXPORTED.map((e) => e.table);
 
 /** A row as the database gives it (`to_jsonb`): column -> value. */
@@ -313,9 +322,9 @@ export async function exportStudy(
       for (const { table } of EXPORTED) {
         for await (const page of pagesOf(tx, table, studyId, pageRows)) {
           for (const row of page) {
-            // The owner is this server's user: the importer becomes the owner. So is who allowed
-            // AI more than designing: an import starts with a new study's AI policy (API keys' scopes go along)
-            if (table === studies) Object.assign(row, { owner_id: null, ...NO_AI_CONSENT });
+            // The owner and contact person are this server's users: the importer becomes both. So is who
+            // allowed AI more than designing: an import starts with a new study's AI policy (API keys' scopes go along)
+            if (table === studies) Object.assign(row, { owner_id: null, contact_user_id: null, ...NO_AI_CONSENT });
             if (table === coderSessions && byLink.has(row.coder as string)) row.email = null;
             // A coder's login and claim link are this server's (an import links coders by their address)
             if (table === coders) row.user_id = row.claim_key_hash = row.claim_expires_at = null;
@@ -564,8 +573,7 @@ export async function importStudy(tx: Db, bytes: Buffer, options: ImportOptions)
 
   const studyId = [...ids.get("studies")!.values()][0]!;
   await linkCodersByEmail(tx, studyId);
-  if (options.ownerId !== null && options.ownerIsAdmin)
-    await tx.insert(roles).values({ role: "ADMIN", studyId, userId: options.ownerId });
+  if (options.ownerId !== null && options.ownerIsAdmin) await addCreator(tx, studyId, options.ownerId);
   const [study] = await tx.select().from(studies).where(eq(studies.id, studyId));
   return study!;
 }
@@ -587,7 +595,7 @@ function checkStudy(current: Rows, name: string | undefined): void {
     maxCoders: study.max_coders ?? null,
     participantParam: study.participant_param ?? null,
     selfSignUp: study.self_sign_up ?? null,
-    contactEmail: study.contact_email ?? null,
+    showContact: study.show_contact,
     groupBalance: study.group_balance,
   });
   const kind = StudyKindSchema.safeParse(study.kind);

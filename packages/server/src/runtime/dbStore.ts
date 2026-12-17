@@ -51,7 +51,8 @@ import type {
 } from "./types.js";
 import { advisoryLock, inTurn, lockUnits } from "../db/locks.js";
 import { insertCodings, putAnnotation } from "../shared/annotations.js";
-import { addDevice, findOrCreateCoder, knownCoder, signUpOnLink, type Started } from "./startSession.js";
+import { addDevice, findOrCreateCoder, knownCoder, type Started } from "./startSession.js";
+import { coderLeft } from "../shared/joining.js";
 import { identityValues } from "./sessionValues.js";
 import { coderIdentity } from "../shared/studyCoders.js";
 import { abandonedBefore, type DrawnCoder, type GroupedCoder, type Store } from "./store.js";
@@ -116,7 +117,11 @@ export class DbStore implements Store {
 
   async resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
     const keys = [request.coderKey, ...(request.otherKeys ?? [])];
-    const resolved = (found: Started) => ({ coder: toCoder(found.session, found.coder), deviceId: found.deviceId });
+    const resolved = (found: Started) => {
+      // A team's coder who left gets nothing more (docs/coder-identity.md §5)
+      if (found.coder.leftAt) throw coderLeft();
+      return { coder: toCoder(found.session, found.coder), deviceId: found.deviceId };
+    };
     // The common case, a device that has a session here: one query.
     const known = request.newSession ? null : await knownCoder(this.db, this.studyId, keys);
     // Only a coder who signs in follows the login
@@ -131,7 +136,6 @@ export class DbStore implements Store {
     // A researcher of the study on its link (read as the login: before the transaction)
     const researcher = (await request.researcher?.()) ?? false;
     await request.beforeNewSession?.();
-    if (login) await this.db.transaction((tx) => signUpOnLink(tx, this.studyId, request, login));
     return this.db.transaction(async (tx) => {
       // One at a time per device: of two first requests at once, the second finds the session the first made
       await advisoryLock(tx, `device:${request.coderKey}`);

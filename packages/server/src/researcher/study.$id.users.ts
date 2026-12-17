@@ -4,9 +4,11 @@ import type { Server, Env } from "../context.js";
 import { checkStudySensitive, requireStudyUser, webOnly } from "./auth.js";
 import { and, asc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { roles, users } from "../db/schema/index.js";
+import { roles, studies, users } from "../db/schema/index.js";
 import { roleApplies } from "../db/sql.js";
 import { roleTarget, userForEmail } from "../shared/accounts.js";
+import { connectStudy } from "../shared/connections.js";
+import { HttpError } from "../shared/http.js";
 import { firstDuplicate } from "../shared/lists.js";
 import { parseJson } from "../shared/request.js";
 import { securityLog } from "../shared/securityLog.js";
@@ -111,6 +113,23 @@ async function saveTeam(tx: Db, studyId: number, { wanted, restored }: TeamPlan,
   }
 }
 
+/**
+ * The contact person keeps a role (docs/coder-identity.md §2): a list
+ * without them is refused (400 `contact_without_role`) until another
+ * contact person is chosen in Settings.
+ */
+async function keepContact(tx: Db, studyId: number, { wanted, emailOf }: TeamPlan): Promise<void> {
+  const [study] = await tx.select({ contact: studies.contactUserId }).from(studies).where(eq(studies.id, studyId));
+  const contact = study?.contact;
+  if (contact == null || wanted.has(contact)) return;
+  const who = emailOf.get(contact) ?? "The contact person";
+  throw new HttpError(
+    400,
+    `${who} is the study's contact person: choose another one in Settings first`,
+    "contact_without_role",
+  );
+}
+
 export function studyUsers(server: Server): Hono<Env> {
   const { db } = server;
   const app = new Hono<Env>();
@@ -119,6 +138,7 @@ export function studyUsers(server: Server): Hono<Env> {
     const rows = await rolesOf(db, c.get("studyId"));
     return c.json(
       rows.map((r): StudyUserResponse => ({
+        userId: r.userId,
         email: r.email,
         name: r.name,
         role: r.role,
@@ -143,11 +163,13 @@ export function studyUsers(server: Server): Hono<Env> {
     const address = recordedAddress(c, server.trustProxy);
     await db.transaction(async (tx) => {
       const plan = await planTeam(tx, studyId, users);
+      await keepContact(tx, studyId, plan);
       const { changes, restored, emailOf } = plan;
       const changed = changes.length + restored.length > 0;
       // Every change of the study's team is sensitive: not with an API key, and what the study asks
       if (changed) await checkStudySensitive(server, researcher, studyId, tx);
       await saveTeam(tx, studyId, plan, researcher.email);
+      await connectStudy(tx, studyId);
       if (changed)
         await securityLog(
           tx,
