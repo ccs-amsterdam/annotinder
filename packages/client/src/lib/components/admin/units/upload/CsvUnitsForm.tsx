@@ -87,12 +87,7 @@ function ColumnsToUpload({
   studyFields: UnitField[];
   setColumns: readonly string[];
 }) {
-  const mapped = new Set(
-    csv.mapping
-      .filter((m) => m.type !== "set")
-      .map((m) => m.field)
-      .filter(Boolean),
-  );
+  const mapped = new Set(csv.mapping.flatMap((m) => (m.field && m.type !== "set" ? [m.field] : [])));
   const unmappedFields = studyFields.filter((f) => !mapped.has(f.name));
   return (
     <div className="flex flex-col gap-2">

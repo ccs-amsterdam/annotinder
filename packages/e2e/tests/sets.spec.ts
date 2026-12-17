@@ -2,16 +2,15 @@ import { expect, test } from "./fixtures";
 import type { StudyResponse, SetGroupResponse } from "@annotinder/contracts";
 import { addCoders, answers, api, createStudy, deployDesign, list, question, signIn, studyLink } from "./helpers";
 
-// Sets (docs/architecture.md §6): every column of the CSV is data; the
-// Units page offers to make the sets from columns named like a role column
-// (coder_set, test_set); a coder signs in on the study's link and gets
-// their units, with the overlap units (test_set).
+// Sets (docs/architecture.md §6.4): a CSV's set columns (coder_set,
+// test_set: JSON objects) upload as the sets, not as data; a coder signs
+// in on the study's link and gets their units, with the overlap units.
 
 type Groups = SetGroupResponse[];
 const counts = (groups: Groups, name: string) =>
   groups.find((g) => g.name === name)?.sets.map((s) => [s.name, s.unitIds.length]);
 
-test("the coder set made from a coder_set column; a signed-in coder codes their units and the overlap units", async ({
+test("the coder set uploaded as a coder_set column; a signed-in coder codes their units and the overlap units", async ({
   page,
   request,
   browser,
@@ -29,25 +28,25 @@ test("the coder set made from a coder_set column; a signed-in coder codes their 
   const named = (rows: (string | number)[][] | undefined) =>
     (rows ?? []).map(([id, n]) => [names[String(id)] ?? id, n]);
 
-  // Units, with columns named like role columns: data, and the sets made from them
+  // Units, with set columns: JSON objects, uploaded as the sets (not as data)
   await page.getByRole("button", { name: "Units", exact: true }).click();
   await page.getByRole("button", { name: /Upload CSV/ }).click();
   await page.locator("input[type=file]").setInputFiles({
     name: "articles.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(
-      "id,text,coder_set,test_set\nu1,First text,s1@example.org,\nu2,Second text,S2@example.org,\nu3,Shared text,,overlap\n",
+      "id,text,coder_set,test_set\n" +
+        'u1,First text,"{""s1@example.org"": null}",\n' +
+        'u2,Second text,"{""S2@example.org"": null}",\n' +
+        'u3,Shared text,,"{""overlap"": null}"\n',
     ),
   });
+  await expect(page.getByLabel("Type of coder_set")).toHaveValue("set");
   await page.getByRole("button", { name: /Use column names/ }).click();
   await page.getByRole("button", { name: /Upload 3 units/ }).click();
   await expect(page.getByRole("button", { name: /^(Upload 3 units|Uploading)/ })).toHaveCount(0);
-  for (const column of ["coder_set", "test_set"]) {
-    await page.getByRole("button", { name: `Make sets from ${column}` }).click();
-    await expect(page.getByLabel("Set column")).toHaveValue(column);
-    await page.getByRole("button", { name: "Make the sets" }).click();
-    await expect(page.getByRole("button", { name: "Make the sets" })).toHaveCount(0);
-  }
+  const fields = await api<{ name: string }[]>(request, "GET", `/study/${study.id}/units/fields`);
+  expect(fields.map((f) => f.name)).toEqual(["text"]);
   await expect(page.getByRole("button", { name: /^s2 1$/ })).toBeVisible();
   const groups = await api<Groups>(request, "GET", `/study/${study.id}/sets`);
   expect(named(counts(groups, "coder_set")).sort()).toEqual([
