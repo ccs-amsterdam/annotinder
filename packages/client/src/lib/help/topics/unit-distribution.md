@@ -28,11 +28,13 @@ units assigned to coders?**, a crowd's **How are units divided?**):
 | **Everyone codes all units**   | a crowd | every unit, in all unit blocks                                                                                      |
 | **Automatically divide units** | both    | units while they code, until each unit has enough coders (see [Units that still need coders](shared-queues.md))     |
 
-A team starts with **I assign them**, a crowd with **Everyone codes all
-units**. With **I assign them**, a coder without a set can't start.
+Until you set it up, a team has **I assign them**, a crowd **Everyone
+codes all units**. With **I assign them**, a coder without a set can't start.
 The numbers of units that still need coders (how many coders per unit,
-units per coder, the batch) are below the choice, so you can adjust them
-while the study runs.
+units per coder, the batch) go with the choice, in the setup on
+**Coders** (**Change setup** adjusts them while the study runs). With **I
+assign them**, **Max coders per unit** says how many coders a unit gets
+at most.
 
 A choice is saved as a draft: deploying applies it, for every coder.
 Answers already given stay. A team switching ways keeps only the units

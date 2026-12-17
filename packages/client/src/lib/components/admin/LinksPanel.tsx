@@ -1,19 +1,10 @@
 import { useState } from "react";
-import {
-  designItems,
-  linkParamPlaceholders,
-  linkParams,
-  sessionItem,
-  type LinkResponse,
-  type TopLevelItem,
-} from "@annotinder/contracts";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
-import { useDesignVersionQuery, useDeploymentQuery, useLinksQuery, useStudyQuery } from "../../admin/queries";
 import { HelpButton } from "../../help/HelpButton";
-import { codeLinkWithParams } from "../../session/coderSession";
 import { LinkTable } from "./links/LinkTable";
 import { LinksPerValue } from "./links/LinksPerValue";
 import { RecruiterSection } from "./links/RecruiterSection";
+import { useStudyLinks } from "./links/useStudyLinks";
 
 interface LinksPanelProps {
   client: ResearcherApi;
@@ -26,24 +17,10 @@ interface LinksPanelProps {
  * link they came from.
  */
 export function LinksPanel({ client }: LinksPanelProps) {
-  const linksQuery = useLinksQuery(client);
-  const deployment = useDeploymentQuery(client).data;
-  // Links name the study by its public id
-  const study = useStudyQuery(client).data;
-  const publicId = study?.publicId ?? "";
-  const version = useDesignVersionQuery(client, deployment?.designVersionId ?? null).data;
-  const items = (version ? designItems(version) : []) as TopLevelItem[];
-  const session = sessionItem(items);
+  const { loading, deployed, study, session, urlParams, linkOf, active, retired } = useStudyLinks(client);
   const [showRetired, setShowRetired] = useState(false);
-
-  // The URL parameters a link takes, with placeholders the panel (or the researcher) fills in.
-  const urlParams = linkParamPlaceholders(linkParams(session, study?.participantParam ?? null));
-  const linkOf = (link: LinkResponse) => codeLinkWithParams(publicId, link.secret, urlParams);
   // A team signs in: only the coders' addresses may code
   const team = study?.kind === "team";
-  const links = linksQuery.data ?? [];
-  const active = links.filter((l) => !l.retiredAt);
-  const retired = links.filter((l) => l.retiredAt);
 
   return (
     <div className="flex flex-col gap-6">
@@ -70,11 +47,11 @@ export function LinksPanel({ client }: LinksPanelProps) {
             no access to this study&quot;.
           </div>
         )}
-        {linksQuery.isLoading ? (
+        {loading ? (
           <p className="text-sm text-muted-foreground">Loading links...</p>
         ) : active.length === 0 ? (
           <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
-            {deployment ? "The study has no active link." : "Deploy the design to get its link."}
+            {deployed ? "The study has no active link." : "Deploy the design to get its link."}
           </p>
         ) : (
           <LinkTable client={client} links={active} linkOf={linkOf} />
@@ -85,7 +62,7 @@ export function LinksPanel({ client }: LinksPanelProps) {
         <LinksPerValue session={session} links={active.map((l) => ({ label: l.label ?? "", link: linkOf(l) }))} />
       )}
 
-      {study?.kind === "crowd" && <RecruiterSection client={client} publicId={publicId} />}
+      {study?.kind === "crowd" && <RecruiterSection client={client} publicId={study.publicId} />}
 
       {retired.length > 0 && (
         <section className="flex flex-col gap-2">

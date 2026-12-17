@@ -229,11 +229,11 @@ updateCoder, deleteCoders), the researcher UI on the Coders page
   link goes with their last session, when the researchers delete it (§8).
 - **Coder details from the link.** In a crowd, the Study entry can mark a
   URL parameter a coder detail (`coderDetail: { personalData }`) instead
-  of a design value: its value (checked as any URL parameter) is stored
+  of a design variable: its value (checked as any URL parameter) is stored
   with the coder when the coder is made (`url_details`; a returning coder
   keeps the first link's), not in the session, so the design can't use
-  it (`$session.<name>` is a validation error, and a deploy says so). A
-  team has no link to bring them (deploy error `coder_details_in_team`).
+  it (`$var.<name>` is a validation error). A team's study has no URL
+  parameters.
   `listCoders` gives `urlDetails`: those the deployed design doesn't mark
   personal data, to whoever sees the coders; all of them with
   `details=true`. A detail the deployed design doesn't have counts as
@@ -369,7 +369,8 @@ sessions in a study (§4).
   `url_param_missing` / `url_param_invalid`, so a broken panel link shows at
   once (`runtime/sessionValues.ts`). With the coder's id and the optional
   `?source=` they are stored in `coder_sessions.session` and are
-  `$session.coder`, `$session.source` and `$session.<name>`; who the coder
+  `$session.coder`, `$session.source` and the URL parameters'
+  `$var.<name>`; who the coder
   is (`$session.coder_name`, `.participant_id`, `.email`, `.pseudo_id`) is
   read from the coder (§2).
 - **Same device later.** The cookie resumes the session whatever link (or

@@ -222,13 +222,13 @@ class JsonLinesZip {
 
 /** The design versions; `number`: the version's number as researchers see it (its place among the study's versions). */
 async function designVersionRows(tx: Db, studyId: number) {
-  const { participantParam } = await whoCodes(tx, studyId);
+  const who = await whoCodes(tx, studyId);
   const versions = await tx
     .select()
     .from(designVersions)
     .where(eq(designVersions.studyId, studyId))
     .orderBy(asc(designVersions.id));
-  return versions.map((v, i) => ({ ...toDesignVersion(v, participantParam), number: i + 1 }));
+  return versions.map((v, i) => ({ ...toDesignVersion(v, who), number: i + 1 }));
 }
 
 /** The devices coders' sessions ran on. */

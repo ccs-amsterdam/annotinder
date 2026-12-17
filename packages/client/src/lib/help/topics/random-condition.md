@@ -54,7 +54,7 @@ reach it afterwards.
 ### URL parameter
 
 A value from the link (`?wave=2`) is a [URL parameter](session-parameters.md):
-`$session.wave`. To let it set the condition (e.g. a panel that
+`$var.wave.value`. To let it set the condition (e.g. a panel that
 assigns the groups and sends each its own link), list its values (the
 conditions) in the Study entry, tick **A URL parameter can set the
 condition** and choose the parameter.

@@ -150,14 +150,14 @@ describe("the sample study", () => {
     for (const [name, state] of Object.entries(SAMPLE)) {
       if (!state.items) continue;
       const items = designItems({ items: stripKeys(ensureKeys(state.items)), session: state.session });
-      expect(validateDesignItems(items, state.study.participantParam), name).toEqual([]);
+      expect(validateDesignItems(items, state.study), name).toEqual([]);
     }
   });
 
   it("could be deployed once it has a set per coder", () => {
     const { items, study } = SAMPLE.sets;
     // Without the fixed keys a step selects by (the editor's own, never saved)
-    expect(designErrors(stripKeys(items!), study.participantParam)).toEqual([]);
+    expect(designErrors(stripKeys(items!), study)).toEqual([]);
   });
 
   it("grows step by step: units, a design, coders who sign in with their sets, a deploy, answers", () => {

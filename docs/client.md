@@ -668,16 +668,16 @@ leader and held keys are handled once, before the scopes.
 The design's `session` item (always first, never shown to coders) holds the
 URL parameters (§7), the normal end, the public title and the display. Who
 codes is the study's, not the design's (`architecture.md` §6.1). The server
-reads them when a session starts; the client sees only the values, as
-`$session.<name>`.
+reads them when a session starts; the client sees only the values: a URL
+parameter's as a design variable, `$var.<name>.value`.
 
 In the editor it isn't a tree item: above the tree, `SessionHeader.tsx` edits
-the public title and has a button per part (**URL parameters**,
-**Display**) that opens that part alone (`SessionItemForm.tsx`, the open
+the public title and has a button per part (**URL parameters**, for a
+crowd, or a team's design that has them, an error; **Display**) that opens that part alone (`SessionItemForm.tsx`, the open
 part in `session/sessionTab.ts`); its JSON is that part only
 (`SessionPartJson.tsx`) and its preview shows what it means for coders
 (`SessionPreview.tsx`: the links, what a link must carry, the screen). In a
-crowd, each URL parameter has **Use**: a design value (`$session.<name>`)
+crowd, each URL parameter has **Use**: a design variable (`$var.<name>`)
 or a coder detail, with **Personal data** (on by default; `coderDetail`,
 `coder-identity.md` §2). The
 tree's Start row shows who the coders are as text, from the study
@@ -1366,13 +1366,13 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
 
   **Coders** (`coders/WhoCodesSection.tsx`): "Coders: a team." or "Coders:
   a crowd.", what that means, and that it is fixed when the study is
-  made (to change it, copy the study in the studies list). **Most
-  coders** (of a team, coders who sign in) and **Contact person** (a
-  select of the study's people, admins only; shown to coders on a team's
-  join screen, when their link was used on another device and when the
-  study is closed to them), and for a crowd **Show the contact person to
-  coders**. **Save** saves them (`PUT /study/:id`);
-  they apply at once. A crowd's participant id is on the Coders page.
+  made (to change it, copy the study in the studies list). **Contact
+  person** (a select of the study's people, admins only; shown to coders
+  on a team's join screen, when their link was used on another device and
+  when the study is closed to them), and for a crowd **Show the contact
+  person to coders**. **Save** saves them (`PUT /study/:id`); they apply
+  at once. How coders join, the most coders and a crowd's participant id
+  are in the Coders page's setup.
 - **Links** (`LinksPanel.tsx`, `links/`): the links deploying made, with their
   label ("Open link"), uses, status and the URL
   parameters they take (copied with placeholders). Per link, **Copy link**
@@ -1393,55 +1393,72 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   address shows "Nothing here".
 - **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): one
   page. Open deletion requests put a notice at the top ("2 coders ask to
-  delete their answers", linking to **Coders' data** below). First, once coders are in, one line: "8 coders are in; 5 can still
-  continue" (`coders/codersInText.ts`: a coder can continue while their
-  access is open). A team then has its way (below) and who the coders
-  are in one line, with a link to the rest in Settings ("Coders: a team:
-  coders sign in · Most coders and contact person in Settings",
-  `kindBrief`). A crowd has three
-  questions (`coders/CrowdQuestions.tsx`):
+  delete their answers", linking to **Coders' data** below). First the
+  link coders join by (`coders/StudyLink.tsx`): **Copy link**, its status,
+  and **Links page** (which revokes, reopens and renews it); before the
+  first deploy "deploying makes it". Once coders are in, one line: "8
+  coders are in; 5 can still continue" (`coders/codersInText.ts`: a coder
+  can continue while their access is open).
 
-  1. **Assign coders to unit groups?** No by default; Yes while the units
-     have group sets (groups made from a column turn it on), and No
-     is off then ("Remove the groups first"). With Yes, the group sets
-     (`coders/GroupSetsPanel.tsx`): per group set its groups, each with
-     its units and coders, as chips (a dropdown above 12 groups); clicking
-     one shows only its coders in the coders table ("The coders in group
-     a of tone (3) · Show all coders"). **Assign groups…** / **Reassign
-     groups…** (`coders/AssignGroupsDialog.tsx`): make them from a
-     column of the units (on the Units page), or divide the units with
-     the Units page's **Make groups** form (`DivideUnitsForm`), test units
-     aside (for every group): a group set (new, by a field name, or one
-     there is), the groups by names or a number (`g1`, `g2`, …), the
-     groups per unit, order and stratify columns. With several
-     group sets, whether each group set or the combinations are balanced
-     (`groupBalance`).
+  Then the setup (`coders/CodersSetup.tsx`): what is chosen once and
+  rarely changed, in a dialog (`coders/SetupDialog.tsx`, a team's
+  `TeamSetupDialog.tsx`, a crowd's `CrowdSetupDialog.tsx`). Before the
+  first setup (`setUp` false: `studies.distribution` is null) a line and
+  **Set up**; every question starts unanswered, and **Save** is off until
+  each is answered. After it, a summary (`coders/setupText.ts`) and
+  **Change setup**, with the answers chosen; "Saved; deploy to apply it."
+  while the deployed way differs. A team's dialog: **Who can join?**
+  (**The coders I add**, or **Anyone with the link**, optionally with an
+  address at one domain: self sign-up), **At most … coders who sign in**
+  (`maxCoders`), and **How are units assigned to coders?**: **I assign
+  them**, with **Max coders per unit** (`own.codersPerUnit`: no unit gets
+  more coders when distributing or adding units), or **Automatically
+  divide units**, with its numbers (`coders/DivideEditor.tsx`: units per
+  coder and coders per unit at least and at most, **Units in a batch**;
+  Save stays off until they parse, `DistributionSchema`). Switching a
+  set-up team's way says what it does (units a coder hasn't coded go
+  back). **Change setup** is off while assigned units are unsaved. A
+  crowd's dialog:
+
+  1. **Assign coders to unit groups?** Yes while the units have group
+     sets; No is off then ("Delete the groups first").
   2. **How are units divided?** **Everyone codes all units** or
-     **Automatically divide units** (with group sets: "in their group",
-     "within their group"), saved at once to the draft
-     (`PUT /study/:id/distribution`; units divided automatically keep
-     their numbers, or start with contracts `DEFAULT_DIVIDE`, one coder
-     per unit), with "Saved; deploy to apply it." while the deployed way
-     differs.
+     **Automatically divide units**, with its numbers (with unit groups:
+     "in their group", "within their group").
   3. **How do coders take part?** **Individual links with a participant
      id** (`coders/ParticipantParamFields.tsx`: the URL parameter,
      `participant_id` by default, and an optional pattern; its help says
      what happens on another device, with a lost device, and that someone
      who didn't start it writes to the contact person) or **A single
-     link** (anyone can take part); **Save** saves it.
+     link** (anyone can take part).
 
-  Where the draft divides units, the card
-  **Units that still need coders** (`coders/DivideCard.tsx`,
-  `coders/DivideEditor.tsx`): once deployed, per queue how many units
-  have their least coders and how many the most, by finished codings
-  (`GET /study/:id/deployment/status`, `distributionText.ts`
-  `queueProgressText`, stopped units apart); then the numbers: units per
-  coder and coders per unit at least and at most, and **Units in a
-  batch** (empty: all units; with the share of the units it is). Save
-  stays off until the draft parses (`DistributionSchema`); its messages
-  show. **Save** puts
-  the draft distribution with these numbers (the way unchanged); "Saved;
-  deploy to apply it." while the deployed numbers differ. Then **The
+  and **At most … coders** (`maxCoders`). Saving puts the study's
+  settings (`PUT /study/:id`, at once) and the draft distribution (`PUT
+  /study/:id/distribution`; deploying applies it). A team then has who
+  the coders are in one line, with a link to Settings ("Coders: a team:
+  coders sign in · Contact person in Settings", `kindBrief`).
+
+  A crowd with unit groups has **Unit groups** (`coders/GroupSetsPanel.tsx`):
+  per group set its groups, each with its units and coders, as chips (a
+  dropdown above 12 groups); clicking one shows only its coders in the
+  coders table ("The coders in group a of tone (3) · Show all coders").
+  **Assign groups…** / **Reassign groups…** (`coders/AssignGroupsDialog.tsx`):
+  make them from a column of the units (on the Units page), or divide the
+  units with the Units page's **Make groups** form (`DivideUnitsForm`),
+  test units aside (for every group): a group set (new, by a field name,
+  or one there is), the groups by names or a number (`g1`, `g2`, …), the
+  groups per unit, order and stratify columns. With several group sets,
+  whether each group set or the combinations are balanced
+  (`groupBalance`). A group set's **Delete** (after asking) deletes it
+  from the draft (deploying applies it); refused while the draft or the
+  deployed design reads `$coder.groups.<set>`.
+
+  Where the deployed study divides units, the card **Units that still
+  need coders** (`coders/DivideCard.tsx`): per queue how many units have
+  their least coders and how many the most, by finished codings (`GET
+  /study/:id/deployment/status`, `distributionText.ts`
+  `queueProgressText`, stopped units apart).
+  Then **The
   coders**: every coder of the study, in a table
   (`coders/CodersTable.tsx`, its columns and order in
   `admin/codersTable.ts`) that sorts on every column, least far first
@@ -1482,27 +1499,25 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   are suggested, marked _known_ (`ConnectionSuggestions.tsx`, `admin/knownMatches.ts`); a click
   puts one on the line. What
   was read shows as a table, with what is wrong per line, before saving.
-  A team's way is a radio group **How are units assigned to coders?**
-  (`coders/TeamWay.tsx`): **I assign them** or **Automatically divide
-  units**; switching asks first, saying that units a coder hasn't coded
-  go back, and is disabled while assigned units are unsaved. The team's
-  coders table is `coders/TeamCodersSection.tsx`; a crowd keeps
+  The team's coders table is `coders/TeamCodersSection.tsx`; a crowd keeps
   `CodersSection.tsx`.
   With **I assign them** as the draft's way, the panel **Assigned units**
   (`coders/AssignPanel.tsx`): a table of the units by their number of
-  coders (from 0 up to **Coders per unit**), with the columns unassigned,
-  assigned and done; **Coders per unit**, saved as the draft's
-  `own.codersPerUnit`; and the test units per kind (they are not
-  assigned here). The coders table adds **Uncoded** per coder, with a −
-  and + popover (`coders/UncodedCell.tsx`: a number, −10/+10, all), and
+  coders (from 0 up to the setup's max coders per unit), with the columns
+  unassigned, assigned and done; and the test units per kind (they are
+  not assigned here). The coders table adds **Uncoded** per coder: the
+  number with a ± icon, either opening a popover (`coders/UncodedCell.tsx`)
+  that sets it, from 0 to the most the max coders per unit allows, with
+  **Remove all** and **Max (n)** beside it and why one is off (no uncoded
+  units; every unit the coder lacks has the max coders), and
   the bar **Distribute units over the selected coders (all)**: the Units
   page's dialog for those coders (divide evenly or fewest uncoded first,
-  never beyond the coders per unit), saved at once and off while the page
+  "up to N coders per unit (setup)"), saved at once and off while the page
   has unsaved changes; and **Import assignments…**
   (`coders/ImportAssignmentsDialog.tsx`, `admin/importAssignments.ts`: a
   CSV with `id`, `email`, optionally `order`; `POST
   /study/:id/coders/assignments`; unknown addresses offered as new coders
-  with `AddUnknownCoders`). The + and − changes are a draft in the page (`coders/useAssignDraft.ts`; plain
+  with `AddUnknownCoders`). The **Uncoded** changes are a draft in the page (`coders/useAssignDraft.ts`; plain
   functions in `admin/teamUnits.ts` over contracts `Assignment`), shown
   coloured with +n/−n under the number and in the table; **Save** sends
   them in one request (`POST /study/:id/coders/assign`), **Revert**
@@ -1516,7 +1531,7 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `maxUnits`; **Use the default** clears it).
   A notice says how many units no coder has, deployed and in the draft
   (`UnassignedNotice.tsx`, also on Units and Deploy, there with **Open
-  Coders**): "Assign them to coders (+ in the coders table), then deploy
+  Coders**): "Assign them to coders (Uncoded in the coders table), then deploy
   the units."
   **Sessions…** opens a dialog with the coder's sessions (`listSessions`
   with `coder`, newest first, a page at a time): per session the link, started, last active, answers,

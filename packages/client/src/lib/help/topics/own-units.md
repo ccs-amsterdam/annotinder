@@ -12,8 +12,9 @@ for reliability.
 
 1. **A team**: when you make the study, choose **A team** as who the
    coders are: they sign in, and you add them yourself.
-2. **I assign them**: on **Coders**, **How are units assigned to
-   coders?** starts at **I assign them** for a team.
+2. **I assign them**: on **Coders**, **Set up** → **How are units
+   assigned to coders?** → **I assign them**, with **Max coders per unit**
+   (1 means no overlap between coders).
 3. **The coder set**: names the coder(s) of each unit. Uploaded with
    your units (a `coder_set` column such as `{"anna@uni.nl": null}`, see
    [Set columns](uploading-units.md#set-columns)), made from a column of
@@ -24,10 +25,9 @@ for reliability.
      name, a coder gets the name of their login the first time they sign
      in. Each gets a random coder id (see
      [The Coders page](coders-and-progress.md#the-coders-page)).
-   - **Coders per unit**: 1 means no overlap between coders.
    - **Distribute units over the selected coders (all)**, **Divide
-     evenly**: every unit gets its coders. Or **+** in a coder's row for
-     a number of units, then **Save**.
+     evenly**: every unit gets its coders. Or set a coder's **Uncoded**
+     number in their row, then **Save**.
    - Or **Import assignments…**: a CSV file with `id`, `email` and
      optionally `order`.
 4. **Deploy**. Deploying is refused while a coder in the coder set has no
@@ -70,9 +70,10 @@ Units everyone codes are spread throughout each coder's units by default (see
 
 ## More coders later
 
-**Add coders** on **Coders**, then give them units: **+** in their row,
-or **Distribute units over the selected coders** with them selected (to
-give them units others haven't coded, first take those away with **−**).
+**Add coders** on **Coders**, then give them units: **Uncoded** in their
+row, or **Distribute units over the selected coders** with them selected
+(to give them units others haven't coded, first take those away:
+**Remove all** in the others' **Uncoded**).
 **Save** and deploy; then send the new coders the link. Units a coder
 already coded stay theirs. A coder who isn't in the coder set can't start
 a session.

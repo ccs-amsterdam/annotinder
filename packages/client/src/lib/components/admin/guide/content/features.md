@@ -29,7 +29,7 @@ With **End here** in **Only for some coders**, the session ends there for those 
 A panel adds values to the link, such as the participant's id: `?pid=123`.
 
 - Add them as **URL parameters** on **Start**: here `pid`.
-- Use them as `$session.pid`: here in the link of **End here** back to the panel.
+- Use them like answers, as `$var.pid.value`: here in the link of **End here** back to the panel.
 - They are in the data, with each session.
 
 ## Random groups {#experiment}

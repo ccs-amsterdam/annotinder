@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { urlParamKey, type DesignIssue, type SessionItem, type UrlParam } from "@annotinder/contracts";
 import { Input } from "@/components/ui/input";
@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../help/HelpButton";
 import { IssueList } from "./IssueList";
 import { issuesAt } from "./issues";
-import { useSessionTab } from "./session/sessionTab";
+import { hasUrlParams, useSessionTab } from "./session/sessionTab";
 import { DisplaySettings } from "./session/DisplaySettings";
 import { withOptional, withOptionals, withUrlParams } from "../../design/itemSettings";
 import { selectClass } from "@/components/ui/select-class";
@@ -15,33 +15,39 @@ const labelClass = "flex flex-col gap-1 text-xs font-semibold";
 
 /**
  * One part of the design's Study entry (docs/architecture.md §6), the one
- * opened from the buttons above the tree: the URL parameters (values a link carries, e.g.
- * from a panel: `$session.<name>`; in a crowd, `crowd`, also coder details) or the display. The public title is
- * edited above the tree, the normal end in its "At the end" row.
+ * opened from the buttons above the tree: a crowd's URL parameters (values a
+ * link carries, e.g. from a panel: design variables `$var.<name>`, or coder
+ * details) or the display. The public title is edited above the tree, the
+ * normal end in its "At the end" row.
  */
 export function SessionItemForm({
   item,
   issues,
-  crowd = false,
+  team = false,
   onChange,
 }: {
   item: SessionItem;
   issues: DesignIssue[];
-  crowd?: boolean;
+  /** A team's study: no URL parameters. */
+  team?: boolean;
   onChange: (item: SessionItem) => void;
 }) {
-  const [tab] = useSessionTab();
+  const [tab, setTab] = useSessionTab();
+  const withParams = hasUrlParams(item, team);
+  // A team's design has no URL parameters to show: its display instead
+  useEffect(() => {
+    if (!withParams && tab === "urlParams") setTab("display");
+  }, [withParams, tab, setTab]);
   const setDisplay = (display: NonNullable<SessionItem["display"]>) =>
     onChange(withOptional(item, "display", Object.keys(display).length > 0 ? display : undefined));
   return (
     <div className="flex flex-col gap-4">
-      {tab === "display" ? (
+      {tab === "display" || !withParams ? (
         <DisplaySettings display={item.display} onChange={(display) => setDisplay(display)} />
       ) : (
         <UrlParamsSettings
           params={item.urlParams ?? []}
           issues={issuesAt(issues, "urlParams")}
-          crowd={crowd}
           onChange={(params) => onChange(withUrlParams(item, params))}
         />
       )}
@@ -54,12 +60,10 @@ export function SessionItemForm({
 function UrlParamsSettings({
   params,
   issues,
-  crowd,
   onChange,
 }: {
   params: UrlParam[];
   issues: DesignIssue[];
-  crowd: boolean;
   onChange: (params: UrlParam[]) => void;
 }) {
   const add = () => {
@@ -69,9 +73,9 @@ function UrlParamsSettings({
   };
   return (
     <section className="flex flex-col gap-2">
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        Values a link carries, added by whoever shares it (e.g. <span className="font-mono">?wave=2</span>, or a
-        panel&apos;s study id). Use them as <span className="font-mono">$session.name</span> in conditions and texts.
+      <p className="text-xs text-muted-foreground">
+        Values added to the link, such as <span className="font-mono">?wave=2</span> or a panel&apos;s id. In the
+        design, use them like answers: <span className="font-mono">$var.wave.value</span>.{" "}
         <HelpButton label="About URL parameters">
           A parameter without a default is required: a link without it doesn&apos;t start. Built in:{" "}
           <span className="font-mono">$session.source</span> (the optional <span className="font-mono">?source=</span>{" "}
@@ -80,14 +84,13 @@ function UrlParamsSettings({
           <span className="font-mono">$session.participant_id</span> (a panel&apos;s id from the link),{" "}
           <span className="font-mono">$session.email</span> and <span className="font-mono">$session.pseudo_id</span>{" "}
           (their pseudo-ID).
-        </HelpButton>
+        </HelpButton>{" "}
         <HelpButton topic="session-parameters" label="Help: URL parameters" />
       </p>
       {params.map((param, i) => (
         <ParamEditor
           key={i}
           param={param}
-          crowd={crowd}
           issues={issuesAt(issues, i)}
           onChange={(next) => onChange(params.map((p, j) => (j === i ? next : p)))}
           onRemove={() => onChange(params.filter((_, j) => j !== i))}
@@ -105,13 +108,11 @@ type ValuesKind = "any" | "list" | "pattern";
 /** One URL parameter: its name, URL key, values (any, a list or a pattern), default, and what it is (`UseChoice`). */
 function ParamEditor({
   param,
-  crowd,
   issues,
   onChange,
   onRemove,
 }: {
   param: UrlParam;
-  crowd: boolean;
   issues: DesignIssue[];
   onChange: (param: UrlParam) => void;
   onRemove: () => void;
@@ -199,9 +200,7 @@ function ParamEditor({
             : "Used when the link has none."}
         </span>
       </div>
-      {(crowd || param.coderDetail) && (
-        <UseChoice detail={param.coderDetail} onChange={(coderDetail) => update({ coderDetail })} />
-      )}
+      <UseChoice detail={param.coderDetail} onChange={(coderDetail) => update({ coderDetail })} />
       <label className={labelClass}>
         Description (optional)
         <Input
@@ -216,9 +215,9 @@ function ParamEditor({
 }
 
 /**
- * A crowd's URL parameter: a design value (`$session.<name>`) or a coder
- * detail, kept with the coder and not usable in the design; a coder detail
- * with "personal data" is shown only to who may see coders' personal data.
+ * A URL parameter: a design variable (`$var.<name>`) or a coder detail,
+ * kept with the coder and not usable in the design; a coder detail with
+ * "personal data" is shown only to who may see coders' personal data.
  */
 function UseChoice({
   detail,
@@ -236,7 +235,7 @@ function UseChoice({
           value={detail ? "detail" : "design"}
           onChange={(e) => onChange(e.target.value === "detail" ? { personalData: true } : undefined)}
         >
-          <option value="design">A design value ($session)</option>
+          <option value="design">A design variable ($var)</option>
           <option value="detail">A coder detail</option>
         </select>
       </label>

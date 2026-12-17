@@ -126,7 +126,7 @@ function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkRespo
       </td>
       <td className="p-2 tabular-nums">{link.uses}</td>
       <td className="p-2">
-        <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[status]}`}>{status}</span>
+        <LinkStatusBadge link={link} />
       </td>
       <td className="p-2 whitespace-nowrap text-muted-foreground">{formatWhen(link.created)}</td>
       <td className="p-2 text-right">
@@ -137,8 +137,14 @@ function LinkRow({ client, link, url }: { client: ResearcherApi; link: LinkRespo
   );
 }
 
+/** A link's status: open, revoked or retired. */
+export function LinkStatusBadge({ link }: { link: LinkResponse }) {
+  const status = statusOf(link);
+  return <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[status]}`}>{status}</span>;
+}
+
 /** Copies a link, and says so for a moment. */
-function CopyLink({ link, disabled }: { link: string; disabled: boolean }) {
+export function CopyLink({ link, disabled }: { link: string; disabled: boolean }) {
   const { copied, copy } = useCopied();
   return (
     <button

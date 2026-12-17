@@ -33,9 +33,13 @@ test("anyone with the link can join a team, once the researchers allow it", asyn
   await eve.goto(link);
   await expect(eve.getByText("This email address has no access to this study")).toBeVisible();
 
-  await page.goto(`/research/studies/${study.id}/settings`);
-  await page.getByLabel("Anyone with the link can join").check();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  // The Coders page's setup: anyone with the link can join
+  await page.goto(`/research/studies/${study.id}/coders`);
+  await page.getByRole("button", { name: /^(Set up|Change setup)$/ }).click();
+  const setup = page.getByRole("dialog", { name: "Set up the coders" });
+  await setup.getByRole("radio", { name: "Anyone with the link" }).check();
+  await setup.getByRole("radio", { name: "I assign them" }).check();
+  await setup.getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(async () => (await api<{ selfSignUp: unknown }>(request, "GET", `/study/${study.id}`)).selfSignUp)
     .toEqual({

@@ -2,12 +2,15 @@
 title: URL parameters
 section: Coders
 order: 2
-summary: Values a link carries in its URL - a distribution channel, a wave, a panel's ids - available in the design as $session values.
+summary: Values a crowd's link carries in its URL - a distribution channel, a wave, a panel's ids - available in the design as $var values.
 ---
 
-A **URL parameter** is a value added to a study's link: `?wave=2`,
-`?school=north`, or ids a panel fills in. The design uses it as
-`$session.<name>` in conditions, texts and return links. Values are stored
+A **URL parameter** is a value added to a crowd's link: `?wave=2`,
+`?school=north`, or ids a panel fills in. The design uses it like an
+answer: `$var.<name>.value` (and with a list of values `.label`) in
+conditions, texts and return links. Its name can't be a question's or
+Random groups' name. A team's study has no URL parameters: its coders
+sign in. Values are stored
 when the session starts (coders can come back without them) and are in
 `sessions.csv` as `session.<name>`.
 
@@ -17,12 +20,12 @@ Click **URL parameters** above the item tree → **+ URL parameter**:
 
 | Setting           | What it is                                                                                         |
 | ----------------- | -------------------------------------------------------------------------------------------------- |
-| **Name**          | the name in the design: `$session.<name>`                                                          |
+| **Name**          | the name in the design: `$var.<name>`                                                              |
 | **In the URL as** | the key in the link, e.g. `STUDY_ID` (default: the name)                                           |
 | **Values**        | **Any value** (up to 256 characters), **From a list**, or **Matching a pattern** (e.g. `[0-9]{6}`) |
 | **Default**       | used when the link has none; without one it is required                                            |
 | **Description**   | a note for you and colleagues                                                                      |
-| **Use**           | in a crowd: **A design value ($session)**, or **A coder detail** (see [below](#coder-details))     |
+| **Use**           | **A design variable ($var)**, or **A coder detail** (see [below](#coder-details))                  |
 
 Four keys can't be used **In the URL as** (or as the name, when that is
 the key): `link`, `continue` and `login`, which are part of every study
@@ -40,13 +43,12 @@ doesn't fit) doesn't start. Copied links end in placeholders
 
 ## Coder details
 
-In a crowd, a URL parameter can be **a coder detail** instead of a design
-value: something about the coder that a panel passes on, such as an age
+A URL parameter can be **a coder detail** instead of a design
+variable: something about the coder that a panel passes on, such as an age
 group or a panel's own id. It is kept with the coder (the values of their
 first link), shown in **Edit…** on **Coders**, and in `coders.csv` as
-`detail.<name>`. The design can't use it: `$session.<name>` is an error
-in the editor, and deploying says so. A team's coders don't come by a
-link, so a team's study can't have coder details.
+`detail.<name>`. The design can't use it: `$var.<name>` is an error in
+the editor.
 
 **Personal data** (on by default) decides who sees it: with it, only who
 may see coders' personal data (an API key needs the `coders:details`
@@ -60,6 +62,8 @@ URL parameter**, e.g. one per school. These are the same links with the
 value filled in.
 
 ## Built-in values
+
+`$session` has only these:
 
 | Value                     | What it is                                                          |
 | ------------------------- | ------------------------------------------------------------------- |

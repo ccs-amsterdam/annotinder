@@ -1,20 +1,23 @@
 import { z } from "zod";
 import { SafeNameSchema } from "../common.js";
 import { urlPatternError } from "./urlPattern.js";
+import type { AnyVariableType } from "./variableTypes.js";
 
 // What a session starts with (docs/architecture.md §6-7): who the coders
-// are is the study's (contracts studyKind.ts), and the design's Study entry has the
-// URL parameters a link may carry (context such as a distribution channel,
-// or a panel's ids for its return link). They are `$session.<name>` values,
-// stored on the session when it starts; in a crowd, a parameter can be a
-// coder detail instead (`coderDetail`): stored on the coder, not usable in
-// the design.
+// are is the study's (contracts studyKind.ts), and a crowd's design has, in
+// its Study entry, the URL parameters a link may carry (context such as a
+// distribution channel, or a panel's ids for its return link). They are
+// design variables (`$var.<name>`, like questions and Random groups),
+// stored on the session when it starts; a parameter can be a coder detail
+// instead (`coderDetail`): stored on the coder, not usable in the design.
+// `$session.<name>` holds only the built-in values (`RESERVED_SESSION_NAMES`).
 
 /**
- * Session values that can't be declared: who the coder is (`coder`, their
+ * The `$session` values, built in: who the coder is (`coder`, their
  * random id; `coder_name`, a signed-in coder's name; `participant_id`, the
  * id from the link; `email`, the address the session signed in
  * with; `pseudo_id`, the coder's pseudo-ID), and the `source` URL parameter.
+ * No URL parameter can have these names.
  */
 export const RESERVED_SESSION_NAMES = [
   "coder",
@@ -49,8 +52,8 @@ export const UrlParamPatternSchema = z
   });
 
 /**
- * A URL parameter that is a coder detail (a crowd's only), not a design
- * value: stored on the coder when they first come, never `$session`.
+ * A URL parameter that is a coder detail, not a design variable: stored on
+ * the coder when they first come, never `$var`.
  * `personalData`: shown only to who may see coders' personal data (the
  * `coders:details` scope); otherwise to whoever sees the coders.
  */
@@ -58,13 +61,13 @@ export const UrlDetailSchema = z.strictObject({ personalData: z.boolean() });
 export type UrlDetail = z.infer<typeof UrlDetailSchema>;
 
 /**
- * A URL parameter (docs/architecture.md §7): added to the link as
+ * A crowd's URL parameter (docs/architecture.md §7): added to the link as
  * `?<param>=<value>` by whoever shares it (default key: the name), e.g. a
  * distribution channel or a panel's id for its return link. Required unless
  * it has a `default` or sets an experiment's condition (`conditionParams`:
  * a coder without a value is drawn). Its value may be any (up to 256 characters), match a
- * `pattern`, or be one of `values`. A design value (`$session.<name>`),
- * or a coder detail (`coderDetail`).
+ * `pattern`, or be one of `values`. A design variable (`$var.<name>`,
+ * `urlParamVariable`), or a coder detail (`coderDetail`).
  */
 export const UrlParamSchema = z
   .strictObject({
@@ -79,7 +82,7 @@ export const UrlParamSchema = z
     default: z.string().max(MAX_SESSION_VALUE).optional(),
     /** What it is, for the researcher. */
     description: z.string().max(500).optional(),
-    /** A coder detail instead of a design value (a crowd's). */
+    /** A coder detail instead of a design variable. */
     coderDetail: UrlDetailSchema.optional(),
   })
   .refine((p) => !(RESERVED_SESSION_NAMES as readonly string[]).includes(p.name), {
@@ -171,7 +174,7 @@ export type Display = z.infer<typeof DisplaySchema>;
 export const SessionItemSchema = z.strictObject({
   type: z.literal("session"),
   label: z.string().optional(),
-  /** The URL parameters a link may carry. */
+  /** The URL parameters a link may carry (a crowd's only). */
   urlParams: z.array(UrlParamSchema).max(20).optional(),
   /** The study's normal end: its message and redirect. */
   end: StudyEndSchema.optional(),
@@ -232,10 +235,17 @@ export function sessionItem(items: readonly unknown[]): SessionItem | null {
   return (found as SessionItem | undefined) ?? null;
 }
 
-/** The names `$session` has under a design: its URL parameters that are design values, and the built-in ones. */
-export function sessionNames(items: readonly unknown[]): string[] {
-  const named = (sessionItem(items)?.urlParams ?? []).filter((p) => !p?.coderDetail).map((p) => p?.name);
-  return [...RESERVED_SESSION_NAMES, ...named.filter((n): n is string => typeof n === "string")];
+/** The URL parameters of a design that are design variables (`$var.<name>`): not coder details. */
+export function variableParams(items: readonly unknown[]): UrlParam[] {
+  return (sessionItem(items)?.urlParams ?? []).filter((p) => typeof p?.name === "string" && !p.coderDetail);
+}
+
+/**
+ * A URL parameter as a design variable (`$var.<name>`): one value, with
+ * its listed values (and their labels) as options; any value is open text.
+ */
+export function urlParamVariable(param: Pick<UrlParam, "values">): AnyVariableType {
+  return param.values ? { type: "nominal", question: "", options: param.values } : { type: "text", question: "" };
 }
 
 /** The URL parameters of a design that are coder details (`coderDetail`), not design values. */

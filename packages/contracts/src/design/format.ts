@@ -26,9 +26,10 @@ import { z } from "zod";
  * check question names the column of its right answer, and a practice
  * question's message is a template (were the columns `answer_<question>`
  * and `feedback_<question>`). 12: sets are no unit fields (types `set`,
- * `test_set` and `group` go): every unit field is data.
+ * `test_set` and `group` go): every unit field is data. 13: URL parameters
+ * are design variables, `$var.<name>` (were `$session.<name>`).
  */
-export const DESIGN_FORMAT_VERSION = 12;
+export const DESIGN_FORMAT_VERSION = 13;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

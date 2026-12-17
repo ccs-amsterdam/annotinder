@@ -84,7 +84,7 @@ describe("format 1 designs", () => {
     ]);
     const [block] = upgraded.items as unknown as { children: { variable: { question: string } }[] }[];
     expect(block!.children[0]!.variable.question).toBe(
-      "$session.email_param_param $session.participant_id_param $session.participant_id $var.pseudonym_param.value",
+      "$var.email_param_param.value $var.participant_id_param.value $session.participant_id $var.pseudonym_param.value",
     );
     expect(block!.children[1]).toMatchObject({ name: "pseudonym_param", variable: { param: "email_param_param" } });
     // The result passes validation's name checks
@@ -399,7 +399,7 @@ describe("format 1 designs", () => {
           { type: "experiment", name: "arm", variable: { type: "experiment", stratify: ["session.pseudo_id"] } },
         ],
       };
-      const upgraded = upgradeDesign(design, 8);
+      const upgraded = upgradeDesign(design, 8, 9);
       expect(upgraded.session).toEqual({
         urlParams: [{ name: "pseudo_id_param", param: "pseudo_id" }, { name: "wave" }],
         end: { redirectUrl: "x?p=$session.pseudo_id_param" },
@@ -485,6 +485,56 @@ describe("format 1 designs", () => {
         ],
       });
       expect(upgradeDesign({ items: [] }, 11)).toEqual({ items: [] });
+    });
+  });
+
+  describe("format 12 to 13", () => {
+    it("reads URL parameters as design variables: $var.<name>.value, and balances within them by name", () => {
+      const design = {
+        session: {
+          urlParams: [{ name: "wave" }, { name: "age", coderDetail: { personalData: true } }],
+          end: { redirectUrl: "x?w=$session.wave&c=$session.coder" },
+        },
+        items: [
+          confirm("q", "Wave $session.wave::markdown, $session.wave_x, $session.age"),
+          {
+            type: "experiment",
+            name: "arm",
+            variable: { type: "experiment", draw: "balanced", stratify: ["session.wave", "session.source", "q"] },
+          },
+        ],
+      };
+      const upgraded = upgradeDesign(design, 12);
+      expect(upgraded.session.end).toEqual({ redirectUrl: "x?w=$var.wave.value&c=$session.coder" });
+      expect(upgraded.items).toEqual([
+        confirm("q", "Wave $var.wave.value::markdown, $session.wave_x, $session.age"),
+        {
+          type: "experiment",
+          name: "arm",
+          variable: { type: "experiment", draw: "balanced", stratify: ["wave", "session.source", "q"] },
+        },
+      ]);
+      expect(upgradeDesign({ items: design.items }, 12)).toEqual({ items: design.items });
+    });
+
+    it("renames a URL parameter named like an item, keeping its key in links", () => {
+      const design = {
+        session: { urlParams: [{ name: "Arm" }, { name: "arm_param" }] },
+        items: [
+          confirm("q", "$session.Arm"),
+          { type: "experiment", name: "arm", variable: { type: "experiment", draw: "balanced", param: "Arm" } },
+        ],
+      };
+      const upgraded = upgradeDesign(design, 12);
+      expect(upgraded.session.urlParams).toEqual([{ name: "Arm_param_param", param: "Arm" }, { name: "arm_param" }]);
+      expect(upgraded.items).toEqual([
+        confirm("q", "$var.Arm_param_param.value"),
+        {
+          type: "experiment",
+          name: "arm",
+          variable: { type: "experiment", draw: "balanced", param: "Arm_param_param" },
+        },
+      ]);
     });
   });
 });

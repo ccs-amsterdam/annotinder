@@ -841,10 +841,10 @@ deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
 
 **The design format.** A design version has a `formatVersion` (contracts
-`DESIGN_FORMAT_VERSION`, 12): what a write sends may say which format its
+`DESIGN_FORMAT_VERSION`, 13): what a write sends may say which format its
 design is in (left out: the current one; a newer one is refused).
-AnnoTinder 0.9 writes format 1, 0.10 format 2 and 0.11 format 12; formats
-3 to 11 come from development builds of 0.11. A design
+AnnoTinder 0.9 writes format 1, 0.10 format 2 and 0.11 format 13; formats
+3 to 12 come from development builds of 0.11. A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
 converted stored designs (where coders the researchers named kept their id, the name):
@@ -901,7 +901,14 @@ checked question names its right-answer column, `answer_<question>`, and
 a practice question gets the message `$unit.feedback_<question>`. The
 migration `0014_check_units` renames the units' `gold` test sets to
 `check`. A design of format 11 is converted too: its unit fields of type
-`set`, `test_set` and `group` go (sets are no unit fields).
+`set`, `test_set` and `group` go (sets are no unit fields). A design of
+format 12 is converted too: a URL parameter that isn't a coder detail is a
+design variable, so `$session.<name>` becomes `$var.<name>.value`, and an
+experiment's stratify `session.<name>` becomes `<name>`; a URL parameter
+whose name is also an item's (in any capitals) gets `_param` after its
+name, keeping its key in links (`param`). For stored studies the data
+step `0017_url_param_variables` moves the sessions' values to the new
+name, and the return links read `$var.<name>.value`.
 
 **Stop items.** A unit loop's `children` can hold `stop` items (directly,
 not in a branch): `{ type: "stop", reason, when, scope? }`. `reason` (up
@@ -1476,12 +1483,14 @@ server hashes each id as given).
 ### getDistribution
 
 `GET /study/:studyId/distribution` → `DistributionResponseSchema`: `{ draft,
-deployed }`, which units coders get (contracts
+deployed, setUp }`, which units coders get (contracts
 [`distribution.ts`](../../packages/contracts/src/distribution.ts),
 `docs/architecture.md` §6.3): the draft, which the next deploy applies,
 and the deployed one (null: not deployed). READ, scope `studies:read`. A
-study that never saved one has its kind's default as its draft: a team
-`{ mode: "own" }`, a crowd `{ mode: "all" }`.
+study that never saved one (`setUp` false: the Coders page isn't set up)
+has its kind's default as its draft: a team `{ mode: "own" }`, a crowd
+`{ mode: "all" }`; deploying it applies that default, with the warning
+`coders_not_set_up`.
 
 ### putDistribution
 
@@ -1555,8 +1564,8 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    (`no_coder_set` for a set per coder without sets,
    and warn of `coders_without_account`, a team's coders without a login,
    `groups_unknown` for a design that reads coders' groups in group sets
-   the units don't have, `groups_in_team` for group sets in a team, `coder_details_in_team` for URL
-   parameters that are coder details in a team;
+   the units don't have, `groups_in_team` for group sets in a team;
+   and warn of `coders_not_set_up` while the draft distribution was never saved;
    `shared/deployChecks.ts`
    `assignmentChecks`). Refused: 400 `deploy_invalid` with the errors as
    `deployIssues` (see [Deploy issues](#deploy-issues));
@@ -1599,7 +1608,7 @@ many), never coders' names, email addresses or participant ids, the
 researcher's unit ids or unit data. `deployIssueText` writes an issue as plain text; a refused
 deploy's `error` is its errors' texts. Codes: `design_invalid`,
 `undeclared_fields`, `field_type_unfit`, `no_coder_set`, `distribution_invalid`, `coders_without_account`,
-`groups_unknown`, `groups_in_team`, `coder_details_in_team`, `loop_part_empty`, `part_not_shown`,
+`groups_unknown`, `groups_in_team`, `coders_not_set_up`, `loop_part_empty`, `part_not_shown`,
 `units_unassigned`, `test_units_missing`, `answer_keys_unfit`,
 `answer_keys_missing`, `answers_shown`, `loop_removed`, `loop_reopens`, `redirect_unset`,
 `participant_id_unset`.

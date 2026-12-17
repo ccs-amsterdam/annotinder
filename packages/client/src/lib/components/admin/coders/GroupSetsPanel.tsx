@@ -1,7 +1,14 @@
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import type { GroupBalance, SetGroupResponse, StudyResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useCodersQuery, useStudyQuery, useUpdateStudyMutation } from "../../../admin/queries";
+import {
+  useCodersQuery,
+  useDeleteSetGroupMutation,
+  useStudyQuery,
+  useUpdateStudyMutation,
+} from "../../../admin/queries";
+import { useConfirm } from "../../../hooks/useConfirm";
 import { HelpButton } from "../../../help/HelpButton";
 import { Button } from "@/components/ui/button";
 import { selectClass } from "@/components/ui/select-class";
@@ -20,7 +27,8 @@ export interface GroupFilter {
 /**
  * A crowd's group sets on the Coders page: each with its groups, how many
  * units and coders each has (as the Units page shows them; a dropdown when
- * there are many). Clicking a group filters the coders table. Below, the
+ * there are many). Clicking a group filters the coders table; a group set
+ * can be deleted (the server refuses while the design reads it). Below, the
  * (Re)assign groups dialog and, with several group sets, how coders are
  * balanced over them.
  */
@@ -40,12 +48,13 @@ export function GroupSetsPanel({
   const coders = useCodersQuery(client).data?.coders ?? [];
   const study = useStudyQuery(client).data;
   const [assigning, setAssigning] = useState(false);
+  const remove = useDeleteGroupSet(client, filter, onFilter);
   const codersIn = (set: string, group: string) => coders.filter((c) => c.groups[set] === group).length;
   /** A group's units and coders, in words. */
   const label = (set: string, group: SetGroupResponse["sets"][number]) =>
     `${group.name}: ${count(group.unitIds.length, "unit")}, ${count(codersIn(set, group.name), "coder")}`;
   return (
-    <div className="flex flex-col gap-2 pl-6">
+    <div className="flex flex-col gap-2">
       {groupSets.length === 0 && (
         <p className="text-xs text-muted-foreground">No groups yet: assign them to the units.</p>
       )}
@@ -89,8 +98,19 @@ export function GroupSetsPanel({
               })}
             </div>
           )}
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            title={`Delete group set ${g.name}`}
+            aria-label={`Delete group set ${g.name}`}
+            disabled={remove.isPending}
+            onClick={() => void remove.ask(g)}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
         </div>
       ))}
+      {remove.error && <p className="text-xs text-destructive">{remove.error}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" onClick={() => setAssigning(true)}>
           {groupSets.length > 0 ? "Reassign groups…" : "Assign groups…"}
@@ -114,6 +134,30 @@ export function GroupSetsPanel({
       )}
     </div>
   );
+}
+
+/**
+ * Deleting a group set and its groups, after asking: a draft change,
+ * which deploying applies. A filter on it goes.
+ */
+function useDeleteGroupSet(
+  client: ResearcherApi,
+  filter: GroupFilter | null,
+  onFilter: (filter: GroupFilter | null) => void,
+) {
+  const mutation = useDeleteSetGroupMutation(client);
+  const confirm = useConfirm();
+  const ask = async (set: SetGroupResponse) => {
+    const yes = await confirm({
+      title: `Delete group set ${set.name}?`,
+      text: `Its ${count(set.sets.length, "group")} go; the units stay. Deploying applies it.`,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!yes) return;
+    mutation.mutate(set.name, { onSuccess: () => filter?.set === set.name && onFilter(null) });
+  };
+  return { ask, isPending: mutation.isPending, error: mutation.isError ? mutation.error.message : null };
 }
 
 /** With several group sets: whether coders are balanced over each group set, or over the combinations of groups. */

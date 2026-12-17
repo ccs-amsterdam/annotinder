@@ -144,7 +144,7 @@ export function sortCoders(
   });
 }
 
-const DIVIDE = "Assign them to coders (+ in the coders table), then deploy the units.";
+const DIVIDE = "Assign them to coders (Uncoded in the coders table), then deploy the units.";
 
 /**
  * What to say about units in no coder's set, and what to do about it; null

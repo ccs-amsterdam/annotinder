@@ -8,7 +8,8 @@ import { coderGroups } from "../groups.js";
 // (docs/client.md "References and conditions"). The name says the shape:
 //
 //   $unit.<field>                       a unit data column (inside a unit loop)
-//   $var.<q>.value / .label             one answer (null when unanswered)
+//   $var.<q>.value / .label             one answer (null when unanswered); also a
+//                                       Random groups' condition and a URL parameter's value
 //   $var.<q>.values / .labels           several answers ([] when unanswered)
 //   $var.<q>.texts                      the selected texts (span questions)
 //   $var.<q>.items.<item>.value/.label  one item of a scale
@@ -16,8 +17,7 @@ import { coderGroups } from "../groups.js";
 //   $var.<q>.answered                   true if answered and not skipped
 //   $var.<q>.is("x"), .gte(3), ...      helper methods (HELPER_METHODS)
 //   $session.<name>                     who the coder is (`coder`, `coder_name`,
-//                                       `participant_id`, `email`, `pseudo_id`), `source`, the
-//                                       URL parameters the design declares
+//                                       `participant_id`, `email`, `pseudo_id`), `source`
 //   $coder.groups.<set>.value / .label  the coder's group in a group set (null before
 //                                       their first unit block); .is("a"), .isAny(...)
 //
@@ -793,7 +793,7 @@ export interface VarScopeEntry {
 export interface ReferenceScope {
   $unit: Record<string, unknown>;
   $var: Record<string, VarScopeEntry>;
-  /** The session's values (`$session.<name>`): who the coder is, `source` and the URL parameters. */
+  /** The session's values (`$session.<name>`): who the coder is and `source`. */
   $session?: Record<string, string>;
   /** The coder's groups (`$coder.groups.<set>`), each as one answer: its value and label are the group's name. */
   $coder?: { groups: Record<string, VarScopeEntry> };

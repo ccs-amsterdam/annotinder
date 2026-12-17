@@ -64,6 +64,7 @@ const PAGES: Record<TabId, (props: StudyPageProps) => ReactNode> = {
       client={client}
       onOpenUnits={() => goTo("Units")}
       onOpenSettings={() => goTo("Settings")}
+      onOpenLinks={() => goTo("Links")}
       unsaved={unsaved}
     />
   ),

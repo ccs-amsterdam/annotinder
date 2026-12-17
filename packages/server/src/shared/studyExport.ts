@@ -636,11 +636,14 @@ function checkDesigns(current: Rows): void {
       Pick<DesignVersionRow, "items" | "session" | "units" | "public"> | undefined;
     // A deployment without its design version: `checkReferences` refuses it
     if (!deployed) continue;
-    const participantParam = storedParticipantParam(study.participant_param);
+    const who = {
+      kind: StudyKindSchema.safeParse(study.kind).data,
+      participantParam: storedParticipantParam(study.participant_param),
+    };
     const items = designVersionItems(deployed);
-    const errors = designErrors(items, participantParam);
+    const errors = designErrors(items, who);
     const undeclared = undeclaredFields(items, designVersionUnits(deployed).fields);
-    if (errors.length > 0 || !itemsValid(items, participantParam) || undeclared.length > 0)
+    if (errors.length > 0 || !itemsValid(items, who) || undeclared.length > 0)
       throw invalid("The deployed design in this study export has issues: it can't be imported", [
         ...issuesOf(errors),
         ...undeclared.map((field) => ({

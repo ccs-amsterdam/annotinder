@@ -93,11 +93,15 @@ test("the coders show; assigning units adds them to coders, keeping the test uni
 
   await page.goto(`/research/studies/${study.id}/coders`);
 
-  // Two coders per unit: each unit can take one more coder
-  const panel = page.getByRole("region", { name: "Assigned units" });
-  await panel.getByRole("spinbutton", { name: "Coders per unit" }).fill("2");
-  await panel.getByRole("button", { name: "Save" }).click();
-  await expect(panel.getByRole("button", { name: "Save" })).toHaveCount(0);
+  // The setup: the coders I add, assigned by me, at most two coders per unit: each unit can take one more coder
+  await page.getByRole("button", { name: "Set up", exact: true }).click();
+  const setup = page.getByRole("dialog", { name: "Set up the coders" });
+  await setup.getByRole("radio", { name: "The coders I add" }).check();
+  await setup.getByRole("radio", { name: "I assign them" }).check();
+  await setup.getByRole("spinbutton", { name: "Max coders per unit" }).fill("2");
+  await setup.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(setup).toBeHidden();
+  await expect(page.getByText("Max coders per unit")).toBeVisible();
   // Distributed over all coders, in the Units page's dialog
   await page.getByRole("button", { name: "Distribute units over the selected coders (all)" }).click();
   const distribute = page.getByRole("dialog", { name: "Distribute units over coders" });
@@ -295,10 +299,12 @@ test("taking units away keeps the units coders already coded", async ({ page, re
     .toBe(1);
 
   await page.goto(`/research/studies/${study.id}/coders`);
-  // Anna has no uncoded unit to take away; bob's goes back
-  await expect(page.getByRole("button", { name: "Take units from anna" })).toBeDisabled();
-  await page.getByRole("button", { name: "Take units from bob" }).click();
-  await page.getByRole("dialog", { name: "Take units from bob" }).getByRole("button", { name: "Take away 1" }).click();
+  // Anna has no uncoded unit to take away (nor a unit to add); bob's goes back
+  await expect(page.getByRole("button", { name: "Change the units of anna" })).toBeDisabled();
+  await page.getByRole("button", { name: "Change the units of bob" }).click();
+  const bobs = page.getByRole("dialog", { name: "Change the units of bob" });
+  await bobs.getByRole("button", { name: "Remove all" }).click();
+  await bobs.getByRole("button", { name: "Set to 0" }).click();
   const unsaved = page.getByRole("status").filter({ hasText: "Changes for 1 coder, not saved" });
   await unsaved.getByRole("button", { name: "Save" }).click();
   await expect(unsaved).toHaveCount(0);
@@ -323,9 +329,12 @@ test("a team gets units by set at first; a crowd can't: its two ways are all uni
   const team = await api<StudyResponse>(request, "POST", "/study", { name: "A team", kind: "team" });
   await api(request, "POST", `/study/${team.id}/units`, { units: [{ externalId: "u1", data: { text: "A text" } }] });
   await page.goto(`/research/studies/${team.id}/coders`);
-  const teamWays = page.getByRole("radiogroup", { name: "How are units assigned to coders?" });
-  await expect(teamWays.getByRole("radio", { name: "I assign them" })).toBeChecked();
+  await expect(page.getByText("Choose who can join and how units are assigned to coders.")).toBeVisible();
   await expect(page.getByRole("region", { name: "Assigned units" })).toBeVisible();
+  await page.getByRole("button", { name: "Set up", exact: true }).click();
+  const teamWays = page.getByRole("radiogroup", { name: "How are units assigned to coders?" });
+  await expect(teamWays.getByRole("radio", { name: "I assign them" })).not.toBeChecked();
+  await page.keyboard.press("Escape");
 
   const crowd = await api<StudyResponse>(request, "POST", "/study", { name: "A crowd" });
   const refused = await request.fetch(`/api/study/${crowd.id}/distribution`, {
@@ -335,8 +344,9 @@ test("a team gets units by set at first; a crowd can't: its two ways are all uni
   });
   expect(refused.status()).toBe(400);
   await page.goto(`/research/studies/${crowd.id}/coders`);
+  await page.getByRole("button", { name: "Set up", exact: true }).click();
   const ways = page.getByRole("radiogroup", { name: "How are units divided?" });
-  await expect(ways.getByRole("radio", { name: "Everyone codes all units" })).toBeChecked();
+  await expect(ways.getByRole("radio", { name: "Everyone codes all units" })).toBeVisible();
   await expect(ways.getByRole("radio", { name: "I assign them" })).toHaveCount(0);
 });
 
@@ -444,9 +454,9 @@ test("the Coders page: adding coders from a list, their units deployed and in th
   await page.getByRole("button", { name: "Coder", exact: true }).click();
   await expect(page.getByRole("table", { name: "Coders", exact: true }).getByRole("row").nth(1)).toContainText("anna");
 
-  // Who the coders are, in a line; the way: I assign them
+  // Who the coders are, in a line; the way (not set up yet): I assign them, the table of assigned units
   await expect(page.getByText(/Coders: a team: coders sign in ·/)).toBeVisible();
-  await expect(page.getByRole("radio", { name: "I assign them" })).toBeChecked();
+  await expect(page.getByRole("region", { name: "Assigned units" })).toBeVisible();
 
   // Adding coders: one per line, with what was read before saving
   await page.getByRole("button", { name: "Add coders" }).click();

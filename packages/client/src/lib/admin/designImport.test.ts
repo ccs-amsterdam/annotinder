@@ -51,7 +51,7 @@ describe("a new study from a design file", () => {
     expect(recipe).toMatchObject({ participantParam: { param: "PID" } });
     expect(recipe.design.session).toEqual({
       urlParams: [{ name: "email_param", param: "email" }],
-      end: { redirectUrl: "https://p.example/?id=$session.participant_id&m=$session.email_param" },
+      end: { redirectUrl: "https://p.example/?id=$session.participant_id&m=$var.email_param.value" },
     });
     expect(RecipeSchema.safeParse({ ...recipe, kind }).success).toBe(true);
   });

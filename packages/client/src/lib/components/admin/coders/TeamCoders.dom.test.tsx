@@ -28,12 +28,13 @@ function page(distribution: Distribution = { mode: "own" }, coders: CoderRespons
       client={client}
       onOpenUnits={() => {}}
       onOpenSettings={() => {}}
+      onOpenLinks={() => {}}
       unsaved={{ onDirtyChange, registerSave: () => {} }}
     />,
     [
       [STUDY_KEY, study()],
       [[...STUDY_KEY, "coders"], { coders, unassigned: { live: null, draft: 2 } }],
-      [[...STUDY_KEY, "coders", "distribution"], { draft: distribution, deployed: null }],
+      [[...STUDY_KEY, "coders", "distribution"], { draft: distribution, deployed: null, setUp: true }],
       [[...STUDY_KEY, "coders", "units"], { coders: [{ coder: "a1", coded: [1], served: [] }] }],
       [[...STUDY_KEY, "units"], [1, 2, 3, 4].map((id) => ({ id }))],
       [
@@ -61,12 +62,18 @@ describe("I assign them", () => {
   it("adds units to a coder in a draft: the change shows, Save sends it, and the page reports it as unsaved", async () => {
     const { assignCoderUnits, onDirtyChange } = page();
     // Anna has no uncoded unit she could lose but unit 2; bob can get the two unassigned ones
-    fireEvent.click(button("Add units to Bob"));
-    const popover = within(await screen.findByRole("dialog", { name: "Add units to Bob" }));
-    fireEvent.click(popover.getByRole("button", { name: "All (2)" }));
-    fireEvent.click(popover.getByRole("button", { name: "Add 2" }));
+    fireEvent.click(button("Change the units of Bob"));
+    const popover = within(await screen.findByRole("dialog", { name: "Change the units of Bob" }));
+    expect(popover.getByText("From 0 to 2. No uncoded units to remove.")).toBeTruthy();
+    expect(popover.getByRole<HTMLButtonElement>("button", { name: "Remove all" }).disabled).toBe(true);
+    fireEvent.click(popover.getByRole("button", { name: "Max (2)" }));
+    fireEvent.click(popover.getByRole("button", { name: "Set to 2" }));
     await waitFor(() => expect(within(row("Bob")).getByText("+2")).toBeTruthy());
-    expect(button("Add units to Bob").disabled).toBe(true);
+    fireEvent.click(button("Change the units of Bob"));
+    const again = within(await screen.findByRole("dialog", { name: "Change the units of Bob" }));
+    expect(again.getByRole<HTMLButtonElement>("button", { name: "Max (2)" }).disabled).toBe(true);
+    expect(again.getByText(/Every unit has 1 coder: raise the max in the setup/)).toBeTruthy();
+    fireEvent.keyDown(again.getByLabelText("Uncoded units"), { key: "Escape" });
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     // The way can't change while there are changes
     expect(screen.getByText("Save or revert the changes below first.")).toBeTruthy();
@@ -74,13 +81,13 @@ describe("I assign them", () => {
     await waitFor(() => expect(assignCoderUnits).toHaveBeenCalledWith({ changes: [{ coder: "b2", units: 2 }] }));
   });
 
-  it("takes uncoded units away, and Revert forgets the changes", async () => {
+  it("removes uncoded units, and Revert forgets the changes", async () => {
     page();
-    fireEvent.click(button("Take units from Anna"));
-    const popover = within(await screen.findByRole("dialog", { name: "Take units from Anna" }));
-    fireEvent.click(popover.getByRole("button", { name: "Take away 1" }));
+    fireEvent.click(button("Change the units of Anna"));
+    const popover = within(await screen.findByRole("dialog", { name: "Change the units of Anna" }));
+    fireEvent.click(popover.getByRole("button", { name: "Remove all" }));
+    fireEvent.click(popover.getByRole("button", { name: "Set to 0" }));
     await waitFor(() => expect(within(row("Anna")).getByText("−1")).toBeTruthy());
-    expect(button("Take units from Anna").disabled).toBe(true);
     fireEvent.click(button("Revert"));
     await waitFor(() => expect(within(row("Anna")).queryByText("−1")).toBeNull());
   });

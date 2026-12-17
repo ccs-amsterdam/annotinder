@@ -47,7 +47,7 @@ over and over.
 
 For more values (a study id, a session id), add
 [URL parameters](session-parameters.md): a name (`study`) and **In the URL
-as** (`STUDY_ID`). Use them as `$session.study` in texts, conditions and
+as** (`STUDY_ID`). Use them as `$var.study.value` in texts, conditions and
 return links. A link missing a required value doesn't start and says
 which, so a broken link shows in your first test.
 
