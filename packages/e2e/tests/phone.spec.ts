@@ -8,6 +8,7 @@ import {
   coders,
   deployDesign,
   fromExample,
+  openAndJoin,
   question,
   signIn,
   studyLink,
@@ -225,7 +226,7 @@ test("on a phone, a coder signs in and codes their units", async ({ request, bro
   });
   const page = await phone(browser);
   await signIn(page, "bob");
-  await page.goto(await studyLink(request, study));
+  await openAndJoin(page, await studyLink(request, study));
   await question(page, "Seen it?");
   await expect(page.getByText(/Signed in as bob@example\.org \(1 unit\)/)).toBeVisible();
   await fitsWidth(page);

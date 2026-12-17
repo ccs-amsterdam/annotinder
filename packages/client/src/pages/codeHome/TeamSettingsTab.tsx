@@ -19,13 +19,19 @@ export function TeamSettingsTab({ team }: { team: Team }) {
   );
 }
 
+/** Who may see the coder's details; the choice shows at once, while it is saved. */
 function DetailsShownField({ value, onChange }: { value: DetailsShown; onChange: (value: DetailsShown) => void }) {
+  const [chosen, setChosen] = useState(value);
+  const choose = (next: DetailsShown) => {
+    setChosen(next);
+    onChange(next);
+  };
   return (
     <fieldset className="flex flex-col gap-1.5">
       <legend className="mb-1 font-medium">Researchers I&apos;ve worked with can see my name and address</legend>
       {CHOICES.map((c) => (
         <label key={c.value} className="flex items-center gap-2">
-          <input type="radio" name="details-shown" checked={value === c.value} onChange={() => onChange(c.value)} />
+          <input type="radio" name="details-shown" checked={chosen === c.value} onChange={() => choose(c.value)} />
           {c.label}
         </label>
       ))}

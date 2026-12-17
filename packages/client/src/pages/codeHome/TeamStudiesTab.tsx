@@ -8,13 +8,16 @@ import type { Team } from "./useTeam";
 
 /**
  * The coder's team studies: each to open, with its researchers and a way
- * to leave it (and to ask for their data to be deleted); the studies they
- * left, with where a deletion stands.
+ * to leave it (and to ask for their data to be deleted); joined studies
+ * with nothing to open yet; the studies they left, with where a deletion
+ * stands.
  */
 export function TeamStudiesTab({ entries, team }: { entries: StudyEntry[]; team: Team }) {
   const studies = team.overview?.studies ?? [];
   const left = studies.filter((s) => s.leftAt);
-  if (entries.length === 0 && left.length === 0)
+  // Joined, but nothing to open yet (no units of their own)
+  const waiting = studies.filter((s) => !s.leftAt && !entries.some((e) => e.deployment === s.deployment));
+  if (entries.length === 0 && studies.length === 0)
     return <p className="mt-4 text-sm text-muted-foreground">No team studies yet.</p>;
   return (
     <section className="mt-4" aria-label="Your team studies">
@@ -28,9 +31,15 @@ export function TeamStudiesTab({ entries, team }: { entries: StudyEntry[]; team:
             </li>
           );
         })}
+        {waiting.map((study) => (
+          <li key={study.deployment} className="flex flex-col gap-1.5">
+            <StudyLine study={study} status="No units yet" />
+            <JoinedStudy study={study} team={team} />
+          </li>
+        ))}
         {left.map((study) => (
           <li key={study.deployment}>
-            <LeftStudy study={study} />
+            <StudyLine study={study} status={`Left${study.deletion ? ` · ${DELETION[study.deletion]}` : ""}`} />
           </li>
         ))}
       </ul>
@@ -99,14 +108,12 @@ function LeaveButtons({ study, team }: { study: TeamStudy; team: Team }) {
 
 const DELETION = { requested: "Deletion asked", done: "Deleted" } as const;
 
-/** A study the coder left: its title, and where a deletion stands. */
-function LeftStudy({ study }: { study: TeamStudy }) {
+/** A study without a link to open: its title and where it stands. */
+function StudyLine({ study, status }: { study: TeamStudy; status: string }) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 px-4 py-3">
       <p className="min-w-0 flex-1 truncate font-medium">{study.title ?? "Untitled study"}</p>
-      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-        Left{study.deletion ? ` · ${DELETION[study.deletion]}` : ""}
-      </span>
+      <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{status}</span>
     </div>
   );
 }

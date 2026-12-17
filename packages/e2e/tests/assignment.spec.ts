@@ -1,13 +1,14 @@
 import { expect, test } from "./fixtures";
 import type { StudyKind, StudyResponse, UnitResponse } from "@annotinder/contracts";
 import {
-  DEV_HEADERS,
   addCoders,
   answers,
   api,
   coderIds,
   deployDesign,
+  DEV_HEADERS,
   list,
+  openAndJoin,
   question,
   signIn,
   studyLink,
@@ -282,7 +283,7 @@ test("taking units away keeps the units coders already coded", async ({ page, re
   // Anna codes her unit
   const anna = await (await browser.newContext()).newPage();
   await signIn(anna, "anna");
-  await anna.goto(await studyLink(request, study));
+  await openAndJoin(anna, await studyLink(request, study));
   await question(anna, "Topic?");
   await anna.getByRole("button", { name: /politics/ }).click();
   await expect
