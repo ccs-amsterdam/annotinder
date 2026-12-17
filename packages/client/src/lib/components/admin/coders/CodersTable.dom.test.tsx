@@ -18,6 +18,8 @@ const coder = (
   joinedBy: "invited",
   blockedAt: null,
   blockMessage: null,
+  joinedAt: new Date(0),
+  leftAt: null,
   access: "open",
   pseudoId: `pseudo-ID ${id}`,
   name: `Coder ${id}`,

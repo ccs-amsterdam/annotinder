@@ -4,13 +4,13 @@ import { coderLabel, DEFAULT_BLOCK_MESSAGE, type CoderResponse } from "@annotind
 import {
   ACCESS_LABELS,
   CODER_COLUMN_LABELS,
+  joinedLabel,
   nextSort,
   unitsText,
   type CoderColumn,
   type CoderSort,
 } from "../../../admin/codersTable";
 import { formatWhen } from "../../../admin/format";
-import { JOINED_BY_LABELS } from "../../../admin/studyKind";
 import { RowMenu } from "../../lists/RowMenu";
 import { useRowMenu } from "../../lists/useRowMenu";
 import { SelectBox } from "../../lists/SelectBox";
@@ -162,7 +162,7 @@ function ColumnHeader({
 function CoderCell({ coder, column }: { coder: CoderResponse; column: CoderColumn }) {
   if (column === "coder") return <CoderName id={coder.coder} label={coderLabel(coder)} />;
   if (column === "access") return <AccessCell coder={coder} />;
-  if (column === "joined") return <span className="whitespace-nowrap">{JOINED_BY_LABELS[coder.joinedBy]}</span>;
+  if (column === "joined") return <span className="whitespace-nowrap">{joinedLabel(coder)}</span>;
   if (column === "email") return <EmailCell coder={coder} />;
   if (column === "pseudoId") return <span className="text-muted-foreground">{coder.pseudoId}</span>;
   if (column === "lastSession")

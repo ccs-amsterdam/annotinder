@@ -54,7 +54,7 @@ can still continue: _"8 coders are in; 5 can still continue."_ Below it,
 a team has how units are assigned to coders (see
 [below](#how-coders-get-units)) and a line that says who the coders are,
 such as _"Coders: a team: coders sign in · Most coders and contact
-address in Settings"_. A crowd
+person in Settings"_. A crowd
 has three questions: **Assign coders to unit groups?** (see
 [Unit groups](#unit-groups)), **How are units divided?** (see
 [below](#how-coders-get-units)) and **How do coders take part?** (see
@@ -77,10 +77,20 @@ You choose it when you make the study, and it stays (to change it, copy
 the study): **A team**, people you add by email address who sign in
 (or who join with the link, with **Anyone with the link can join**), or
 **A crowd**, who come by a link. **Settings**, under **Coders**, shows
-it, with the most coders and a **Contact email address**: coders see it
-when their link was used on another device, and when the study is closed
-to them (paused, their time is up, blocked, screened out). See
+it, with the most coders and the
+[contact person](#the-contact-person). See
 [Links](links.md#a-team-or-a-crowd).
+
+## The contact person
+
+**Contact person**, in **Settings** under **Coders**, is one of the
+study's people (see [Working together](working-together.md)); at first,
+whoever made the study. Coders see their name and address where they may
+need you: on a team's join screen, when their link was used on another
+device, and when the study is closed to them (paused, their time is up,
+blocked, screened out). A crowd's coders see it only with **Show the
+contact person to coders** (on by default). To take away the contact
+person's role, choose another contact person first.
 
 ## How coders get units
 
@@ -157,7 +167,7 @@ group set where the unit has a value. A team has no unit groups.
   message that this link was used on another device: on their own device
   the coder continues there, or makes a continue link there. A coder who
   lost their device starts over. Someone who didn't start it writes to
-  the contact address in **Settings**.
+  the [contact person](#the-contact-person).
 - **A single link**: anyone with the link can take part; every visit
   without a session on that device is a new coder.
 
@@ -182,6 +192,8 @@ carla@uni.nl; Carla de Vries
 - an **email address**, which the coder signs in with, optionally with a
   **name**, with a comma, a semicolon or a tab between them. A first line
   `email,name` is skipped;
+- while you type, people you did team studies with are suggested
+  (marked _known_; see [Connections](working-together.md#connections));
 - below the box you see what was read, with what is wrong per line (an
   address that already exists, a line without an address). Nothing is
   saved until every line is right.
@@ -201,11 +213,22 @@ changing it can break analyses made with the old one. The coder
 You can change the address any time: the coder then signs in with the
 account of the new one.
 
+### Joining
+
+A coder you added is _Invited_ (the **Joined** column) until they sign
+in on the study's link and press **Join**. The join screen shows the
+study, its researchers and that they will see each other's name and
+email address. Before that, they get no units and nothing of theirs is
+stored. A coder can **Leave** the study on their Code page, and ask for
+their answers to be deleted: the column then says _Left_, and the request
+shows under **Coders' data**. A coder who left can't come back in.
+
 ### Claim links
 
 A coder without an address (or whose address isn't theirs) can't sign in.
 **Copy claim link…** in the coder's menu gives a link that makes whoever
-signs in through it this coder, with their account's address. It works
+signs in through it and presses **Join** this coder, with their
+account's address. It works
 once, for 30 days; a new link replaces the old one. Send it to that
 person only. The **Email** column shows _not linked_ for a coder without
 an address. Deploying warns of coders with units who aren't linked yet.
@@ -213,7 +236,7 @@ an address. Deploying warns of coders with units who aren't linked yet.
 ### Anyone with the link can join
 
 In **Settings**, under **Coders**, a team can let anyone who signs in on
-the study's link join as a new coder (_Signed up_), optionally only with
+the study's link and presses **Join** become a new coder (_Signed up_), optionally only with
 an address at one domain (`uni.nl`, or `*.uni.nl` with its subdomains).
 They count toward the most coders. With **Automatically divide units**
 they start at once; with **I assign them** they see _"You've joined. The
@@ -389,7 +412,10 @@ Coders can **ask** with their **deletion link**. They get it on the last
 screen: at once after **Stop for good** (in the user menu), or with **Ask
 to delete my answers**. They tick _I want my answers deleted_, and
 **Ask now** sends the request; the link also
-works later, on any device. The request shows under **Coders' data**,
+works later, on any device. A team's coder can also choose **Leave and
+ask to delete my data** on their Code page: that asks for every session
+of theirs in the study, and their Code page says _Deleted_ once none is
+left. The request shows under **Coders' data**,
 and a notice at the top of the page counts them
 (_2 coders ask to delete their answers_):
 

@@ -207,7 +207,7 @@ async function linkSession(
  * study's preview (by `studyId`), or coding anyway.
  */
 function researcherLink(studyId: number): HttpError {
-  const message = "You're a researcher in this study: answers here count as a real coder";
+  const message = "You're a researcher on this study: answers here count as a real coder";
   return new HttpError(409, message, "researcher_link", undefined, { studyId });
 }
 

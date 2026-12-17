@@ -1,3 +1,5 @@
+import { StudyContactSchema, type StudyContact } from "@annotinder/contracts";
+
 /** A failure that may go away by itself (no connection, or a server or proxy problem): saving tries again. */
 export function isTransient(err: unknown): boolean {
   if (err instanceof TypeError) return true; // fetch: network error
@@ -22,24 +24,25 @@ export interface ErrorFields {
   errorCode: string | null;
   errorStudyId: number | null;
   errorEmail: string | null;
-  errorContactEmail: string | null;
+  errorContact: StudyContact | null;
 }
 
 /**
  * An error's message and code, the study it names (`researcher_link`), the
- * address (`anonymous_start`) and the study's contact address (`coder_has_session`).
+ * address (`anonymous_start`) and the study's contact person (`coder_has_session`).
  */
 export function errorFields(err: unknown): ErrorFields {
-  const { studyId, email, contactEmail } = (err ?? {}) as {
+  const { studyId, email, contact } = (err ?? {}) as {
     studyId?: unknown;
     email?: unknown;
-    contactEmail?: unknown;
+    contact?: unknown;
   };
+  const parsed = StudyContactSchema.safeParse(contact);
   return {
     error: err instanceof Error ? err.message : String(err),
     errorCode: errorCodeOf(err),
     errorStudyId: typeof studyId === "number" ? studyId : null,
     errorEmail: typeof email === "string" ? email : null,
-    errorContactEmail: typeof contactEmail === "string" ? contactEmail : null,
+    errorContact: parsed.success ? parsed.data : null,
   };
 }

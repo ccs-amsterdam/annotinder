@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { CoderResponse } from "@annotinder/contracts";
-import { DEFAULT_CODER_SORT, coderColumns, nextSort, sortCoders, unassignedText, unitsText } from "./codersTable";
+import {
+  DEFAULT_CODER_SORT,
+  coderColumns,
+  joinedLabel,
+  nextSort,
+  sortCoders,
+  unassignedText,
+  unitsText,
+} from "./codersTable";
 
 const coder = (id: string, extra: Partial<CoderResponse> = {}): CoderResponse => ({
   coder: id,
   joinedBy: "invited",
   blockedAt: null,
   blockMessage: null,
+  joinedAt: new Date(0),
+  leftAt: null,
   access: "open",
   pseudoId: `p ${id}`,
   name: id,
@@ -75,6 +85,12 @@ describe("the table's order", () => {
   it("is by how coders came in, as the table words it", () => {
     const mixed = [byLink("p1"), coder("anna"), byLink("p2", { joinedBy: "participant_id" })];
     expect(ids(sortCoders(mixed, { column: "joined", descending: false }))).toEqual(["anna", "p2", "p1"]);
+  });
+
+  it("marks a team's coder who hasn't joined yet as invited, and one who left as left", () => {
+    expect(joinedLabel(coder("anna"))).toBe("Added by you");
+    expect(joinedLabel(coder("anna", { joinedAt: null }))).toBe("Invited");
+    expect(joinedLabel(coder("anna", { leftAt: new Date() }))).toBe("Left");
   });
 
   it("puts coders without a value last, whichever way", () => {

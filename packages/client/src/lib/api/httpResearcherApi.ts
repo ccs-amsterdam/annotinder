@@ -71,6 +71,7 @@ import {
   type ApiKeyResponse,
   type ApiKeyCreated,
   type LoginSession,
+  type Connection,
   type EndedSessions,
   type ApiKeyWrite,
   type ApiKeyEdit,
@@ -196,6 +197,10 @@ export interface ResearcherApi {
   loginUrl(returnTo: string, options?: LoginUrlOptions): string;
   /** Who the client is authenticated as. */
   getMe(): Promise<MeResponse>;
+  /** The user's connections (docs/coder-identity.md §5): name and address where they may see them, and their own tags. */
+  listConnections(): Promise<Connection[]>;
+  /** Replaces the user's own tags on a connection; returns them as saved. */
+  putConnectionTags(userId: number, tags: string[]): Promise<string[]>;
   /** The browsers the user is logged in on (`current`: this one). */
   listLoginSessions(): Promise<LoginSession[]>;
   /** Ends another of the user's sessions, and its login at the provider. */
@@ -546,6 +551,16 @@ export class HttpResearcherApi implements ResearcherApi {
 
   async getMe(): Promise<MeResponse> {
     return this.request(researcherEndpoints.getMe.path);
+  }
+
+  async listConnections(): Promise<Connection[]> {
+    return this.request(researcherEndpoints.listConnections.path);
+  }
+
+  async putConnectionTags(userId: number, tags: string[]): Promise<string[]> {
+    const path = researcherEndpoints.putConnectionTags.path.replace(":userId", String(userId));
+    const saved = await this.request<{ tags: string[] }>(path, { method: "PUT", body: JSON.stringify({ tags }) });
+    return saved.tags;
   }
 
   async listLoginSessions(): Promise<LoginSession[]> {

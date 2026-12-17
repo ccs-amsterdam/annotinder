@@ -27,8 +27,8 @@ expect them back when done.
    under **How do coders take part?**, choose **Individual links with a
    participant id**, and type the panel's name for it under **URL
    parameter** (`PROLIFIC_PID`); optionally a **Pattern** such as
-   `[0-9a-f]{24}`. Click **Save**. In **Settings**, give a **Contact email
-   address** for participants who need you.
+   `[0-9a-f]{24}`. Click **Save**. In **Settings**, choose the **Contact
+   person** that participants who need you see.
 2. Deploy. The link under **Links** ends in
    `PROLIFIC_PID=<participant id>`.
 3. Replace `<participant id>` with the panel's placeholder (Prolific:

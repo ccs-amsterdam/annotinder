@@ -5,12 +5,14 @@ import { codersToCreate, parseCoders, type ParsedCoder } from "../../../admin/pa
 import { useCoderMutations } from "../../../admin/queries";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { ConnectionSuggestions, type KnownPerson } from "../ConnectionSuggestions";
 
 /**
  * Adds coders from a text: one per line, an email address,
  * optionally with a name (comma, semicolon or tab between them; a header
  * line is skipped). What was read shows below, with what is wrong per line,
- * before anything is saved. Each coder gets a random id.
+ * before anything is saved. Each coder gets a random id. While typing a
+ * line, people the researcher did team studies with are suggested.
  */
 export function AddCodersForm({
   client,
@@ -26,6 +28,10 @@ export function AddCodersForm({
   const [text, setText] = useState("");
   const parsed = parseCoders(text, existing);
   const body = codersToCreate(parsed);
+
+  const lines = text.split("\n");
+  const pick = (person: KnownPerson) =>
+    setText([...lines.slice(0, -1), person.name ? `${person.email}, ${person.name}` : person.email].join("\n"));
 
   const save = () =>
     body &&
@@ -51,6 +57,12 @@ export function AddCodersForm({
           Coders sign in with this address. Without a name, they get the name of their login.
         </span>
       </label>
+      <ConnectionSuggestions
+        client={client}
+        query={lines.at(-1) ?? ""}
+        taken={[...existing.map((c) => c.email ?? ""), ...parsed.map((p) => p.email)]}
+        onPick={pick}
+      />
       <CodersPreview parsed={parsed} />
       {create.isError && <p className="text-xs text-destructive">{create.error.message}</p>}
       <div>

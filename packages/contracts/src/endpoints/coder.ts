@@ -193,7 +193,12 @@ export const coderAccountEndpoints = {
     response: z.void(),
   },
   /** Who may see the coder's name and address among their connections. */
-  putTeamSettings: { method: "PUT", path: "/coder/team/settings", request: TeamSettingsSchema, response: TeamSettingsSchema },
+  putTeamSettings: {
+    method: "PUT",
+    path: "/coder/team/settings",
+    request: TeamSettingsSchema,
+    response: TeamSettingsSchema,
+  },
   /** The logged-in person's own settings (theme, keys), on every device (401 without a login). */
   getSettings: { method: "GET", path: "/coder/settings", request: z.void(), response: UserSettingsSchema },
   /** Replaces them. */

@@ -2,33 +2,54 @@
 title: What coders see
 section: Getting started
 order: 4
-summary: The coding screen, moving back and forward, saving and resuming, continuing on another device, keyboard shortcuts, phones, light or dark mode, and stopping.
+summary: Joining, the Code page, the coding screen, moving back and forward, saving and resuming, continuing on another device, keyboard shortcuts, phones, light or dark mode, and stopping.
 ---
 
 Coders open the study's link. How they get in depends on who the coders
 are (see [Links](links.md#a-team-or-a-crowd)):
 
 - **A crowd**: they start right away, without an account.
-- **A team**: they [sign in](links.md#login) first. The screen
-  then shows _"Signed in as … (N units)"_, with **Sign in with another
-  account** for a shared computer.
+- **A team**: they [sign in](links.md#login) first. The first time, a
+  join screen shows the study, its researchers (name and address, and
+  the [contact person](coders-and-progress.md#the-contact-person)) and
+  what joining shares: _"To join, you and the researchers will see each
+  other's name and email address."_ **Join** joins; **Not now** stores
+  nothing. Then the screen shows _"Signed in as … (N units)"_, with
+  **Sign in with another account** for a shared computer.
 
 To see it yourself, use **Preview** (see
 [Preview, save and deploy](previewing-and-publishing.md#previewing)).
 
 Someone who is logged in and opens the link of a crowd's study
-takes part anonymously, like everyone else. A notice says so first: _"You
-take part anonymously"_, with **Start**. The session is not linked to
-their account. (A coder who signs in to the study continues as that
+takes part anonymously, like everyone else. A notice says so first: _"This
+is an anonymous study: your account details stay hidden in it."_, with
+**Start**. The session is not linked to their account. (A coder who signs in to the study continues as that
 coder.)
 
-Opening the link of your own crowd's study, while logged in as
-one of its researchers, first says _"You're a researcher in this study"_:
-answers there count as a real coder. Choose **Preview instead** or **Code
-anyway**. A session coded anyway is marked as a researcher's:
+Opening the link of your own study, while logged in as one of its
+researchers, first says _"You're a researcher on this study"_: choose
+**Join as a coder** or **Preview**. In a team's study, joining makes you
+one of its coders. In a crowd's study, answers count as a real coder's,
+and the session is marked as a researcher's:
 _researcher_ in a coder's **Sessions…** on **Coders** and a `researcher` column in the
 download's `sessions.csv`, so you can leave it out of the results
 (nothing is left out by itself).
+
+## The Code page
+
+A coder's home (**Code**, `/code`) has three tabs:
+
+- **Team studies**: the team studies of the account they signed in
+  with, on any device, with their researchers. **Leave** stops coding in
+  one; the answers stay. **Leave and ask to delete my data** also asks the
+  researchers to delete them, and shows _Deleted_ once they did. A coder
+  who left can't open the study again; the researchers see _Left_.
+- **Crowd studies**: _"Studies you took part in anonymously on this
+  device"_, to continue them.
+- **Team settings**: _"Researchers I've worked with can see my name and
+  address"_: **while we share a team study** (the default) or
+  **always**. Below, the researchers they know, with the number of team
+  studies together (a click lists them).
 
 ## The coding screen
 

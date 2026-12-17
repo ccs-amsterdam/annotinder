@@ -180,7 +180,7 @@ function TakePartForm({ client, study }: { client: ResearcherApi; study: StudyRe
             <span className="font-mono">$session.participant_id</span> (for example in a panel&apos;s return link). A
             link without it doesn&apos;t work. The same link on another device gets the message that this link was used
             on another device: on their own device the coder continues there, or makes a continue link there. A coder
-            who lost their device starts over. Someone who didn&apos;t start it contacts you (the contact address in
+            who lost their device starts over. Someone who didn&apos;t start it contacts you (the contact person in
             Settings).
           </HelpButton>
         </Answer>

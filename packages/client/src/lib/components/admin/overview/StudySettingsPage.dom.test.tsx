@@ -7,12 +7,12 @@ import { StudySettingsPage } from "./StudyOverview";
 afterEach(cleanup);
 
 describe("the Settings page", () => {
-  it("says who the coders are, under Coders, with the most coders and the contact email address", () => {
+  it("says who the coders are, under Coders, with the most coders and the contact person", () => {
     withCache(<StudySettingsPage client={clientWith({})} />, [[STUDY_KEY, study({ kind: "crowd" })]]);
     expect(screen.getByText("Who the coders are")).toBeTruthy();
     expect(screen.getByText("Coders: a crowd.")).toBeTruthy();
     expect(screen.getByLabelText("Most coders")).toBeTruthy();
-    expect(screen.getByLabelText("Contact email address")).toBeTruthy();
+    expect(screen.getByLabelText("Contact person")).toBeTruthy();
   });
 
   it("a team's coders sign in", () => {

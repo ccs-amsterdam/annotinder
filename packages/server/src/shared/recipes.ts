@@ -14,7 +14,7 @@ import {
 } from "@annotinder/contracts";
 import { asc, eq } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { designVersions, links, roles, studies } from "../db/schema/index.js";
+import { designVersions, links, studies } from "../db/schema/index.js";
 import { putDeployment } from "./deployments.js";
 import { HttpError } from "./http.js";
 import { addCreator, type StudyRow } from "./studies.js";

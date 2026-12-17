@@ -30,6 +30,7 @@ function studyAnswers(state: SampleState): Answers {
   const design = sampleDesign(state);
   return {
     getStudy: () => state.study,
+    listConnections: () => [],
     listStudies: () => [state.study],
     getStudyHistory: () => ({ changes: [] }),
     getDesignVersion: () => design,

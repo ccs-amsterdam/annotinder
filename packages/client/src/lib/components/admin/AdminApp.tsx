@@ -4,6 +4,7 @@ import type { MeResponse } from "@annotinder/contracts";
 import type { ServerApi } from "../../api/serverApi";
 import { ServerAdmin } from "./server/ServerAdmin";
 import { SessionsPage } from "./account/SessionsPage";
+import { ConnectionsPage } from "./account/ConnectionsPage";
 import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { StudyList } from "./StudyList";
 import { clearBackup, readBackup, type DesignBackup } from "../../design/localBackup";
@@ -23,6 +24,7 @@ export type AdminLocation =
   | { page: "studies" }
   | { page: "server" }
   | { page: "sessions" }
+  | { page: "connections" }
   | { page: "study"; studyId: number; tab: TabId; version?: number };
 
 /**
@@ -142,6 +144,8 @@ function AdminAppInner({
           <ServerAdmin server={server} onBack={() => onNavigate({ page: "studies" })} />
         ) : location.page === "sessions" ? (
           <SessionsPage client={client} me={me} onBack={() => onNavigate({ page: "studies" })} />
+        ) : location.page === "connections" ? (
+          <ConnectionsPage client={client} onBack={() => onNavigate({ page: "studies" })} />
         ) : (
           <StudyList
             client={client}

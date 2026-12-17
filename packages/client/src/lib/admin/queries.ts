@@ -68,6 +68,7 @@ import type {
   SetGroupResponse,
   SetGroupWrite,
   LoginSession,
+  Connection,
   StudyTopic,
 } from "@annotinder/contracts";
 import { ResearcherApiError, type ResearcherApi, type UnitPageQuery } from "../api/httpResearcherApi";
@@ -81,6 +82,7 @@ import { usePagedList } from "./usePagedList";
 
 const keys = {
   loginSessions: ["admin", "me", "sessions"] as const,
+  connections: ["admin", "me", "connections"] as const,
   accountActivity: ["admin", "me", "activity"] as const,
   history: (studyId?: number) => ["admin", "study", studyId ?? "current", "history"] as const,
   studies: ["admin", "studies"] as const,
@@ -877,6 +879,22 @@ export function useCoderUnitsQuery(client: ResearcherApi, enabled = true): UseQu
     queryKey: [...keys.coders(client.studyId), "units"],
     queryFn: () => client.listCoderUnits(),
     enabled,
+  });
+}
+
+/** The user's connections: for the Connections page, and to suggest addresses when adding coders or researchers. */
+export function useConnectionsQuery(client: ResearcherApi): UseQueryResult<Connection[]> {
+  return useQuery({ queryKey: keys.connections, queryFn: () => client.listConnections() });
+}
+
+/** Replaces the user's own tags on a connection. */
+export function useConnectionTagsMutation(
+  client: ResearcherApi,
+): UseMutationResult<string[], Error, { userId: number; tags: string[] }> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, tags }) => client.putConnectionTags(userId, tags),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.connections }),
   });
 }
 

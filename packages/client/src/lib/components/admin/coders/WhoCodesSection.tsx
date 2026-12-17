@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { SelfSignUp, StudyResponse } from "@annotinder/contracts";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { KIND_LABELS } from "../../../admin/studyKind";
-import { useStudyQuery, useUpdateStudyMutation } from "../../../admin/queries";
+import { useStudyQuery, useStudyUsersQuery, useUpdateStudyMutation } from "../../../admin/queries";
+import { selectClass } from "@/components/ui/select-class";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HelpButton } from "../../../help/HelpButton";
@@ -10,7 +11,7 @@ import { HelpButton } from "../../../help/HelpButton";
 /**
  * Who the coders are, in Settings (contracts studyKind.ts): a team or a
  * crowd, fixed when the study was made; a team's self sign-up; the most
- * coders; and the contact address coders see where they need it. Saving
+ * coders; and the contact person coders see where they need it. Saving
  * applies them at once. (A crowd's participant id is on the Coders page.)
  */
 export function WhoCodesSection({ client }: { client: ResearcherApi }) {
@@ -22,16 +23,22 @@ export function WhoCodesSection({ client }: { client: ResearcherApi }) {
 function WhoCodesForm({ client, study }: { client: ResearcherApi; study: StudyResponse }) {
   const update = useUpdateStudyMutation(client);
   const [maxCoders, setMaxCoders] = useState(study.maxCoders);
-  const [contactEmail, setContactEmail] = useState(study.contactEmail ?? "");
+  const [contactUserId, setContactUserId] = useState(study.contactUserId);
+  const [showContact, setShowContact] = useState(study.showContact);
   const [signUp, setSignUp] = useState(study.selfSignUp);
   const crowd = study.kind === "crowd";
-  const contact = contactEmail.trim() || null;
   const signUpChanged = JSON.stringify(signUp) !== JSON.stringify(study.selfSignUp);
-  const dirty = maxCoders !== study.maxCoders || contact !== study.contactEmail || signUpChanged;
+  const contactChanged = contactUserId !== study.contactUserId || showContact !== study.showContact;
+  const dirty = maxCoders !== study.maxCoders || contactChanged || signUpChanged;
   const save = () =>
     update.mutate({
       id: study.id,
-      body: { name: study.name, maxCoders, contactEmail: contact, ...(crowd ? {} : { selfSignUp: signUp }) },
+      body: {
+        name: study.name,
+        maxCoders,
+        ...(contactUserId !== null ? { contactUserId } : {}),
+        ...(crowd ? { showContact } : { selfSignUp: signUp }),
+      },
     });
   return (
     <section data-guide="who-codes" className="flex flex-col gap-3 text-sm">
@@ -44,7 +51,8 @@ function WhoCodesForm({ client, study }: { client: ResearcherApi; study: StudyRe
       </p>
       {!crowd && <SelfSignUpField value={signUp} onChange={setSignUp} />}
       <MaxCodersField crowd={crowd} value={maxCoders} onChange={setMaxCoders} />
-      <ContactEmailField value={contactEmail} onChange={setContactEmail} />
+      <ContactField client={client} value={contactUserId} onChange={setContactUserId} />
+      {crowd && <ShowContactField value={showContact} onChange={setShowContact} />}
       {update.isError && <p className="text-xs text-destructive">{update.error.message}</p>}
       <div>
         <Button size="sm" disabled={!dirty || update.isPending} onClick={save}>
@@ -126,24 +134,44 @@ function MaxCodersField({
   );
 }
 
-/** The address coders can write to: shown where they need it (a link used on another device, a study closed to them). */
-function ContactEmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+/** The contact person: one of the study's users, whose name and address coders see where they may need them. */
+function ContactField({
+  client,
+  value,
+  onChange,
+}: {
+  client: ResearcherApi;
+  value: number | null;
+  onChange: (value: number) => void;
+}) {
+  const users = useStudyUsersQuery(client).data ?? [];
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs">
       <label className="flex items-center gap-1.5">
-        Contact email address
-        <Input
-          type="email"
-          className="h-8 w-64 text-xs"
-          placeholder="none"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-        />
+        Contact person
+        <select className={selectClass} value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))}>
+          {value === null && <option value="">none</option>}
+          {users.map((u) => (
+            <option key={u.userId} value={u.userId}>
+              {u.name ? `${u.name} (${u.email})` : u.email}
+            </option>
+          ))}
+        </select>
       </label>
-      <HelpButton label="About the contact email address">
-        Coders see it where they may need you: when their link was used on another device, and when the study is closed
-        to them (paused, their time is up, blocked, screened out).
+      <HelpButton topic="coders-and-progress#the-contact-person" label="About the contact person">
+        Coders see their name and address where they may need you: on the join screen, when their link was used on
+        another device, and when the study is closed to them.
       </HelpButton>
     </div>
+  );
+}
+
+/** A crowd's coders see the contact person only when this is on. */
+function ShowContactField({ value, onChange }: { value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-1.5 text-xs">
+      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
+      Show the contact person to coders
+    </label>
   );
 }

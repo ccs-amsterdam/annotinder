@@ -41,7 +41,11 @@ describe("SessionErrorScreen", () => {
 
   it("tells someone who didn't start on the other device to write to the study's contact address", () => {
     const html = renderToStaticMarkup(
-      <SessionErrorScreen {...props} errorCode="coder_has_session" errorContactEmail="lab@uni.nl" />,
+      <SessionErrorScreen
+        {...props}
+        errorCode="coder_has_session"
+        errorContact={{ name: "Lab", email: "lab@uni.nl" }}
+      />,
     );
     expect(html).toContain("start this yourself? Write to");
     expect(html).toContain('href="mailto:lab@uni.nl"');

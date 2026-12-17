@@ -56,10 +56,10 @@ test("who the coders are is chosen when making the study and shown in Settings; 
     .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).participantParam)
     .toEqual({ param: "participant_id" });
 
-  // Settings: who they are, the most coders and the contact address
+  // Settings: who they are, the most coders and the contact person
   await page.goto(`/research/studies/${study.id}/settings`);
   await expect(page.getByText("Coders: a crowd.")).toBeVisible();
-  await expect(page.getByLabel("Contact email address", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Contact person", { exact: true })).toBeVisible();
 });
 
 test("who the coders are can't change; a copy of the study can be of the other kind", async ({ request }) => {

@@ -1,8 +1,10 @@
 import type { ComponentType } from "react";
+import type { StudyContact } from "@annotinder/contracts";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { coderLoginUrl, logInWithAnotherAccount } from "../../session/coderSession";
 import { CoderElsewhere } from "./CoderElsewhere";
+import { JoinScreen } from "./JoinScreen";
 import { ResearcherLink } from "./ResearcherLink";
 import { useLoginAvailable } from "./hooks";
 import { SessionNotice } from "./SessionNotice";
@@ -23,8 +25,8 @@ interface SessionErrorProps {
   onStartNewSession: () => void;
   /** With `anonymous_start`: the address the coder is signed in with. */
   errorEmail?: string | null;
-  /** With `coder_has_session`: the study's contact address. */
-  errorContactEmail?: string | null;
+  /** With `coder_has_session`: the study's contact person. */
+  errorContact?: StudyContact | null;
   /** A researcher of the study codes on a link without sign-in anyway. */
   onCodeAnyway: () => void;
   /** A signed-in person starts on a link without sign-in, anonymously. */
@@ -35,13 +37,15 @@ interface SessionErrorProps {
 
 /** The notice for each error code that has its own. */
 const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
-  coder_has_session: ({ onStartNewSession, errorContactEmail }) => (
-    <CoderElsewhere contactEmail={errorContactEmail ?? null} onStartNewSession={onStartNewSession} />
+  coder_has_session: ({ onStartNewSession, errorContact }) => (
+    <CoderElsewhere contact={errorContact ?? null} onStartNewSession={onStartNewSession} />
   ),
   researcher_link: ({ errorStudyId, onCodeAnyway }) => (
     <ResearcherLink studyId={errorStudyId ?? null} onCodeAnyway={onCodeAnyway} />
   ),
   anonymous_start: AnonymousStartNotice,
+  join_required: JoinNotice,
+  coder_left: CoderLeftNotice,
   auth_required: LoginNotice,
   email_not_allowed: EmailNotAllowedNotice,
   no_units_yet: NoUnitsYetNotice,
@@ -95,11 +99,40 @@ function AnonymousStartNotice({ errorEmail, onStartAnonymous }: SessionErrorProp
   return (
     <SessionNotice title="You take part anonymously">
       <p>
-        You&apos;re signed in as <strong className="text-foreground">{errorEmail}</strong>, but in this study you take
-        part anonymously. The study is not linked to your account.
+        You&apos;re signed in as <strong className="text-foreground">{errorEmail}</strong>. This is an anonymous study:
+        your account details stay hidden in it.
       </p>
       <Button type="button" className="mt-2" onClick={onStartAnonymous}>
         Start
+      </Button>
+    </SessionNotice>
+  );
+}
+
+/**
+ * A team's study the signed-in person hasn't joined yet: the join screen.
+ * The session's base URL ends in `/d/<deployment>`.
+ */
+function JoinNotice({ baseUrl, linkSecret, onRetry }: SessionErrorProps) {
+  const match = /^(.*)\/d\/([^/]+)\/?$/.exec(baseUrl);
+  if (!match) return null;
+  const [, apiUrl, deployment] = match;
+  return (
+    <JoinScreen
+      apiUrl={apiUrl!}
+      request={{ deployment: decodeURIComponent(deployment!), link: linkSecret }}
+      onJoined={onRetry}
+    />
+  );
+}
+
+/** A coder who left the study: they don't code in it any more. */
+function CoderLeftNotice() {
+  return (
+    <SessionNotice title="You left this study">
+      <p>You don&apos;t code in it any more. Your other studies are on your Code page.</p>
+      <Button type="button" variant="outline" className="mt-2" onClick={() => window.location.assign("/code")}>
+        Go to Code
       </Button>
     </SessionNotice>
   );

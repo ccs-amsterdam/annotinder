@@ -70,7 +70,7 @@ describe("the Coders page, simple first", () => {
     const { onOpenSettings } = page([]);
     expect(screen.queryByText(/are in;|is in;/)).toBeNull();
     expect(screen.getByText(/Coders: a team: coders sign in ·/)).toBeTruthy();
-    fireEvent.click(button("Most coders and contact address in Settings"));
+    fireEvent.click(button("Most coders and contact person in Settings"));
     expect(onOpenSettings).toHaveBeenCalled();
   });
 

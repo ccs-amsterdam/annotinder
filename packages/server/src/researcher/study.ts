@@ -9,7 +9,7 @@ import {
 } from "@annotinder/contracts";
 import { and, desc, eq, inArray, isNotNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { apiKeys, roles, studies as studiesTable } from "../db/schema/index.js";
+import { apiKeys, studies as studiesTable } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
 import type { Server, Env } from "../context.js";
 import { checkScope, requireResearcher, type Researcher } from "./auth.js";

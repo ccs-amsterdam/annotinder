@@ -88,8 +88,8 @@ itself.
 A participant id is a label, **never a key**: anyone could type it.
 Opening a link with a participant id that already has
 a session elsewhere shows _"You already started on another device"_, with
-how to continue there, and the study's contact address for someone who
-didn't start it (**Contact email address** in **Settings**). Only if they
+how to continue there, and the study's contact person for someone who
+didn't start it (**Contact person** in **Settings**). Only if they
 can't get back can they start a new, empty session; the results then have two `session_id`s with the same
 `coder`. Often? A link with a participant id may have been shared.
 

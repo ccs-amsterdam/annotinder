@@ -7,7 +7,7 @@ describe("ClosedNotice", () => {
     for (const access of ["blocked", "paused", "timed_out", "screened_out"] as const) {
       const html = renderToStaticMarkup(
         <ClosedNotice
-          closed={{ access, message: "Thanks", inSession: false, contactEmail: "lab@uni.nl" }}
+          closed={{ access, message: "Thanks", inSession: false, contact: { name: null, email: "lab@uni.nl" } }}
           ending={null}
           onCheckAgain={() => {}}
         />,
@@ -16,7 +16,7 @@ describe("ClosedNotice", () => {
     }
     const html = renderToStaticMarkup(
       <ClosedNotice
-        closed={{ access: "paused", message: null, inSession: false, contactEmail: null }}
+        closed={{ access: "paused", message: null, inSession: false, contact: null }}
         ending={null}
         onCheckAgain={() => {}}
       />,

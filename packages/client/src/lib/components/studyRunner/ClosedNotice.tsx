@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import type { ClosedState, SessionEnding } from "../../studyManager/types";
 import { TemplateMarkdown } from "../TemplateMarkdown";
 import { webRedirect } from "../redirect";
+import type { StudyContact } from "@annotinder/contracts";
+import { ContactPerson } from "./ContactPerson";
 import { SessionNotice } from "./SessionNotice";
 
 /**
@@ -11,7 +13,7 @@ import { SessionNotice } from "./SessionNotice";
  * researchers' message to a blocked coder, that the study is paused, that
  * the coder's time to finish is over, or a screen-out's ending (its redirect
  * as a button: a later visit doesn't send the coder on by itself). Below
- * it, the study's contact address if it has one.
+ * it, the study's contact person where it shows them.
  */
 export function ClosedNotice({
   closed,
@@ -24,18 +26,18 @@ export function ClosedNotice({
   preview?: boolean;
   onCheckAgain: () => void;
 }) {
-  const contact = closed.contactEmail && <ContactLine email={closed.contactEmail} />;
+  const contact = closed.contact && <ContactLine contact={closed.contact} />;
   if (closed.access === "blocked") return <BlockedNotice message={closed.message ?? ""} contact={contact} />;
   if (closed.access === "paused") return <PausedNotice onCheckAgain={onCheckAgain} contact={contact} />;
   if (closed.access === "timed_out") return <TimeUpNotice contact={contact} />;
   return <ScreenedOutNotice ending={ending} preview={preview} contact={contact} />;
 }
 
-/** Where the coder can write to: the study's contact address. */
-function ContactLine({ email }: { email: string }) {
+/** Whom the coder can write to: the study's contact person. */
+function ContactLine({ contact }: { contact: StudyContact }) {
   return (
     <p>
-      Questions about this study? Write to <a href={`mailto:${email}`}>{email}</a>.
+      Questions about this study? Write to <ContactPerson contact={contact} />.
     </p>
   );
 }

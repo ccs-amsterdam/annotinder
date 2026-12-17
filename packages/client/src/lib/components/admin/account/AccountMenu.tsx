@@ -14,6 +14,7 @@ import {
   Sun,
   Trash2,
   UserCircle,
+  Users,
 } from "lucide-react";
 import { useTheme } from "../../../context/theme";
 import { httpsUrl } from "../../../admin/format";
@@ -43,6 +44,7 @@ export function AccountMenu({
   canLogIn = false,
   onLoggedOut,
   onOpenSessions,
+  onOpenConnections,
   onRefresh,
 }: {
   client: ResearcherApi;
@@ -51,6 +53,7 @@ export function AccountMenu({
   canLogIn?: boolean;
   onLoggedOut?: () => void;
   onOpenSessions?: () => void;
+  onOpenConnections?: () => void;
   onRefresh?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -134,6 +137,19 @@ export function AccountMenu({
               }}
             >
               <KeyRound className="h-4 w-4" /> Sessions and API keys
+            </Button>
+          )}
+          {me && onOpenConnections && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full justify-start gap-2"
+              onClick={() => {
+                setOpen(false);
+                onOpenConnections();
+              }}
+            >
+              <Users className="h-4 w-4" /> Connections
             </Button>
           )}
           {signedIn && (

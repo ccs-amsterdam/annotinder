@@ -92,6 +92,8 @@ const stubClient: ResearcherApi = {
   listAnnotations: () => new Promise(() => {}),
   listUnitVersions: () => new Promise(() => {}),
   getMe: () => new Promise(() => {}),
+  listConnections: () => new Promise(() => {}),
+  putConnectionTags: () => new Promise(() => {}),
   listLoginSessions: () => new Promise(() => {}),
   endLoginSession: () => new Promise(() => {}),
   endOtherLoginSessions: () => new Promise(() => {}),

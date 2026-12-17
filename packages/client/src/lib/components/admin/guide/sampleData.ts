@@ -65,6 +65,8 @@ export function sampleCoder(name: string, done: number, deployed: boolean): Code
     joinedBy: "invited",
     blockedAt: null,
     blockMessage: null,
+    joinedAt: done > 0 ? now : null,
+    leftAt: null,
     access: "open",
     pseudoId: { anna: "fast blue heron", bob: "old red fox", carla: "spotted grey owl" }[name]!,
     name: name[0]!.toUpperCase() + name.slice(1),
