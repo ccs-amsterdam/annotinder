@@ -35,6 +35,7 @@ are relative to `/api/d/<deploymentId>` (the study's public id), e.g. `/api/d/k3
 | [postDisplay](#postdisplay) | `POST /display` | `DisplayEntrySchema` | – |
 | [coderEvents](#coderevents) | `GET /events` | – | Server-Sent Events of `CoderEventSchema` |
 | [listSessions](#listsessions-outside-deployments) | `GET /api/coder/sessions` (not under `/d/`) | – | `CoderStudySchema[]` |
+| [checkDeviceClaim / deviceClaim](#checkdeviceclaim--deviceclaim) | `POST /claim/check`, `POST /claim` | – | `JoinCheckSchema` / `JoinedSchema` |
 | [checkJoin / join](#joining-outside-deployments) | `POST /api/coder/join/check`, `POST /api/coder/join` (not under `/d/`) | `JoinRequestSchema` | `JoinCheckSchema` / `JoinedSchema` |
 | [getTeam](#team-studies-outside-deployments) | `GET /api/coder/team` (not under `/d/`) | – | `TeamOverviewSchema` |
 | [leaveTeamStudy](#team-studies-outside-deployments) | `POST /api/coder/team/:deployment/leave` (not under `/d/`) | `LeaveRequestSchema` | – |
@@ -74,7 +75,13 @@ a login that is no coder's and that self sign-up takes, and a researcher
 of the study get 409 `join_required`: they join first
 ([below](#joining-outside-deployments)). A coder who left gets 403
 `coder_left`; any other login 403 `email_not_allowed`. Where the researchers assign the units, a coder who
-has no units in the deployed coder set gets 403 `no_units_yet`.
+has no units in the deployed coder set gets 403 `no_units_yet`. A
+claim link's token as the link (a coder's personal link from 0.10 is
+one) gets 409 `claim_link`, to anyone but a coder of the study: the
+client opens the claim link's page. A device whose session is of a coder
+without an address, linked to no login, gets 409 `claim_device` on
+every request: the person signs in and joins as that coder
+([checkDeviceClaim / deviceClaim](#checkdeviceclaim--deviceclaim)).
 
 **A crowd**: the session is of the coder with
 the link's participant id (`participantParam`, ignoring case; a link
@@ -124,7 +131,8 @@ units.
 Before a study is loaded, a request must show that it belongs there
 (`Deployments.admit`, `runtime/registry.ts`). One of:
 
-- the secret of one of the study's links (`x-link-secret`);
+- the secret of one of the study's links (`x-link-secret`), or a working
+  claim link's token there;
 - a device cookie that has a session in the study;
 - a continue link of the study ([redeemContinue](#redeemcontinue));
 - a deletion key of the study ([requestDeletion](#requestdeletion));
@@ -265,6 +273,17 @@ the most coders; a researcher of the study the same way) or claims it
 its address is another coder's), connects the coder with the study's
 researchers, and gives `{ link }`: the secret of the study's link, to
 start coding there (null: no link takes coders yet).
+
+### checkDeviceClaim / deviceClaim
+
+`POST /claim/check` and `POST /claim`, no body, no session needed: the
+join screen and Join for the team's coder whose session this device has
+(by its device cookie), after 409 `claim_device`. Both need a login (401
+`auth_required`; 403 `email_not_allowed` for an address that isn't
+confirmed) and are rate-limited per address (`claim`). Any other device,
+or a coder with an address or a login, gets 404 `claim_invalid`. `check`
+answers as [checkJoin](#joining-outside-deployments); `claim` joins as a
+claim link does (409 `coder_exists` the same way) and gives `{ link }`.
 
 ### Team studies (outside deployments)
 

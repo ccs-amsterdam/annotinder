@@ -658,9 +658,9 @@ their coder id and units by database id, never names or unit data.
   coders' groups in group sets the units don't have (`groups_unknown`);
   group sets, or a design that reads coders' groups, in a team
   (`groups_in_team`);
-- warnings: coders with a set who aren't linked to a login
-  (`coders_without_account`, contracts `coderSetChecks`: they can code once
-  they've used their claim link); a return link that uses
+- warnings: a team's coders who aren't linked to a login, with units or
+  not (`coders_without_account`, contracts `coderSetChecks`: they can code
+  once they've used their claim link); a return link that uses
   `$session.participant_id` while the link carries none
   (`participant_id_unset`); a
   loop's part `part_set` doesn't have; a part no loop shows (when every loop

@@ -325,6 +325,17 @@ export const CoderErrorCodeSchema = z.enum([
    * (`coderAccountEndpoints.checkJoin`, `join`) comes first.
    */
   "join_required",
+  /**
+   * The link is a claim link of a team's coder (409; so is a coder's
+   * personal link from 0.10): it opens as one, `/code/<deployment>/join?key=<secret>`.
+   */
+  "claim_link",
+  /**
+   * This device has the session of a team's coder who has no address or
+   * account (409): signing in and Join make the login that coder, with their
+   * answers (`coderEndpoints.checkDeviceClaim`, `deviceClaim`).
+   */
+  "claim_device",
   /** The coder left the study (403): no more units; their answers stay unless they asked for deletion. */
   "coder_left",
   /** The login is one of the team's coders, who get the units the researchers give them, and has none yet (403). */

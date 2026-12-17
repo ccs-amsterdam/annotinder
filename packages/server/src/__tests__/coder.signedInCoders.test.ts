@@ -196,7 +196,7 @@ describe("coders", () => {
     ]);
   });
 
-  it("deploying warns of coders with units linked to no login; a text field is no column with a role", async () => {
+  it("deploying warns of coders linked to no login; a text field is no column with a role", async () => {
     await addCoders(["anna", { name: "bob", email: "b@example.org" }, "carl"]);
     await createSet("anna", ["unit-1"], "coder_set");
     await createSet("bob", ["unit-2"], "coder_set");
@@ -227,7 +227,7 @@ describe("coders", () => {
     expect(deploy.status).toBe(200);
     expect(await deploy.json()).toMatchObject({
       warnings: expect.arrayContaining([
-        expect.objectContaining({ code: "coders_without_account", params: { count: 1 } }),
+        expect.objectContaining({ code: "coders_without_account", params: { count: 2 } }),
       ]),
     });
     // A text field isn't a column with a role

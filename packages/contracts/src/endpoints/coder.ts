@@ -135,6 +135,19 @@ export const coderEndpoints = {
    */
   requestDeletion: { method: "POST", path: "/deletion", request: DeletionKeySchema, response: z.void() },
   /**
+   * No session needed: the join screen for the team's coder whose session
+   * this device has, who has no address or account (after 409
+   * `claim_device`; docs/coder-identity.md §5). 401 `auth_required` without
+   * a login; 404 `claim_invalid` on any other device.
+   */
+  checkDeviceClaim: { method: "POST", path: "/claim/check", request: z.void(), response: JoinCheckSchema },
+  /**
+   * Joins as that coder, as a claim link does: linked to the login, with its
+   * address. 409 `coder_exists` when the login is a coder of the study
+   * already, or its address is another coder's.
+   */
+  deviceClaim: { method: "POST", path: "/claim", request: z.void(), response: JoinedSchema },
+  /**
    * Live updates: Server-Sent Events while the session is open (`access`,
    * `units`, `deployed`; the client then asks again). Never starts a
    * session. 503 `streams_full` when the server has as many open as

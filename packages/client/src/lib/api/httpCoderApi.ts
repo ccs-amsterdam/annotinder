@@ -183,6 +183,23 @@ export async function requestDeletion(baseUrl: string, key: string): Promise<voi
   if (!res.ok) throw await toError(res, path);
 }
 
+type DeviceClaimEndpoint = "checkDeviceClaim" | "deviceClaim";
+
+/**
+ * The device's claim of its session's coder, a team's coder without an
+ * address or account (`baseUrl` includes the deployment): the join screen
+ * (`checkDeviceClaim`) and Join (`deviceClaim`).
+ */
+export async function deviceClaimRequest<E extends DeviceClaimEndpoint>(
+  baseUrl: string,
+  endpoint: E,
+): Promise<z.infer<(typeof coderEndpoints)[E]["response"]>> {
+  const { method, path, response } = coderEndpoints[endpoint];
+  const res = await fetch(`${baseUrl}${path}`, { method, credentials: "same-origin", headers: CLIENT_HEADERS });
+  if (!res.ok) throw await toError(res, path);
+  return response.parse(await res.json()) as z.infer<(typeof coderEndpoints)[E]["response"]>;
+}
+
 type AccountEndpoint = keyof typeof coderAccountEndpoints;
 type AccountResponse<E extends AccountEndpoint> = z.infer<(typeof coderAccountEndpoints)[E]["response"]>;
 

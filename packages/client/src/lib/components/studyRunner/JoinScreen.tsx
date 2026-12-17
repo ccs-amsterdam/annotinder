@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { JoinCheck, JoinRequest, StudyResearcher } from "@annotinder/contracts";
 import { Button } from "@/components/ui/button";
-import { accountRequest } from "../../api/httpCoderApi";
+import { accountRequest, deviceClaimRequest } from "../../api/httpCoderApi";
 import { previewUrl } from "./previewUrl";
 import { SessionNotice } from "./SessionNotice";
 
@@ -11,34 +11,40 @@ import { SessionNotice } from "./SessionNotice";
  * Not now goes back to the coder's home. A researcher of the study may
  * join as a coder or preview it instead. `onJoined` gets the link to code
  * on (null: no link takes coders yet); `onProblem` gets a refusal of the
- * check (a link that doesn't work, signing in first).
+ * check (a link that doesn't work, signing in first). `deviceClaim`: the
+ * person joins as the coder of this device's session (the deployment's
+ * coder API, `…/d/<deployment>`), not as `request` says.
  */
 export function JoinScreen({
   apiUrl,
   request,
+  deviceClaim,
   onJoined,
   onProblem,
 }: {
   apiUrl: string;
   request: JoinRequest;
+  deviceClaim?: string;
   onJoined: (link: string | null) => void;
   onProblem?: (err: unknown) => void;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
-  const check = useJoinCheck(apiUrl, request, onProblem ?? ((err) => setFailed(messageOf(err))));
+  const check = useJoinCheck(apiUrl, request, deviceClaim, onProblem ?? ((err) => setFailed(messageOf(err))));
   const [joining, setJoining] = useState(false);
   if (!check)
     return <SessionNotice title={failed ? "This study can't be opened" : "Opening the study…"}>{failed}</SessionNotice>;
 
   const join = () => {
     setJoining(true);
-    accountRequest(apiUrl, "join", request).then(
-      ({ link }) => onJoined(link),
-      (err: unknown) => {
-        setJoining(false);
-        setFailed(messageOf(err));
-      },
-    );
+    joinCalls(apiUrl, request, deviceClaim)
+      .join()
+      .then(
+        ({ link }) => onJoined(link),
+        (err: unknown) => {
+          setJoining(false);
+          setFailed(messageOf(err));
+        },
+      );
   };
   const researcher = check.researcherOf;
   return (
@@ -67,15 +73,33 @@ export function JoinScreen({
   );
 }
 
-function useJoinCheck(apiUrl: string, request: JoinRequest, onProblem?: (err: unknown) => void): JoinCheck | null {
+/** The check and Join: as the request says, or the device's claim. */
+function joinCalls(apiUrl: string, request: JoinRequest, deviceClaim: string | undefined) {
+  if (deviceClaim)
+    return {
+      check: () => deviceClaimRequest(deviceClaim, "checkDeviceClaim"),
+      join: () => deviceClaimRequest(deviceClaim, "deviceClaim"),
+    };
+  return {
+    check: () => accountRequest(apiUrl, "checkJoin", request),
+    join: () => accountRequest(apiUrl, "join", request),
+  };
+}
+
+function useJoinCheck(
+  apiUrl: string,
+  request: JoinRequest,
+  deviceClaim: string | undefined,
+  onProblem?: (err: unknown) => void,
+): JoinCheck | null {
   const [check, setCheck] = useState<JoinCheck | null>(null);
   const problem = useRef(onProblem);
   const { deployment, link, token } = request;
   useEffect(() => {
-    accountRequest(apiUrl, "checkJoin", { deployment, link, token }).then(setCheck, (err: unknown) =>
-      problem.current?.(err),
-    );
-  }, [apiUrl, deployment, link, token]);
+    joinCalls(apiUrl, { deployment, link, token }, deviceClaim)
+      .check()
+      .then(setCheck, (err: unknown) => problem.current?.(err));
+  }, [apiUrl, deployment, link, token, deviceClaim]);
   return check;
 }
 

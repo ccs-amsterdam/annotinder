@@ -27,8 +27,9 @@ ${format === "xlsx" ? XLSX_NOTE : CSV_NOTE}
 annotations.csv  A row per unit and coder: the unit's id (unit_id), the unit
                  version the coder saw (unit_version_id), what the unit was
                  to the coder when they got it (unit_kind: practice, check,
-                 overlap or none; empty where it wasn't recorded, as for the
-                 example answers), the coder, when they
+                 overlap or none; where that wasn't recorded, as for answers
+                 from before version 0.11, the unit's test set at download),
+                 the coder, when they
                  first and last answered, the design version (design_version:
                  n of designs/v<n>.json),
                  the time the coder's browser measured on the unit's

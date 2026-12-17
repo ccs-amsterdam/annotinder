@@ -24,3 +24,14 @@ UPDATE "coders" c SET "user_id" = (
     SELECT u."id" FROM "users" u WHERE u."email" = lower(c."email")
     ORDER BY u."registered_at" IS NOT NULL DESC, u."last_login_at" DESC NULLS LAST, u."id" DESC LIMIT 1)
   WHERE c."joined_by" = 'invited' AND c."email" IS NOT NULL;
+--> statement-breakpoint
+-- A live personal link of a coder linked to no login is their claim link, for 90 days: its secret is the token,
+-- kept as its hash only (the link gets a random secret)
+WITH "claimed" AS (
+  UPDATE "coders" c SET "claim_key_hash" = encode(sha256(convert_to(p."secret", 'UTF8')), 'hex'),
+    "claim_expires_at" = now() + interval '90 days'
+  FROM "personal_links" p
+  WHERE c."study_id" = p."study_id" AND c."coder" = p."coder" AND c."joined_by" = 'invited' AND c."user_id" IS NULL
+  RETURNING p."secret")
+UPDATE "links" l SET "secret" = replace(gen_random_uuid()::text, '-', '') FROM "claimed" WHERE l."secret" = "claimed"."secret";--> statement-breakpoint
+DROP TABLE "personal_links";

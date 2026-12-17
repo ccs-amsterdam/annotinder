@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import { migrationsFolder } from "../db/index.js";
+import { sha256Hex } from "../shared/crypto.js";
 
 // Migrations 0015 and 0016 on a database 0.10.1 left: a team's coders are
 // linked to logins (docs/coder-identity.md §2), those with a session have
@@ -38,9 +39,13 @@ export async function teamsFrom0101(exec: Exec): Promise<void> {
     UPDATE studies SET owner_id = 4 WHERE id IN (1, 3);
     INSERT INTO roles (role, study_id, user_id) VALUES ('ADMIN', 1, 4), ('WRITE', 1, 5), ('ADMIN', 3, 5);
     INSERT INTO links (study_id, label, secret) VALUES (1, 'Open link', 'secret1');
+    INSERT INTO links (study_id, label, secret, params, revoked_at) VALUES
+      (1, 'carl1234', 'carl-secret', '{"coder": "carl1234"}', NULL), (1, 'bob12345', 'bob-secret', '{"coder": "bob12345"}', NULL),
+      (1, 'eve12345', 'eve-secret', '{"coder": "eve12345"}', now());
     INSERT INTO coders (study_id, coder, kind, pseudonym, name, email) VALUES
       (1, 'anna1234', 'expert', 'p1', 'Anna', 'anna@uni.nl'), (1, 'bob12345', 'expert', 'p2', 'Bob', 'bob@uni.nl'),
       (1, 'carl1234', 'expert', 'p3', 'Carl', NULL), (1, 'dora1234', 'expert', 'p4', 'Dora', 'dora@uni.nl'),
+      (1, 'eve12345', 'expert', 'p5', 'Eve', NULL),
       (2, 'anon1234', 'crowd', 'p1', NULL, NULL), (3, 'bob67890', 'expert', 'p1', 'Bob', 'bob@uni.nl');
     INSERT INTO coder_sessions (study_id, link_id, coder, created) VALUES (1, 1, 'anna1234', '2026-01-02T03:04:05Z');
   `);
@@ -67,11 +72,27 @@ export async function teamsFrom0101(exec: Exec): Promise<void> {
     link(1, "bob12345", 6, "bob@uni.nl", false),
     link(1, "carl1234", null, null, false),
     link(1, "dora1234", 3, "dora@uni.nl", false),
+    link(1, "eve12345", null, null, false),
     link(2, "anon1234", null, null, false),
     link(3, "bob67890", 6, "bob@uni.nl", false),
   ]);
   expect(await exec(`SELECT count(*)::int AS n FROM users`)).toEqual([{ n: 6 }]);
   await joinedWithSessions(exec);
+  await personalLinksClaim(exec);
+}
+
+/**
+ * 0015: a live personal link of a coder linked to no login is their claim link for 90 days (its hash; the link
+ * gets another secret). Bob is linked to his address's login, Eve's link was revoked: nothing for them.
+ */
+async function personalLinksClaim(exec: Exec): Promise<void> {
+  const claims = await exec(`SELECT coder, claim_key_hash AS hash,
+      round(extract(epoch FROM claim_expires_at - now()) / 86400) AS days FROM coders WHERE claim_key_hash IS NOT NULL`);
+  expect(claims).toEqual([{ coder: "carl1234", hash: sha256Hex("carl-secret"), days: expect.anything() }]);
+  expect(Number(claims[0]!.days)).toBe(90);
+  const secrets = (await exec(`SELECT secret FROM links ORDER BY id`)).map((r) => r.secret);
+  expect(secrets).toEqual(["secret1", expect.not.stringMatching(/^carl-secret$/), "bob-secret", "eve-secret"]);
+  expect(await exec(`SELECT to_regclass('personal_links') AS t`)).toEqual([{ t: null }]);
 }
 
 /** 0016: a coder with a session joined when it started; the creator (else the first ADMIN) is the contact person; connections. */

@@ -25,14 +25,10 @@ export type CoderStanding = Pick<
   "joinedBy" | "blockedAt" | "blockMessage" | "email" | "maxUnits"
 >;
 
-/** What a team's coder without an email address is told: they join with a claim link. */
-const NO_EMAIL_MESSAGE =
-  "You sign in to this study with an account the researchers haven't linked yet: ask them for your claim link";
-
 /**
  * A coder as the runtime sees it: no identifying data, except the email the
  * coder signed in with. A team's coder without an email address (linked to
- * no login) can't continue (as if blocked) until they used their claim link.
+ * no login) counts as blocked: they code once they are claimed (shared/claimLinks.ts).
  */
 export function toCoder(row: SessionRow, who: CoderStanding): Coder {
   const noEmail = signsIn(who.joinedBy) && who.email === null;
@@ -40,7 +36,7 @@ export function toCoder(row: SessionRow, who: CoderStanding): Coder {
     sessionId: row.id,
     joinedBy: who.joinedBy,
     blocked: who.blockedAt !== null || noEmail,
-    blockMessage: noEmail && who.blockedAt === null ? NO_EMAIL_MESSAGE : who.blockMessage,
+    blockMessage: who.blockMessage,
     assignments: row.assignments ?? {},
     ended: row.ended,
     started: row.created,

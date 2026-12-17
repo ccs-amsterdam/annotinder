@@ -71,6 +71,15 @@ under one version.
   sign in by account from then on, not by the address the login has.
   Invitations made only for coders don't show in the admins' list of
   users, and go when their coder does.
+- **Personal links of coders without an address become claim links**
+  (migrations `0003_release_0_11` and `0015_coder_accounts`): a coder
+  linked to no account whose personal link wasn't revoked opens their old
+  link, signs in, presses **Join** and goes on with their answers. It works
+  once, for 90 days after the update; a claim link made later replaces it.
+  The database keeps only its hash. Such a coder can also go on from the
+  device they coded on: it asks them to sign in and join.
+- **The log says what the update did** at the start: the migrations
+  applied (and how many in all) and the data steps that ran.
 - **Joining, connections and the contact person** (migration
   `0016_connections`): a team's coder who started a session joined at its
   start (`coders.joined_at`); the others join on the join screen. The
@@ -228,7 +237,7 @@ under one version.
 - **Claim links**: **Copy claim link…** in the menu of a coder without an
   account gives a link that makes whoever signs in through it and presses
   **Join** that coder.
-  It works once, for 30 days. Deploying warns of coders with units who
+  It works once, for 30 days. Deploying warns of a team's coders who
   aren't linked yet (it used to refuse coders without an address).
 - **Anyone with the link can join** (Settings › Coders, a team): whoever
   signs in on the link and presses **Join** becomes a coder (_Signed up_), optionally only
@@ -380,7 +389,8 @@ under one version.
   `feedback_<question>` keep those columns.
 - **Each annotation says the kind its unit had when the coder got it**:
   `unit_kind` in `annotations.csv` (`practice`, `check`, `overlap`,
-  `none`), `unitKind` in the API.
+  `none`), `unitKind` in the API. For answers from before, whose unit
+  wasn't recorded as handed out, it is the unit's test set now.
 - **Deploying warns when the design shows a right-answer column**: coders
   would get it with every unit.
 
@@ -407,7 +417,9 @@ under one version.
 - **Joining a team's study**: the first time, a join screen shows the
   study and its researchers: "To join, you and the researchers will see
   each other's name and email address.", with **Join** and **Not now**
-  (nothing is stored). The same with a claim link. A new coder whose
+  (nothing is stored). The same with a claim link, and on a device
+  with a session of a coder the researchers haven't linked to an account
+  ("Sign in to go on"). A new coder whose
   units are assigned by the researchers sees "You've joined. The
   researchers haven't given you units yet."
 - **The Code page has tabs**: **Team studies** (with their researchers,
@@ -488,7 +500,10 @@ under one version.
   never through MCP); joining a team's study with `POST
   /api/coder/join/check` and `POST /api/coder/join` (a link's secret or a
   claim link's token), before which a session answers 409
-  `join_required`; leaving with `POST /api/coder/team/:deployment/leave`
+  `join_required`; a claim link opened as the study's link answers 409
+  `claim_link`, and a device with the session of a coder linked to no
+  login 409 `claim_device` (`POST /api/d/:deployment/claim/check` and
+  `POST /api/d/:deployment/claim`); leaving with `POST /api/coder/team/:deployment/leave`
   (then 403 `coder_left`), `GET /api/coder/team` and `PUT
   /api/coder/team/settings`; `GET /me/connections` and `PUT
   /me/connections/:userId/tags` (web session only); a study's

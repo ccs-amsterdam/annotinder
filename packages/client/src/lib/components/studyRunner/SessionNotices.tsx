@@ -1,13 +1,14 @@
-import type { ComponentType } from "react";
-import type { StudyContact } from "@annotinder/contracts";
+import { useEffect, useState, type ComponentType } from "react";
+import { claimLinkPath, type StudyContact } from "@annotinder/contracts";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CoderApiError } from "../../api/httpCoderApi";
 import { coderLoginUrl, logInWithAnotherAccount } from "../../session/coderSession";
 import { CoderElsewhere } from "./CoderElsewhere";
 import { JoinScreen } from "./JoinScreen";
 import { ResearcherLink } from "./ResearcherLink";
 import { useLoginAvailable } from "./hooks";
-import { SessionNotice } from "./SessionNotice";
+import { LoadingScreen, SessionNotice } from "./SessionNotice";
 
 // The errors a coder can run into (the server's error codes, contracts
 // `CoderErrorCode`): what the coding screen shows instead of a question.
@@ -45,6 +46,8 @@ const ERROR_NOTICES: Record<string, ComponentType<SessionErrorProps>> = {
   ),
   anonymous_start: AnonymousStartNotice,
   join_required: JoinNotice,
+  claim_link: ClaimLinkNotice,
+  claim_device: DeviceClaimNotice,
   coder_left: CoderLeftNotice,
   auth_required: LoginNotice,
   email_not_allowed: EmailNotAllowedNotice,
@@ -109,20 +112,68 @@ function AnonymousStartNotice({ errorEmail, onStartAnonymous }: SessionErrorProp
   );
 }
 
-/**
- * A team's study the signed-in person hasn't joined yet: the join screen.
- * The session's base URL ends in `/d/<deployment>`.
- */
-function JoinNotice({ baseUrl, linkSecret, onRetry }: SessionErrorProps) {
+/** The API's URL and the deployment, from the session's base URL (`…/d/<deployment>`). */
+function deploymentOf(baseUrl: string): { apiUrl: string; deployment: string } | null {
   const match = /^(.*)\/d\/([^/]+)\/?$/.exec(baseUrl);
-  if (!match) return null;
-  const [, apiUrl, deployment] = match;
+  return match ? { apiUrl: match[1]!, deployment: decodeURIComponent(match[2]!) } : null;
+}
+
+/** A team's study the signed-in person hasn't joined yet: the join screen. */
+function JoinNotice({ baseUrl, linkSecret, onRetry }: SessionErrorProps) {
+  const at = deploymentOf(baseUrl);
+  if (!at) return null;
+  return <JoinScreen apiUrl={at.apiUrl} request={{ deployment: at.deployment, link: linkSecret }} onJoined={onRetry} />;
+}
+
+/** The link is a claim link (a coder's personal link from before is): its page. */
+function ClaimLinkNotice({ baseUrl, linkSecret }: SessionErrorProps) {
+  const at = deploymentOf(baseUrl);
+  const target = at && linkSecret ? claimLinkPath(at.deployment, linkSecret) : null;
+  useEffect(() => {
+    if (target) window.location.replace(target);
+  }, [target]);
+  return <LoadingScreen />;
+}
+
+/**
+ * This device's session is of a team's coder the researchers haven't
+ * linked to an account: the person signs in, and joins as that coder.
+ */
+function DeviceClaimNotice({ baseUrl, onRetry }: SessionErrorProps) {
+  const [refused, setRefused] = useState<unknown>(null);
+  const at = deploymentOf(baseUrl);
+  if (!at) return null;
+  if (refused instanceof CoderApiError && refused.code === "auth_required") return <ClaimSignIn />;
+  if (refused)
+    return (
+      <SessionNotice title="This study can't be opened">
+        <p>{refused instanceof Error ? refused.message : String(refused)}</p>
+      </SessionNotice>
+    );
+  const onProblem = (err: unknown) => setRefused(err ?? "Something went wrong");
   return (
     <JoinScreen
-      apiUrl={apiUrl!}
-      request={{ deployment: decodeURIComponent(deployment!), link: linkSecret }}
+      apiUrl={at.apiUrl}
+      request={{ deployment: at.deployment }}
+      deviceClaim={baseUrl}
       onJoined={onRetry}
+      onProblem={onProblem}
     />
+  );
+}
+
+/** Signing in to go on with this device's session. */
+function ClaimSignIn() {
+  return (
+    <SessionNotice title="Sign in to go on">
+      <p>
+        You coded in this study on this device. It now asks you to sign in: your answers so far stay with you. Sign in
+        with the account you want to code with.
+      </p>
+      <Button type="button" className="mt-2" onClick={() => window.location.assign(coderLoginUrl())}>
+        Sign in
+      </Button>
+    </SessionNotice>
   );
 }
 

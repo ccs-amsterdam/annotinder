@@ -16,7 +16,7 @@ import { coders, deployments, designVersions, sessionDevices, studies, units as 
 import { collectLoops } from "../runtime/designItems.js";
 import { DbStore } from "../runtime/dbStore.js";
 import { loadStops } from "../runtime/stops.js";
-import { answerWithoutUnitText, anyOf, unitDataHash, unitVersionData } from "../db/sql.js";
+import { answerWithoutUnitText, anyOf, unitDataHash, unitKindOf, unitVersionData } from "../db/sql.js";
 import { listCoderDeletions } from "./coderDeletion.js";
 import { deploymentVersions } from "./deployments.js";
 import { toDesignVersion } from "./designVersions.js";
@@ -47,8 +47,11 @@ export interface ExportOptions {
   unitData?: boolean;
 }
 
-/** Raised when what an export of the same data holds changes, so exports kept from before are made again (2: spans without their text without `units:read`). */
-const EXPORT_REVISION = 2;
+/**
+ * Raised when what an export of the same data holds changes, so exports kept from before are made again (2: spans
+ * without their text without `units:read`; 3: the unit kind of answers without a record of the unit handed out).
+ */
+const EXPORT_REVISION = 3;
 
 /**
  * What an export of the study holds, as a short hash: it changes when
@@ -85,7 +88,8 @@ export async function exportStamp(db: Db, studyId: number): Promise<string> {
 const answersQuery = (studyId: number, withUnitText: boolean): SQL => sql`
   SELECT a.id, a.unit_id AS "unitId", u.external_id AS "externalId", a.session_id AS "sessionId", s.coder,
     a.variable, ${withUnitText ? sql`a.value` : answerWithoutUnitText(sql`a.value`)} AS value, a.design_version_id AS "designVersionId", a.unit_version_id AS "unitVersionId",
-    a.device_id AS "deviceId", a.assigned, a.timing, v.first_served AS "servedAt", v.kind AS "unitKind", a.created, a.updated,
+    a.device_id AS "deviceId", a.assigned, a.timing, v.first_served AS "servedAt",
+    ${unitKindOf(sql.raw("a.study_id"), sql.raw("a.unit_id"), sql.raw("v.kind"))} AS "unitKind", a.created, a.updated,
     a.retired_at AS "retiredAt"
   FROM annotation_values a
   LEFT JOIN units u ON u.id = a.unit_id

@@ -231,7 +231,12 @@ signs in through it and presses **Join** this coder, with their
 account's address. It works
 once, for 30 days; a new link replaces the old one. Send it to that
 person only. The **Email** column shows _not linked_ for a coder without
-an address. Deploying warns of coders with units who aren't linked yet.
+an address. Deploying warns of coders who aren't linked yet.
+
+A coder without an address who coded on a device can go on there: the
+device asks them to sign in and press **Join**, and they become this
+coder, as with a claim link. After the update to 0.11, a coder's old
+personal link works as their claim link for 90 days.
 
 ### Anyone with the link can join
 

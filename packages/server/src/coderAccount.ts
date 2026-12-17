@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import type { Env, Server } from "./context.js";
 import { HttpError } from "./shared/http.js";
-import { loginReader, withVerifiedEmail } from "./runtime/requestCoder.js";
+import { loginReader, verifiedLogin, withVerifiedEmail } from "./runtime/requestCoder.js";
 import { requireClientHeader } from "./runtime/session.js";
 import { coderStudies, signedInSessionsOf, unopenedStudies } from "./shared/coderStudies.js";
 import { eq } from "drizzle-orm";
@@ -38,10 +38,9 @@ export function coderAccount(server: Server): Hono<Env> {
   });
   // The join screen of a team's study, and joining it (docs/coder-identity.md §5)
   // A login whose address isn't confirmed (any more) signs in as no one here (docs/coder-identity.md §5)
-  const verified = async (c: Context<Env>, what: string) => {
-    const user = withVerifiedEmail(server, await loggedIn(c, what));
-    if (!user) throw new HttpError(403, "Your login's email address isn't verified", "email_not_allowed");
-    return user;
+  const verified = (c: Context<Env>, what: string) => {
+    requireClientHeader(c);
+    return verifiedLogin(server, c, what);
   };
   app.post("/coder/join/check", rateLimit(server.rateLimiter, "claim"), async (c) => {
     const user = await verified(c, "join the study");

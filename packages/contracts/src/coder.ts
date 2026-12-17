@@ -216,11 +216,11 @@ export const CoderAccountSchema = z.enum(["registered", "address", "none"]);
 export type CoderAccount = z.infer<typeof CoderAccountSchema>;
 
 /**
- * What coders with units of their own (the `coder_set` about to be
- * deployed) need, as deploy issues (`coders`: their coder ids): they sign
- * in, so a coder linked to no login (`linked: false`; undefined: not
- * known to the caller) can code only once they used their claim link (a
- * warning).
+ * What a team's coders need (all of them on deploy; on the Coders page,
+ * those with units in the `coder_set`), as deploy issues (`coders`: their
+ * coder ids): they sign in, so a coder linked to no login (`linked: false`;
+ * undefined: not known to the caller) can code only once they used their
+ * claim link (a warning).
  */
 export function coderSetChecks(assigned: readonly { coder: string; linked?: boolean }[]): DeployIssue[] {
   const unlinked = assigned.filter((c) => c.linked === false).map((c) => c.coder);

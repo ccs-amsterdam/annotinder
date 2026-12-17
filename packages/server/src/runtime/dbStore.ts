@@ -53,9 +53,14 @@ import { advisoryLock, inTurn, lockUnits } from "../db/locks.js";
 import { insertCodings, putAnnotation } from "../shared/annotations.js";
 import { addDevice, findOrCreateCoder, knownCoder, type Started } from "./startSession.js";
 import { coderLeft } from "../shared/joining.js";
+import { claimsByDevice } from "../shared/claimLinks.js";
 import { identityValues } from "./sessionValues.js";
 import { coderIdentity } from "../shared/studyCoders.js";
 import { abandonedBefore, type DrawnCoder, type GroupedCoder, type Store } from "./store.js";
+
+/** 409 `claim_device`: the device's session is of a team's coder without an address or login, who signs in and joins first. */
+const claimDevice = () =>
+  new HttpError(409, "Sign in to go on: you join as the coder of this device's session", "claim_device");
 
 /** A study's data in the database. */
 export class DbStore implements Store {
@@ -118,8 +123,9 @@ export class DbStore implements Store {
   async resolveCoder(request: ResolveCoderRequest): Promise<ResolvedCoder> {
     const keys = [request.coderKey, ...(request.otherKeys ?? [])];
     const resolved = (found: Started) => {
-      // A team's coder who left gets nothing more (docs/coder-identity.md §5)
+      // A team's coder who left gets nothing more; one without an address or login is claimed first (docs/coder-identity.md §5)
       if (found.coder.leftAt) throw coderLeft();
+      if (claimsByDevice(found.coder)) throw claimDevice();
       return { coder: toCoder(found.session, found.coder), deviceId: found.deviceId };
     };
     // The common case, a device that has a session here: one query.

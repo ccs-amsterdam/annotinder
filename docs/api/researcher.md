@@ -1553,7 +1553,7 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    check the draft distribution against the study's kind
    (`distribution_invalid`), and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
-   and warn of `coders_without_account`, coders with a set but without a login,
+   and warn of `coders_without_account`, a team's coders without a login,
    `groups_unknown` for a design that reads coders' groups in group sets
    the units don't have, `groups_in_team` for group sets in a team, `coder_details_in_team` for URL
    parameters that are coder details in a team;

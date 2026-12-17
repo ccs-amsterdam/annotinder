@@ -95,14 +95,38 @@ export async function openPostgres(connectionString: string, limits = DEFAULT_TI
     await client.query("SET statement_timeout = 0");
     await client.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK]);
     const migrating = drizzlePg({ client, ...options });
+    const db = migrating as unknown as Db;
+    const before = await appliedMigrations(db);
     await migratePg(migrating, { migrationsFolder });
-    await upgradeDatabase(migrating as unknown as Db);
+    const steps = await upgradeDatabase(db);
+    logUpdate(before, await appliedMigrations(db), steps);
   } finally {
     await client.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK]).catch(() => {});
     await client.query("RESET statement_timeout").catch(() => {});
     client.release();
   }
   return Object.assign(drizzlePg({ client: pool, ...options }) as unknown as Db, { close: () => pool.end() });
+}
+
+/** How many SQL migrations the database has had (none before the first). */
+async function appliedMigrations(db: Db): Promise<number> {
+  const table = await row<{ found: string | null }>(
+    db,
+    sql`SELECT to_regclass('drizzle.__drizzle_migrations') AS found`,
+  );
+  if (!table?.found) return 0;
+  return (await row<{ n: number }>(db, sql`SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations`))!.n;
+}
+
+/** Says at startup what the update of the database did: the migrations applied, and the data steps that ran. */
+function logUpdate(before: number, after: number, steps: string[]): void {
+  const applied = after - before;
+  console.log(
+    applied > 0
+      ? `Database: applied ${applied} migration${applied === 1 ? "" : "s"} (${after} in all)`
+      : `Database: up to date (${after} migrations)`,
+  );
+  if (steps.length > 0) console.log(`Database: ran data steps ${steps.join(", ")}`);
 }
 
 /** Whether the database answers a query within `timeoutMs` (the readiness check, `GET /api/ready`). */

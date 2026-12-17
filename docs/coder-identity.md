@@ -523,8 +523,8 @@ coding. Code: `runtime/requestCoder.ts`, `DeploymentRuntime.resolveCoder`,
   each, found by the coder: after the researchers
   change a coder's address, the new address's login continues that coder's session
   and the old one has no access. The first sign-in confirms the coder
-  (`coders.email_verified_at`, §2). Deploying warns of coders with
-  units who have no login (`coders_without_account`, `architecture.md`
+  (`coders.email_verified_at`, §2). Deploying warns of a team's coders
+  linked to no login (`coders_without_account`, `architecture.md`
   §8.4): they can code once they've used their claim link.
 - **Who codes here.** The coding screen shows "Signed in as X (N units)"
   with **Sign in with another account** (`SignedInAsLine`), for a shared
@@ -657,7 +657,27 @@ connected researchers the same way (`GET /coder/team`).
   address to the login's verified one and confirms them; it is refused
   (409 `coder_exists`) when the login is a coder of the study already or
   its address is another coder's. Making a link is in the study log
-  (`claim_link_made`); joining is rate-limited (`claim`).
+  (`claim_link_made`); joining is rate-limited (`claim`). A claim link
+  opened as the study's link (`/code/<deployment>?link=<token>`) gets 409
+  `claim_link`, and the coding screen goes to the claim link's page.
+- **Personal links from 0.10.** A coder linked to no login whose
+  personal link (`/code/<deployment>?link=<secret>`) wasn't revoked has it
+  as their claim link after the update (migrations 0003 and 0015): its
+  secret is the token, kept only as its hash, for 90 days; the link row
+  gets a random secret. So the coder opens the link they have, signs in,
+  joins, and goes on in their session. A claim link made later replaces
+  it.
+- **A device's own session.** A device with the session of a team's
+  coder without an address, linked to no login (`claimsByDevice`), can't
+  code on it: every request gets 409 `claim_device` (`DbStore`), and the
+  coding screen asks to sign in ("Sign in to go on") and shows the join
+  screen (`POST /d/:deployment/claim/check`, `POST /d/:deployment/claim`,
+  under the deployment, where the device cookie goes). **Join** claims the
+  coder as a claim link does (409 `coder_exists` the same way). The device
+  key is the proof: it derives from the device's random id, which never
+  leaves its cookie. Never for a crowd's coders, or a coder with an
+  address or a login. Such a study is on the device's Code page as any
+  study it opened, and opens there.
 
 Possible later: a system with its own login (e.g. AmCAT) vouches for a coder
 with a short signed assertion, so coders don't log in twice.

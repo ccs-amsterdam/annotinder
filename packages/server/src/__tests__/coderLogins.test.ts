@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ClaimLink, SessionResponse } from "@annotinder/contracts";
 import { ensureUser } from "../shared/accounts.js";
+import { createSession } from "../shared/sessions.js";
 import { DEMO_PUBLIC_ID } from "../db/publicId.js";
 import { query } from "./testDb.js";
 import {
   accountCall,
   addCoders,
+  CODER_LOGIN,
+  coder,
   adminHeaders,
   coderId,
   codersWithDetails,
@@ -16,6 +19,7 @@ import {
   redeploy,
   restart,
   send,
+  sentiment,
   server,
   signIn,
   signedInCoder,
@@ -252,18 +256,81 @@ describe("claim links", () => {
     expect(await linkOf("anna")).toBeNull();
   });
 
-  it("let a coder who lost their address continue with their answers", async () => {
-    await createSet("anna", ["unit-1"], "coder_set");
+  it("open as one from the study's page: the link goes to the claim page, also for who isn't signed in", async () => {
+    const token = await setUp();
+    const opened = (device: string) => send(device, "/session", {}, { "x-link-secret": token });
+    expect(await opened("anon")).toMatchObject({ status: 409 });
+    expect(await (await opened("anon")).json()).toMatchObject({ code: "claim_link" });
+    // For a coder of the study it is no link: they open the study's
+    await addCoders([{ name: "bob", email: "bob@uni.nl" }]);
+    await signIn("bob", "bob@uni.nl");
+    expect(await (await opened("bob")).json()).toMatchObject({ code: "link_not_found" });
+    // Used, it is no claim link any more
+    await signIn("anna", "anna@uni.nl");
+    expect((await claimCall("anna", "join", token)).status).toBe(200);
+    expect(await (await opened("anon")).json()).toMatchObject({ code: "auth_required" });
+  });
+});
+
+describe("a device's own session", () => {
+  /** Adds a login to a device, keeping its device cookie. */
+  const addLogin = async (device: string, email: string) => {
+    const cookies = devices.get(device)!.cookies;
+    const user = await ensureUser(db, email);
+    cookies.set("annotinder_session", await createSession(db, user.id, CODER_LOGIN));
+  };
+  const deviceClaim = async (device: string, path: "/claim" | "/claim/check") => {
+    const res = await send(device, path, { method: "POST" });
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+  /** Anna codes on her device, then loses her address and login (a coder of 0.10 who came by her personal link). */
+  const setUp = async () => {
+    await createSet("anna", ["unit-1", "unit-2"], "coder_set");
     await redeploy({}, [teamSession()]);
     const anna = await signedInCoder("anna");
-    expect((await anna.next())?.externalId).toBe("unit-1");
+    expect((await anna.submit((await anna.next())!.id, sentiment("positive"))).status).toBe(200);
+    devices.get("anna")!.cookies.delete("annotinder_session");
     await query(db, "UPDATE coders SET email = NULL, user_id = NULL WHERE name = 'anna'");
-    useServer(restart());
-    const refused = await anna.call("/loop/loop_1/next");
-    expect(refused.status).toBe(403);
-    expect(await refused.json()).toMatchObject({ code: "coder_blocked", error: expect.stringContaining("claim link") });
-    expect((await claimCall("anna", "join", await makeLink("anna"))).status).toBe(200);
-    useServer(restart());
-    expect((await anna.call("/loop/loop_1/next")).status).toBe(200);
+    return anna;
+  };
+
+  it("claims its coder: the device signs in and joins, and goes on with the answers", async () => {
+    const anna = await setUp();
+    const before = await coderId("anna");
+    const refused = await anna.call("/session");
+    expect([refused.status, ((await refused.json()) as { code: string }).code]).toEqual([409, "claim_device"]);
+    expect(await deviceClaim("anna", "/claim/check")).toMatchObject({ status: 401, body: { code: "auth_required" } });
+    await addLogin("anna", "a.devries@work.nl");
+    expect(await deviceClaim("anna", "/claim/check")).toMatchObject({ status: 200, body: { researcherOf: null } });
+    expect(await linkOf("anna")).toBeNull();
+    expect(await deviceClaim("anna", "/claim")).toMatchObject({ status: 200, body: { link: await studyLink() } });
+    expect(await linkOf("anna")).toEqual({ email: "a.devries@work.nl", registered: true });
+    const session = await anna.session();
+    expect([session.session.coder, session.progress]).toMatchObject([before, expect.anything()]);
+    expect((await anna.next())?.externalId).toBe("unit-2");
+    // Claimed: the device claims no more
+    expect((await deviceClaim("anna", "/claim")).body).toMatchObject({ code: "claim_invalid" });
+  });
+
+  it("claims only a team's coder without an address or login, never for a login that is a coder already", async () => {
+    await setUp();
+    await addCoders([{ name: "bob", email: "bob@uni.nl" }]);
+    await addLogin("anna", "bob@uni.nl");
+    expect(await deviceClaim("anna", "/claim")).toMatchObject({ status: 409, body: { code: "coder_exists" } });
+    // Another device, or one without a session here, claims nothing
+    await signIn("eve", "eve@uni.nl");
+    expect(await deviceClaim("eve", "/claim/check")).toMatchObject({ status: 404, body: { code: "claim_invalid" } });
+    // Once the researchers give her an address, she signs in with it instead
+    await researcher("PATCH", `/coders/${await coderId("anna")}`, { email: "anna@uni.nl" });
+    expect((await coder("anna", null).call("/session")).status).toBe(200);
+    expect(await deviceClaim("anna", "/claim/check")).toMatchObject({ status: 404, body: { code: "claim_invalid" } });
+  });
+
+  it("of a crowd's coder claims nothing", async () => {
+    await redeploy({}, [crowdSession()]);
+    const crowd = coder("crowd", await studyLink());
+    expect((await crowd.call("/session")).status).toBe(200);
+    await addLogin("crowd", "eve@uni.nl");
+    expect(await deviceClaim("crowd", "/claim/check")).toMatchObject({ status: 404, body: { code: "claim_invalid" } });
   });
 });

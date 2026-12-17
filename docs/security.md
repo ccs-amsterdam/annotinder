@@ -588,7 +588,18 @@ coders' answers; who can get them, and when they are removed:
   nothing); it is refused for a login that already is a coder of the study
   or whose address is another coder's. Rate limited per address (§3); a
   guessed token finds nothing (404 `claim_invalid`, the same for every
-  reason).
+  reason). A coder's personal link from 0.10, of a coder linked to no login
+  and not revoked, is their claim link for 90 days after the update: its
+  128-bit secret was given to that coder only (and seen by the study's
+  researchers, who can make claim links anyway); only its hash is kept,
+  and the link row gets a random secret, so the Links page shows no
+  working token.
+- **A device's own session claims its coder** (`coder-identity.md` §5)
+  only for a team's coder without an address, linked to no login (one
+  who can't code otherwise), never a crowd's: the proof is the device
+  key, derived from the device's random id, which stays in its `HttpOnly`
+  cookie. The same login, Join and refusals as a claim link, and the same
+  rate limit.
 - **Joining a team's study** (`coder-identity.md` §5) needs an explicit
   **Join**: opening the link stores nothing, and a coder gets no units or
   session before. The join screen shows the study's researchers (role

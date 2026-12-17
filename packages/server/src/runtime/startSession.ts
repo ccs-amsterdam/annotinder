@@ -8,6 +8,7 @@ import { HttpError } from "../shared/http.js";
 import { coderDetailValues, linkParticipantId, sessionValues, type SessionRules } from "./sessionValues.js";
 import { coderOfUser, confirmCoder, linkCoder, type StudyCoder } from "../shared/studyCoders.js";
 import { coderLeft, mayJoin, noAccess } from "../shared/joining.js";
+import { claimLinkStudy } from "../shared/claimLinks.js";
 import { studyContact } from "../shared/studies.js";
 import { nothingHere } from "./session.js";
 import type { CoderLogin, ResolveCoderRequest } from "./types.js";
@@ -93,7 +94,8 @@ export const coderBlocked = (message: string | null) =>
 /**
  * The session of a device that has none here (docs/coder-identity.md §5).
  * A team's coders sign in: a login that is one of them who joined is that
- * coder (401 `auth_required` without a login); one who may join but hasn't
+ * coder (401 `auth_required` without a login); a claim link opened as the
+ * study's link goes to the claim page (409 `claim_link`); one who may join but hasn't
  * gets 409 `join_required` (the join screen comes first), one who left 403
  * `coder_left`, anyone else 403 `email_not_allowed`. A crowd's coders come
  * by the link.
@@ -108,8 +110,9 @@ export async function findOrCreateCoder(
   if (!rules) throw nothingHere();
   if (rules.kind === "crowd") return linkSession(db, studyId, request, rules, opener);
   const { login } = opener;
+  const mine = login && (await coderOfUser(db, studyId, login.id));
+  if (!mine && (await opensAsClaimLink(db, studyId, request.linkSecret))) throw claimLink();
   if (!login) throw new HttpError(401, "This study requires login", "auth_required");
-  const mine = await coderOfUser(db, studyId, login.id);
   if (mine?.leftAt) throw coderLeft();
   if (mine?.joinedAt) return signedInSession(db, studyId, request, rules, mine, login);
   if (mine) throw joinRequired();
@@ -118,6 +121,14 @@ export async function findOrCreateCoder(
   if (await mayJoin(db, studyId, login, request.linkSecret)) throw joinRequired();
   throw noAccess();
 }
+
+/** Whether the link the request came with is a claim link of the study's coder (a personal link from 0.10 is). */
+async function opensAsClaimLink(db: Db, studyId: number, secret: string | undefined): Promise<boolean> {
+  return secret !== undefined && (await claimLinkStudy(db, secret)) === studyId;
+}
+
+/** 409 `claim_link`: the link opens as a claim link (`/code/<deployment>/join?key=<secret>`). */
+const claimLink = () => new HttpError(409, "This is a claim link: sign in to join as its coder", "claim_link");
 
 /** 409 `join_required`: the login may join the team's study, on the join screen first. */
 const joinRequired = () => new HttpError(409, "Join the study first", "join_required");

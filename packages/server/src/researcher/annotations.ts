@@ -16,7 +16,7 @@ import {
   unitServes,
   unitVersions,
 } from "../db/schema/index.js";
-import { answerWithoutUnitText, anyOf, unitDataHash, unitVersionData } from "../db/sql.js";
+import { answerWithoutUnitText, anyOf, unitDataHash, unitKindOf, unitVersionData } from "../db/sql.js";
 import { mayUse, requireStudyUser } from "./auth.js";
 import { parseQuery } from "../shared/request.js";
 
@@ -58,7 +58,7 @@ export function annotations(server: Server): Hono<Env> {
         assigned: a.assigned,
         timing: a.timing,
         servedAt: unitServes.firstServed,
-        unitKind: unitServes.kind,
+        unitKind: unitKindOf(a.studyId, a.unitId, unitServes.kind),
         created: a.created,
         updated: a.updated,
         retiredAt: a.retiredAt,

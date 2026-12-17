@@ -4,7 +4,8 @@ import type { Page } from "@playwright/test";
 import type { CoderResponse } from "@annotinder/contracts";
 
 // Joining a team's study (docs/coder-identity.md §5): the join screen,
-// self sign-up on the study's link, a coder's claim link, leaving, the
+// self sign-up on the study's link, a coder's claim link (also opened as
+// the study's link), leaving, the
 // connections it makes, and a researcher on their own study's link.
 
 /** The join screen: what joining shares, and Join. */
@@ -62,9 +63,12 @@ test("a claim link makes whoever signs in through it the coder", async ({ page, 
   const claimLink = await dialog.getByLabel("Claim link").inputValue();
   expect(claimLink).toContain(`/code/${study.publicId}/join?key=`);
 
-  // Zoe signs in with another account than the address the researchers had
+  // Zoe signs in with another account than the address the researchers had. Opened as a study link
+  // (as a personal link from before is), it goes to the claim link's page
   const coder = await (await browser.newContext()).newPage();
-  await coder.goto(claimLink);
+  const token = new URL(claimLink).searchParams.get("key")!;
+  await coder.goto(`/code/${study.publicId}?link=${encodeURIComponent(token)}`);
+  await expect(coder).toHaveURL(new RegExp(`/code/${study.publicId}/join\\?key=`));
   await coder.getByRole("button", { name: "Sign in" }).waitFor();
   await signIn(coder, "zoe.home");
   await coder.reload();

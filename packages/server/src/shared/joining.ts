@@ -1,10 +1,10 @@
-import type { JoinCheck, JoinRequest, Joined, StudyResearcher } from "@annotinder/contracts";
+import type { JoinCheck, Joined, StudyResearcher } from "@annotinder/contracts";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { row, rows, type Db } from "../db/index.js";
 import { roles, studies, users } from "../db/schema/index.js";
 import { roleApplies } from "../db/sql.js";
 import type { CoderLogin } from "../runtime/types.js";
-import { claimCoder, claimedCoder, publicTitle } from "./claimLinks.js";
+import { claimCoder, claimOf, publicTitle, type JoinAsked } from "./claimLinks.js";
 import { connectStudy, connectionsOf, userRoles } from "./connections.js";
 import { HttpError } from "./http.js";
 import { coderOfUser, lockCoders, signUpCoder, signUpTakes, addressTaken, type StudyCoder } from "./studyCoders.js";
@@ -76,12 +76,13 @@ async function hasRole(db: Db, studyId: number, userId: number): Promise<boolean
 
 /**
  * How the login may join the study the request names (a claim link's
- * token names its coder): 403 `coder_left` for a coder who left,
+ * token or the device's key names its coder): 403 `coder_left` for a coder who left,
  * `email_not_allowed` for someone who can't join.
  */
-async function joinTarget(db: Db, request: JoinRequest, login: CoderLogin): Promise<Target> {
-  if (request.token) {
-    const { coder, title } = await claimedCoder(db, { deployment: request.deployment, token: request.token });
+async function joinTarget(db: Db, request: JoinAsked, login: CoderLogin): Promise<Target> {
+  const claimed = await claimOf(db, request);
+  if (claimed) {
+    const { coder, title } = claimed;
     return { studyId: coder.studyId, title, way: { kind: "claim", coder }, researcher: false };
   }
   const { id: studyId, title } = await teamStudy(db, request.deployment);
@@ -89,7 +90,7 @@ async function joinTarget(db: Db, request: JoinRequest, login: CoderLogin): Prom
   return { studyId, title, researcher, way: await wayOf(db, studyId, request, login, researcher) };
 }
 
-async function wayOf(db: Db, studyId: number, request: JoinRequest, login: CoderLogin, researcher: boolean) {
+async function wayOf(db: Db, studyId: number, request: JoinAsked, login: CoderLogin, researcher: boolean) {
   const coder = await coderOfUser(db, studyId, login.id);
   if (coder?.leftAt) throw coderLeft();
   if (coder?.joinedAt) return { kind: "joined" } as const;
@@ -115,7 +116,7 @@ export async function mayJoin(db: Db, studyId: number, login: CoderLogin, link: 
  * studies shared with the login), and the study's id when the login is one
  * of them.
  */
-export async function checkJoin(db: Db, request: JoinRequest, login: CoderLogin): Promise<JoinCheck> {
+export async function checkJoin(db: Db, request: JoinAsked, login: CoderLogin): Promise<JoinCheck> {
   const target = await joinTarget(db, request, login);
   return {
     title: target.title,
@@ -144,7 +145,7 @@ async function researchersOf(db: Db, studyId: number, except: number): Promise<S
  * researcher makes a new coder; then the study's connections are made.
  * Returns the study's link, to start coding there.
  */
-export async function join(db: Db, request: JoinRequest, login: CoderLogin): Promise<Joined> {
+export async function join(db: Db, request: JoinAsked, login: CoderLogin): Promise<Joined> {
   const { studyId } = await joinTarget(db, request, login);
   await lockCoders(db, studyId);
   // Once more under the lock: two joins at once join once

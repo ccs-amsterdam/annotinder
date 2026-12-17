@@ -17,9 +17,10 @@ on the day. The general steps for an update are in `hosting.md`,
   expert studies are teams, its crowd studies crowds.
 - **Crowd studies keep running**: their link, sessions and settings carry
   over.
-- **Team studies need work from their researchers** (below): personal
-  coder links stop working, and every coder signs in with the email
-  address the study has for them.
+- **Team studies need work from their researchers** (below): every coder
+  signs in, with the email address the study has for them. A coder
+  without an address signs in through their old personal link, which
+  becomes their claim link for 90 days.
 - **Open browser tabs** (researchers and coders) should be reloaded after the
   update: an old tab runs the old client.
 
@@ -29,7 +30,7 @@ Nobody chooses anything at the update.
 
 | In 0.10 | In 0.11 |
 | --- | --- |
-| A study with expert coders (as deployed, in its latest design, or with expert coders added) | **A team** |
+| A study with expert coders (as deployed, in its latest design, or with expert coders added), or whose latest or deployed design invites coders | **A team** |
 | Any other study (a crowd, or who codes not chosen) | **A crowd** |
 | A crowd whose participant id was required | **Individual links with a participant id**, the same parameter and pattern |
 | A crowd whose participant id was optional | **A single link**. Coders who came with an id keep it |
@@ -39,12 +40,13 @@ Nobody chooses anything at the update.
 | An expert coder without a session | **Invited**: the first time they open the study, they see the join screen and press **Join** |
 | A crowd's coder | A crowd coder, with their participant id if they came with one |
 | The people of a team study | Connected: each joined coder with an account and the study's researchers, and the researchers among themselves (their **Connections**) |
-| Who made the study | Its **contact person** (or, without a role in it, its first admin). A crowd doesn't show the contact person to coders until **Show the contact person to coders** is turned on in **Settings** |
-| Personal coder links | Gone. A deployed study without a link gets one |
+| Who made the study | Its **contact person** (or, without a role in it, its first admin). A study without any user role of its own gets none: set one in **Settings** after the update. A crowd doesn't show the contact person to coders until **Show the contact person to coders** is turned on in **Settings** |
+| Personal coder links | Gone as links. A deployed study without a link gets one |
+| The personal link of an expert coder without an address (not revoked) | That coder's **claim link**, for 90 days: opening it, the coder signs in, presses **Join** and goes on with their answers. Once only; a claim link made later replaces it |
 | A loop that divided units | **Automatically divide units**, with its numbers (the first such loop's, for the whole study). "Cover all units first" is a window of all units, "finish units first" a batch of 1 |
 | No divided units | A team: **I assign them**; a crowd: **Everyone codes all units** |
 | "Until coders agree" | A **Stop this unit** item at the end of the unit block (reason `agreed`) |
-| Random groups that selected units | In a crowd: a group set of the same name, with each coder's group; in a team, a deploy issue asks to remove them |
+| Random groups that selected units | In a crowd: a group set of the same name, with each coder's group; in a team, a deploy issue asks to remove them. Condition sets that no Random group (of the latest or the deployed design) selects units with are deleted, the draft's too |
 | An experiment whose condition came from a URL parameter | A balanced experiment that the parameter sets: a coder whose link has none is drawn one |
 | Gold units | **Check units**. Sessions that a gold check ended were ended by a check; each unit served so far gets the kind its test set has |
 | Right answers in `answer_<question>` and practice messages in `feedback_<question>` | The question's right-answer column and its message, the same columns. The names are ordinary column names from then on |
@@ -59,16 +61,23 @@ ones.
 
 ### A team
 
-- **Personal links stop working.** Coders open the study's link (on
-  **Links**) or find the study on their **Code** page.
+- **Personal links stop working as links.** Coders open the study's link (on
+  **Links**) or find the study on their **Code** page. The personal link of
+  a coder without an email address is their claim link (below).
 - **Every coder signs in**, with the same login as researchers use: the
   account of the email address on the study's **Coders** page (its first
   login needs a confirmed address). That account picks up the coder's
   work, on any device, also after its address changes at the provider.
-- **A coder without an email address can't go on**, also on the device
-  they were coding on, until the researchers add the address on the
-  **Coders** page or send them a claim link (**Copy claim link…** in the
-  coder's menu). Deploying warns of such coders.
+- **A coder without an email address signs in to go on.** Their personal
+  link, if it wasn't revoked, is now their claim link, for 90 days: they
+  open it, sign in, press **Join**, and go on with their answers. On the
+  device they were coding on, opening the study (also from its **Code**
+  page) asks them the same. A coder without a live personal link can't go
+  on until the researchers add their address on the **Coders** page or
+  send them a claim link (**Copy claim link…** in the coder's menu).
+  Deploying warns of all of a team's coders not linked to an account yet
+  (`coders_without_account`), with units or not: those are the coders
+  without an address who haven't used a claim link.
 - **A coder with an email address who is coding on a device goes on there**
   without signing in, until the browser's cookie is gone.
 - **A coder who hasn't started yet joins first**: after signing in, the
@@ -138,19 +147,42 @@ docker compose exec db psql -U annotinder -d annotinder
 ```
 
 ```sql
--- The release the database is at: 2 is 0.9.0, 3 is 0.10, 15 is 0.11 (the server's: GET /api/health)
+-- The release the database is at: 2 is 0.9.0, 3 is 0.10, 17 is 0.11 (0000-0016; the server's: GET /api/health)
 SELECT count(*) FROM drizzle.__drizzle_migrations;
 
 -- Studies per kind, and which are deployed
 SELECT s.coder_kind, count(*) AS studies, count(d.study_id) AS deployed
 FROM studies s LEFT JOIN deployments d ON d.study_id = s.id GROUP BY 1;
 
--- Expert coders without an email address, per study (they can't go on until they have one)
+-- Expert coders without an email address, per study (they sign in through a claim link)
 SELECT study_id, count(*) FROM coders WHERE kind = 'expert' AND email IS NULL GROUP BY 1;
 
--- Studies with expert coders that aren't expert studies (they become teams)
-SELECT DISTINCT c.study_id FROM coders c JOIN studies s ON s.id = c.study_id
-WHERE c.kind = 'expert' AND s.coder_kind IS DISTINCT FROM 'expert';
+-- The urgent ones: without an address and mid-way (a session not finished)
+SELECT c.study_id, count(DISTINCT c.coder) FROM coders c
+JOIN coder_sessions s ON s.study_id = c.study_id AND s.coder = c.coder
+WHERE c.kind = 'expert' AND c.email IS NULL AND s.ended IS NULL GROUP BY 1;
+
+-- Without an address and without a live personal link: they need an address or a claim link
+-- from their researchers (the others' personal link becomes their claim link)
+SELECT c.study_id, count(*) FROM coders c WHERE c.kind = 'expert' AND c.email IS NULL
+AND NOT EXISTS (SELECT 1 FROM links l WHERE l.study_id = c.study_id AND l.params->>'coder' = c.coder
+  AND l.retired_at IS NULL AND l.revoked_at IS NULL)
+GROUP BY 1;
+
+-- Studies that aren't expert studies but become teams: expert coders, or a design (latest or deployed) that invites coders
+SELECT s.id FROM studies s WHERE s.coder_kind IS DISTINCT FROM 'expert' AND (
+  EXISTS (SELECT 1 FROM coders c WHERE c.study_id = s.id AND c.kind = 'expert')
+  OR EXISTS (SELECT 1 FROM design_versions dv WHERE dv.study_id = s.id
+    AND dv.session->'invite'->>'mode' = 'coders'
+    AND (dv.id = (SELECT max(id) FROM design_versions WHERE study_id = s.id)
+      OR dv.id IN (SELECT design_version_id FROM deployments WHERE study_id = s.id))));
+
+-- Condition sets (Random groups that select units): those no such group uses are deleted
+SELECT study_id, live, name FROM unit_sets WHERE grp = 'condition_set' ORDER BY 1, 2, 3;
+
+-- Studies without a user role of their own: they get no contact person (set one after the update)
+SELECT s.id FROM studies s WHERE NOT EXISTS (
+  SELECT 1 FROM roles r WHERE r.study_id = s.id AND r.user_id IS NOT NULL AND r.email_domain IS NULL);
 
 -- Crowd designs with an optional participant id (they become a single link)
 SELECT study_id, id FROM design_versions WHERE session->'invite'->'participantParam'->>'optional' = 'true';
@@ -165,7 +197,8 @@ WHERE (SELECT count(*) FROM jsonb_path_query(items, 'strict $.**.divide')) > 1;
 ```
 
 With the answers, the researchers of each team know what to do: add email
-addresses, check their coders can log in, and plan to send the link.
+addresses (first for the urgent coders without a live personal link),
+check their coders can log in, and plan to send the link.
 
 ## Trying it first
 
@@ -179,12 +212,23 @@ The safest test is the real data on a copy of the server. Two ways:
    and its own client (or redirect URI) at the login provider. Never the
    production `.env` unchanged. Restore the newest dump, set
    `ANNOTINDER_VERSION` to the branch's tag, start, and check:
-   - the log says the migrations and data steps ran, and the server
-     answers `/api/ready`;
+   - the log says what the update did, and the server answers
+     `/api/ready`. From 0.10:
+
+     ```
+     Database: applied 14 migrations (17 in all)
+     Database: ran data steps 0003_numpad_style, 0003_one_link, …
+     ```
+
+     and at a later start `Database: up to date (17 migrations)`;
    - each study opens on every page, as a team or a crowd as the table
      above says;
    - a team coder who signs in (a test account whose address you add to a
-     study) sees their units; a crowd's link starts.
+     study) sees their units; a coder's old personal link, for a coder
+     without an address, leads to signing in and the join screen; a
+     crowd's link starts;
+   - the studies without a contact person (`SELECT id FROM studies WHERE
+     contact_user_id IS NULL`): set one in **Settings**.
 2. **Locally, from a checkout**, without the login provider: restore the
    dump into a local Postgres and run
    `cd packages/server && DATABASE_URL=postgres://…/restored AUTH_DEV_MODE=1 pnpm dev`.
@@ -209,8 +253,9 @@ above, and the log of a test run on your own test machine.
 4. **Check** with the smoke test (`scripts/smoke-test.sh`), and open a team
    and a crowd study.
 5. **Teams:** their researchers add missing email addresses (or send
-   those coders a claim link), then send
-   their coders the study's link (on **Links**).
+   those coders a claim link) for coders without a live personal link,
+   then send their coders the study's link (on **Links**). Coders with a
+   personal link use it once more, within 90 days.
 
 ## Going back
 
