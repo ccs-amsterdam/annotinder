@@ -1,14 +1,14 @@
 import { useSyncExternalStore } from "react";
 import type { SessionItem } from "@annotinder/contracts";
 
-/** The Study entry form's parts (SessionItemForm): the URL parameters, how the coding screen looks. */
+/** The Study entry form's tabs (SessionItemForm, opened from the Start row): how the coding screen looks, a crowd's URL parameters. */
 export type SessionTab = "urlParams" | "display";
 
-// The open part, shared by the form and the buttons above the tree (SessionHeader), which open it on a part.
-let current: SessionTab = "urlParams";
+// The open tab, shared by the form and its preview and JSON panes (ItemPanel).
+let current: SessionTab = "display";
 const listeners = new Set<() => void>();
 
-function setSessionTab(tab: SessionTab): void {
+export function setSessionTab(tab: SessionTab): void {
   current = tab;
   listeners.forEach((l) => l());
 }
@@ -25,7 +25,7 @@ export function useSessionTab(): [SessionTab, (tab: SessionTab) => void] {
   return [tab, setSessionTab];
 }
 
-/** Each part's name, as the buttons above the tree and the panel's header call it. */
+/** Each tab's name. */
 export const SESSION_PART_LABELS: Record<SessionTab, string> = {
   urlParams: "URL parameters",
   display: "Display",

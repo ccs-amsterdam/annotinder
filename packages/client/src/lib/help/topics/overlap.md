@@ -53,7 +53,7 @@ way.
 3. **Report** reliability on the overlap, e.g. Krippendorff's alpha.
 
 Rare categories need a larger overlap: at 2% prevalence, 100 units hold
-about two. With a [Stop this unit](stop-this-unit.md) item that stops
+about two. With a [Stop unit if](stop-this-unit.md) item that stops
 units once coders agree, the overlap is the honest place to measure
 reliability.
 

@@ -26,8 +26,8 @@ export function useDeployState(client: ResearcherApi): DeployState {
     deployment && pending
       ? [
           hasUnitChanges(pending.units) && `units ${describeUnitChanges(pending.units)}`,
-          draftId !== null && `design draft v${versions.numberOf(draftId)}`,
-          pending.distribution && "how coders get units",
+          draftId !== null && `questions draft v${versions.numberOf(draftId)}`,
+          pending.distribution && "the Coders setup",
         ].filter((p): p is string => typeof p === "string")
       : [];
   // The same check the Deploy page runs (and caches): the draft's, or else the live version's

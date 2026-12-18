@@ -61,9 +61,10 @@ test("who the coders are is chosen when making the study and shown in Settings; 
   );
   await expect(page.getByRole("button", { name: "Change setup" })).toBeVisible();
 
-  // Settings: who they are and the contact person
+  // Settings: who they are, and on the Access tab the contact person
   await page.goto(`/research/studies/${study.id}/settings`);
-  await expect(page.getByText("Coders: a crowd.")).toBeVisible();
+  await expect(page.getByText(/crowd mode/)).toBeVisible();
+  await page.getByRole("tab", { name: "Access" }).click();
   await expect(page.getByLabel("Contact person", { exact: true })).toBeVisible();
 });
 

@@ -73,7 +73,7 @@ describe("a stop item", () => {
       ["0.children.3.when.4.value", "'maybe' is not an option of 'tone'"],
       [
         "0.children.3.when.5.question",
-        "'later' is asked after “Stop this unit”: a rule can only use the questions above it",
+        "'later' is asked after “Stop unit if”: a rule can only use the questions above it",
       ],
       ["0.children.3.when.6.question", "'nope' is not a question of this unit block"],
     ]);
@@ -120,7 +120,7 @@ describe("a stop item", () => {
     expect(issues([inBranch])).toEqual([
       [
         "0.children.1.children.0.type",
-        "“Stop this unit” goes directly in the unit block, not in “Only for some coders”",
+        "“Stop unit if” goes directly in the unit block, not in “If/else branch”",
       ],
     ]);
     const inCoderBlock = { type: "coder_block", children: [question("q"), stop([{ question: "q", agree: 2 }])] };

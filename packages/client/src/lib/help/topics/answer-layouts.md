@@ -25,7 +25,7 @@ special answers, the first is **0** and the second **.**, next to it on
 the numpad.
 
 Each coder's display (their keys and theme) is recorded with their session
-(see [Downloading results](results.md)). **Display** (above the item tree)
+(see [Downloading results](results.md)). **Display** (the tree's **Start** row)
 sets **Light or dark**: the coder chooses, or always light or dark.
 
 ## What Auto chooses

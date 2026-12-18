@@ -17,7 +17,7 @@ Here the headlines are coded by many people who each code a few. They are a crow
 
 When anyone with the link can take part, coders are often also the participants of your study. So you can ask them survey questions.
 
-- In the unit block's menu choose **New block** → **Above** → **Coder block**, then add a **Survey question** from its menu (**New item** → **Inside**): here, their age.
+- In the unit block's menu, under **New block below**, use the ↑ next to **Coder block** (insert above), then add a **Survey question** from its menu (**Add inside**): here, their age.
 - A survey question, in a coder block, is asked once per coder.
 
 ## A crowd {#crowd}

@@ -45,7 +45,7 @@ Nobody chooses anything at the update.
 | The personal link of an expert coder without an address (not revoked) | That coder's **claim link**, for 90 days: opening it, the coder signs in, presses **Join** and goes on with their answers. Once only; a claim link made later replaces it |
 | A loop that divided units | **Automatically divide units**, with its numbers (the first such loop's, for the whole study). "Cover all units first" is a window of all units, "finish units first" a batch of 1 |
 | No divided units | A team: **I assign them**; a crowd: **Everyone codes all units** |
-| "Until coders agree" | A **Stop this unit** item at the end of the unit block (reason `agreed`) |
+| "Until coders agree" | A **Stop unit if** item at the end of the unit block (reason `agreed`) |
 | Random groups that selected units | In a crowd: a group set of the same name, with each coder's group; in a team, a deploy issue asks to remove them. Condition sets that no Random group (of the latest or the deployed design) selects units with are deleted, the draft's too |
 | An experiment whose condition came from a URL parameter | A balanced experiment that the parameter sets: a coder whose link has none is drawn one |
 | Gold units | **Check units**. Sessions that a gold check ended were ended by a check; each unit served so far gets the kind its test set has |
@@ -153,7 +153,7 @@ docker compose exec db psql -U annotinder -d annotinder
 ```
 
 ```sql
--- The release the database is at: 2 is 0.9.0, 3 is 0.10, 19 is 0.11 (0000-0018; GET /api/health shows the server's release)
+-- The release the database is at: 2 is 0.9.0, 3 is 0.10, 20 is 0.11 (0000-0019; GET /api/health shows the server's release)
 SELECT count(*) FROM drizzle.__drizzle_migrations;
 
 -- Studies per kind, and which are deployed
@@ -222,11 +222,11 @@ The safest test is the real data on a copy of the server. Two ways:
      `/api/ready`. From 0.10.1:
 
      ```
-     Database: applied 16 migrations (19 in all)
+     Database: applied 17 migrations (20 in all)
      Database: ran data steps 0003_numpad_style, 0003_one_link, …
      ```
 
-     and at a later start `Database: up to date (19 migrations)`;
+     and at a later start `Database: up to date (20 migrations)`;
    - each study opens on every page, as a team or a crowd as the table
      above says;
    - a team coder who signs in (a test account whose address you add to a

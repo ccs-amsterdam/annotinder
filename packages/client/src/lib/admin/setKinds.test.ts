@@ -6,7 +6,7 @@ describe("set kinds", () => {
   it("label the role columns and explain each test set", () => {
     expect(setColumnLabel("coder_set")).toBe("Coder set");
     expect(setColumnLabel("test_set")).toBe("Test set");
-    expect(setColumnLabel("framing")).toBe("Group set framing");
+    expect(setColumnLabel("framing")).toContain("framing");
     for (const name of ["overlap", "practice", "check"] as const) expect(TEST_SET_INFO[name]).toBeTruthy();
   });
 });

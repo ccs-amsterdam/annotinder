@@ -307,13 +307,13 @@ seen or changed, so data doesn't change afterwards. For a while after
 finishing (three hours, unless you set another time), **Go back to my answers**
 lets a coder fix a mistake. To keep sessions open, choose **Keep their
 session open** under **When coders finish** in the study's **Settings**
-(the **Time limits** card). The first deploy asks, and recommends by who
+(**Coder sessions** › **Time limits**). The first deploy asks, and recommends by who
 the coders are: keeping the session open for a team, three hours for a
 crowd.
 
 ### Time to finish
 
-In **Settings**, **Time limits**, **Time to finish** gives coders a limit:
+In **Settings** › **Coder sessions**, **Time limits**, **Time to finish** gives coders a limit:
 a time after they start (for example 2 hours or 3 days), a date to finish
 before, or both (the earlier counts). Without either there is no limit.
 

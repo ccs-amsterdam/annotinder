@@ -33,7 +33,6 @@ export function TreePanel({
           selected={draft.selected}
           onSelect={draft.select}
           onAdd={draft.insertAt}
-          onAddElse={draft.addElse}
           onDelete={draft.remove}
           onMove={draft.move}
           validationIssues={draft.validationErrors}

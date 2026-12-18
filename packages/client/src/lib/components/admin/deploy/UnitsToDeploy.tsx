@@ -6,30 +6,21 @@ import { describeUnitChanges } from "../../../admin/unitChanges";
 type UnitChanges = PendingChanges["units"];
 
 /**
- * The units part of a later deploy: the draft units and sets with a
- * checkbox, or that nothing changed. `children`: what is asked when they
- * are deployed.
+ * The units part of a later deploy, when they changed: the draft units and
+ * sets with a checkbox. `children`: what is asked when they are deployed.
  */
 export function UnitsToDeploy({
   changes,
-  changed,
   included,
   onIncludedChange,
   children,
 }: {
   /** The draft units against the deployed ones; null: not known yet. */
   changes: UnitChanges | null;
-  changed: boolean;
   included: boolean;
   onIncludedChange: (included: boolean) => void;
   children?: ReactNode;
 }) {
-  if (!changed)
-    return (
-      <section className="space-y-1 rounded-md border border-border p-3">
-        <p className="font-semibold text-foreground">Units and sets: no changes</p>
-      </section>
-    );
   const summary = changes && describeUnitChanges(changes);
   return (
     <section className="space-y-1 rounded-md border border-border p-3">
@@ -65,5 +56,28 @@ export function NewUnitsMessage({ value, onChange }: { value: string; onChange: 
         className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm"
       />
     </label>
+  );
+}
+
+/** The Coders setup (the Coders page: who can join, how units are assigned, how a crowd takes part, the most coders), when it changed: with a checkbox. */
+export function DistributionToDeploy({
+  included,
+  onIncludedChange,
+}: {
+  included: boolean;
+  onIncludedChange: (included: boolean) => void;
+}) {
+  return (
+    <section className="space-y-1 rounded-md border border-border p-3">
+      <label className="flex items-center gap-2 font-semibold text-foreground">
+        <input type="checkbox" checked={included} onChange={(e) => onIncludedChange(e.target.checked)} />
+        Coders setup
+      </label>
+      <p className="text-xs text-muted-foreground">
+        {included
+          ? "Changed on the Coders page: deploying applies it."
+          : "The change stays a draft, for a later deploy."}
+      </p>
+    </section>
   );
 }

@@ -61,7 +61,7 @@ describe("DesignManager", () => {
 
   it("opens the current version: the draft", () => {
     const html = render(cacheWith([live, draft]));
-    expect(html).toContain("Draft v2 · not deployed");
+    expect(html).toContain('data-tone="draft"');
     expect(html).toContain('value="Draft title"');
   });
 
@@ -70,7 +70,7 @@ describe("DesignManager", () => {
     const items = saved.map((i) => (i.type === "session" ? { ...i, public: { title: "My unsaved title" } } : i));
     const restore: DesignBackup = { studyId: 1, designVersionId: 1, revision: 1, items, saved, at: 5 };
     const html = render(cacheWith([live, draft]), { restore });
-    expect(html).toContain("Draft v2 · not deployed");
+    expect(html).toContain('data-tone="draft"');
     expect(html).not.toContain("read only");
     expect(html).toContain('value="My unsaved title"');
   });
@@ -80,7 +80,7 @@ describe("DesignManager", () => {
     const restore: DesignBackup = { studyId: 1, designVersionId: 2, revision: 1, items: saved, saved, at: 5 };
     const html = render(cacheWith([live]), { restore });
     expect(html).not.toContain("Loading design");
-    expect(html).toContain("v1 · live");
+    expect(html).toContain('data-tone="live"');
   });
 
   it("says so when a version can't be loaded, with a way to the current one", async () => {

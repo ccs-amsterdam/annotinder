@@ -12,7 +12,7 @@ import type { Db } from "../db/index.js";
 import { apiKeys, studies as studiesTable } from "../db/schema/index.js";
 import { studyRole } from "../db/sql.js";
 import type { Server, Env } from "../context.js";
-import { checkScope, requireResearcher, type Researcher } from "./auth.js";
+import { requireResearcher, type Researcher } from "./auth.js";
 import { addCreator, toStudyResponse } from "../shared/studies.js";
 import { effectiveLimits, usage } from "../shared/accounts.js";
 import { HttpError } from "../shared/http.js";
@@ -46,8 +46,6 @@ export function studies(server: Server): Hono<Env> {
     const body = await parseJson(c, StudyCreateSchema);
     checkKindSettings(body);
     const researcher = c.get("researcher");
-    // A crowd's participant id: as when changing it, for an API key
-    if (body.participantParam || body.selfSignUp) checkScope(researcher, "studies:deploy");
     const ownerId = researcher.userId;
     await checkNewStudy(db, researcher);
     const row = await db.transaction(async (tx) => {

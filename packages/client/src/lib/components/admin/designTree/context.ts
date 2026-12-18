@@ -24,7 +24,7 @@ export interface DesignTreeState {
   selection: Selection;
   /** Whether the item is selected itself or is inside a selected item. */
   isChecked: (key: string) => boolean;
-  /** An item's own actions in its menu: Move up and down, Delete (the row adds its New block / New item). */
+  /** An item's own actions in its menu: Move up and down, Delete (the row adds its New item / New block). */
   actions: (key: string) => MenuEntry[];
   /** Dragging an item onto another's place. */
   drag: ReturnType<typeof useDragMove<string>>;
@@ -32,8 +32,6 @@ export interface DesignTreeState {
   dropInto: string | null;
 
   addAt: (position: TreePosition, type: ItemType) => void;
-  /** A branch's else items begin (with a first question). */
-  addElse: (branchKey: string, type: ItemType) => void;
 
   /** The positions an add button or menu points at (insertion lines). */
   preview: TreePosition[];

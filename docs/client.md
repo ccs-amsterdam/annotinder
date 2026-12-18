@@ -65,7 +65,7 @@ session together. What it works with is in the other files of
 | `items.ts`, `navigationLabels.ts` | Codebook lookups; labels for the navigation                                                                                                           |
 | `errors.ts`                       | Which failures are tried again                                                                                                                        |
 | `unanswered.ts`                   | Pure: what the coder left unanswered behind them (`findUnanswered`)                                                                                   |
-| `stops.ts`                        | "Stop this unit" items: where a unit's steps end, which stop the server checks (a save point), the answers above it                                 |
+| `stops.ts`                        | "Stop unit if" items: where a unit's steps end, which stop the server checks (a save point), the answers above it                                 |
 | `types.ts`                        | The snapshot the screen reads                                                                                                                         |
 
 **The screen** is `components/StudyRunner.tsx`: only the providers (the
@@ -671,20 +671,19 @@ codes is the study's, not the design's (`architecture.md` §6.1). The server
 reads them when a session starts; the client sees only the values: a URL
 parameter's as a design variable, `$var.<name>.value`.
 
-In the editor it isn't a tree item: above the tree, `SessionHeader.tsx` edits
-the public title and has a button per part (**URL parameters**, for a
-crowd, or a team's design that has them, an error; **Display**) that opens that part alone (`SessionItemForm.tsx`, the open
-part in `session/sessionTab.ts`); its JSON is that part only
-(`SessionPartJson.tsx`) and its preview shows what it means for coders
-(`SessionPreview.tsx`: the links, what a link must carry, the screen). In a
-crowd, each URL parameter has **Use**: a design variable (`$var.<name>`)
-or a coder detail, with **Personal data** (on by default; `coderDetail`,
-`coder-identity.md` §2). The
-tree's Start row shows who the coders are as text, from the study
-(`admin/studyKind.ts` `kindBrief`: "a team: coders sign in", "a crowd,
-participant id from ?PROLIFIC_PID").
+In the editor the public title is edited above the tree
+(`SessionHeader.tsx`); the tree's Start row opens the rest
+(`SessionItemForm.tsx`): a tab per part, **Display** and, for a crowd (or
+a team's design that still has them, an error), **URL parameters** (the
+open tab in `session/sessionTab.ts`, shared with the panes). Its JSON is
+the open part only (`SessionPartJson.tsx`) and its preview shows what it
+means for coders (`SessionPreview.tsx`: the links, what a link must
+carry, the screen). In a crowd, each URL parameter has **Use**: a design
+variable (`$var.<name>`) or a coder detail, with **Personal data** (on by
+default; `coderDetail`, `coder-identity.md` §2). The Start row doesn't say
+who the coders are: that is the study's (Settings).
 
-**At the end**, a button below the tree, edits the normal end
+**End**, the tree's last row, edits the normal end
 (`session.end`).
 
 ## 5. Scripting sandbox: QuickJS
@@ -785,8 +784,8 @@ scope)` re-runs QuickJS only when the script or one of those values
 ## 7. Admin UI
 
 `components/admin/AdminApp.tsx` is a shell with the study's pages: Overview, Units, Questions
-(the design editor; its id and URL are `Design` and `/design`), Coders, Deploy (with the
-deploy history), Results, Settings. It uses a `ResearcherApi`
+(the design editor; its id and URL are `Design` and `/design`), Coders, Deploy (the deploy, and the
+deploy history on its History tab), Results, Settings. It uses a `ResearcherApi`
 (`api/httpResearcherApi.ts`).
 
 **Where things are.** A component per file; a page's parts are in a folder
@@ -1095,17 +1094,18 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   loop is a **Unit block** ("Ask questions about each unit"), a coder block
   a **Coder block** ("Ask survey questions and assign coders to groups"), a
   question outside one a **Survey question** and inside one an
-  **Annotation question**, a branch **Only for some coders**, an
+  **Annotation question**, a branch **If/else branch**, an
   experiment **Random groups**, an end item **End here**, a layout item
-  **How the unit looks**, a stop item **Stop this unit**, overlap units
+  **How the unit looks**, a stop item **Stop unit if**, overlap units
   **Units everyone codes**. Messages
   shown to researchers (contracts validation and deploy issues) use the
   editor's names.
 - **Tree** (`DesignTreeView.tsx`, `designTree/`): the top level holds
   coder blocks and unit loops; a coder block holds questions, experiments,
-  `branch`es and end items (an end item right in a block only with the
-  block's condition: validation says "“End here” goes in “Only for some
-  coders”, or in a block with a condition"), and validation refuses a loop
+  `branch`es and end items (an end item only in a branch: the tree offers
+  it nowhere else, and validation says "“End here” goes inside “Only for
+  some coders”: directly in a block it ends every coder's session"), and
+  validation refuses a loop
   inside a block or a branch. Moving keeps blocks at the top level and
   everything else in a block (`canMoveItemTo`): an item moves within its
   block or into another block of the same kind, a block moves whole, a
@@ -1121,25 +1121,29 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   `annotinder:design-open-blocks:<studyId>`, a loop by its id, a coder
   block by its place). A branch lines up with the items around
   it, its items one step in (the last one's twig ends its line); its else
-  items follow under an "otherwise" row on the branch's line (one step out
-  from them), as far in as its own items. A branch's row shows its label
-  and/or "if <condition>", else "Only for some coders"; questions aren't
-  numbered. The else part shows only when it has items; it begins from
-  the branch's menu (**Otherwise**). Adding is in each row's menu
-  (`designTree/rowMenuEntries.ts`), a group per kind, each place a
-  submenu of the types allowed there (`insertableTypesAt`: in a coder
-  block or a branch question, experiment, branch (starting empty), end;
-  in a loop question, layout, branch, end), its insertion line shown
-  while the submenu is open: a block's **New block** above or below and
-  **New item** inside (at its end); a branch's **New item** above, inside
-  (before its else items) and **Otherwise**; the "otherwise" row's
-  **New item** inside; any other item's **New item** above or below. The
-  Start row has **Create block** (a coder block, starting empty, or a
-  unit block, after the last block) and a menu with **New block** at the
-  start or the end. A layout item's row shows "How the unit looks", or its label,
-  in the loop's colour. Above the tree the
-  Study entry (§4), below it the **At the end** button, styled like the
-  Study entry's buttons.
+  items follow under an "ELSE" row on the branch's line (one step out
+  from them), as far in as its own items. A branch's row shows a bold "IF"
+  keyword (`ItemLabel.tsx` `Keyword`; the else row "ELSE" the same),
+  its label and/or its condition, else "If/else branch"; questions aren't
+  numbered. The else part shows once the branch has one, also empty (a
+  saved `elseChildren: []`): its form's **Else** switch begins it, and
+  ends it while it is empty (`ConditionFields.tsx`). Adding is in each
+  row's menu (`designTree/rowMenuEntries.ts`), the types allowed right
+  there (`insertableTypesAt`: in a coder block question, experiment,
+  branch; in a branch also end; in a loop question, layout, branch, and
+  directly in it stop and experiment; at the top level the blocks), the
+  insertion line shown while one is highlighted: **Add inside** an item
+  that holds items (a block, a branch before its else part, the
+  "ELSE" row, the Start row's blocks); next to it **Add below**, each
+  type with an ↑ button at its line's end that adds it above instead
+  (`ListAction.alt`; "Insert above" at the heading's end); on a block
+  **New block below** (↑ the same) instead, apart (a line between). A
+  unit block's items fork off its line at a repeat knot, right into the
+  first item (`LoopItems`; rails `loop` and `start`). With no blocks yet, `EmptyDesign` below the
+  tree explains the two kinds and how to add one from the Start row's
+  menu (deliberately no button that adds it: doing it shows how). A layout item's row shows "How the unit looks", or its label,
+  in the loop's colour. The Start row opens the Study entry (§4); its last
+  row, **End**.
 - **Design editor**: edits the whole design in memory, validated with
   `validateDesignItems`, saved as a whole.
   - **Visual**: the tree, and the selected item as a form, as JSON
@@ -1154,17 +1158,18 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
     its left; the items inside it lighter); a plain click on an item, a
     click on the tree's empty space and Escape clear. An item's menu:
     **Move** first (up and down on one line, past the item before or after
-    it at its own level, `levelMoves`), then the add groups (New item
-    before New block), and **Delete…**; the
+    it at its own level, `levelMoves`), then **Add inside**, **Add
+    below** / above (on a block **New block** below / above), and
+    **Delete…**; the
     selected items (a selected container brings its children,
     `topmostSelected`) have **Delete…** in the bar above the tree. Moving
     further is by drag and drop: an item dragged by its handle (on the
     far left of its row, in a column every row of an editable tree holds,
     `Rails`, so the lines line up) onto
     another takes that one's place (`dropPosition`), shown by the
-    insertion line; onto a block, an "otherwise" row or the lower half of
-    a branch's row it goes inside at the end, as the menu's New item ›
-    Inside adds (`dropInto`, the row marked; a branch's upper half: above
+    insertion line; onto a block, an "ELSE" row or the lower half of
+    a branch's row it goes inside at the end, as the menu's **Add inside**
+    adds (`dropInto`, the row marked; a branch's upper half: above
     it; so the last item of a branch at the end of its block can go out
     to the block's end). A block's handle is another icon in
     the primary colour (blocks move only among blocks). Where it may go:
@@ -1271,19 +1276,26 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   version (frozen), _draft_ the latest if not frozen, _history_ the rest
   (read only, restorable as the draft). Editing the live version saves a new
   draft. The editor only saves; **Deploy** (`DeployPage.tsx`,
-  `DeployPanel.tsx`; `PUT /deployment`) deploys the saved draft and the draft
-  units and sets: it lists changes against the live version (`design/diff.ts`), takes a version note, and shows
+  `DeployPanel.tsx`; `PUT /deployment`) deploys the saved draft, the draft
+  units and sets and the draft of how coders get units. Only the questions
+  have version numbers ("Questions v3", never a bare "Version 3"); deploys
+  are numbered on their own (#5). A later deploy says first which parts
+  changed (and, with more than one, that each can be unchecked), then
+  lists only those, each with a checkbox (`deploy/DesignToDeploy.tsx`,
+  `UnitsToDeploy.tsx` with `DistributionToDeploy`; `distribution: false`
+  keeps the deployed one); the first deploy lists none, everything goes.
+  For the questions it lists changes against the live version (`design/diff.ts`), takes a version note, and shows
   the server's errors and warnings (reopened units, removed option values,
   changed types). With a set per coder it also says, before deploying, which
   coders lack an email address (`coders/CoderSetChecks.tsx`), and how many
   units have no coder (`coders/UnassignedNotice.tsx`), with the way to the
-  Coders page, and when how coders get units changed on the Coders page,
-  that deploying applies it (`pending.distribution`; the menu's **Deploy
-  changes** and the deploy history name it too). The first deploy asks when coders'
+  Coders page. The first deploy asks when coders'
   sessions close (`deploy/FirstDeploySettings.tsx`), and recommends by
   who the coders are: keeping the session open for a team, three hours
-  for a crowd. Below, it lists every deploy with its design version's note
-  (`DeployHistory.tsx`). Coders switch to the new version on their next
+  for a crowd. Once deployed, the page's second tab, History, has the
+  deploys as a table (`DeployHistory.tsx`): number, when, what changed
+  (a tag per part: Questions v2, Units: 3 added, How coders get units;
+  #1 is "First deploy"), the questions' note, who and on which release. Coders switch to the new version on their next
   request (§2). Once live, under "The study is live", how coders join
   (`deploy/HowCodersJoin.tsx`), by who they are: a crowd's "Share this
   link", with the participant id and required URL parameters it must
@@ -1291,15 +1303,16 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   sign-up anyone with the link (at the domain); with **More on the Coders
   page**. After later deploys, only the link with **Copy link**.
   While a deployed study has pending changes (`admin/deployState.ts`), the
-  menu's Deploy button is a filled **Deploy changes**; its tooltip lists
-  them, and a red dot (and the tooltip) says when the deploy check blocks
-  them. No banner: the first time in a browser session that a change
+  menu's Deploy button is a filled **Deploy changes**, with a red dot
+  when the deploy check blocks them (no tooltip: the Deploy page lists
+  them and what blocks them). No banner: the first time in a browser session that a change
   waits, a toast says "Saved as draft. Deploy to apply."
   (`study/DraftToast.tsx`).
 - **Question forms** (`VariableTypeForm.tsx` picks the form per type in
   `variableType/`; `ItemForm.tsx`, with end items, stop items
-  (`StopItemFields.tsx`: reason, rules over the loop's questions above it,
-  scope under **More**; offered in **Add** directly in a unit block only)
+  (`StopItemFields.tsx`: first its scope, for whom and in which unit
+  blocks, then rules over the loop's questions above it, then its reason;
+  offered directly in a unit block only)
   and loop-question fields in `itemForm/`): the options editor
   (`OptionsEditor.tsx`: label, value, colour, order; ordinal values renumber
   unless "Custom values"; a list as **Lists**, §7, describes: an option's
@@ -1395,34 +1408,46 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
   Deploy page, the deploys' history too. The study's settings show each key
   that reaches the study with its activity of the last 7 days (counts only:
   where a key was used from is its owner's).
-- **Settings** (`StudySettingsPage` in `overview/StudyOverview.tsx`): the
-  team (`overview/TeamSettings.tsx`, at least one ADMIN; the address box
-  suggests connections, as Add coders does), **API and MCP
-  keys** (`overview/KeySettings.tsx`, ADMIN only: the scopes API keys may
-  use in the study at most; the AI policy as radio buttons for the level,
-  **No AI**, **AI can design and manage**, **AI can also deploy and
-  pause**, and checkboxes for **AI can read answers** and **AI can read
-  unit data**, with who allowed each and when; deploying and each kind of
-  data first show their statement to confirm, and widening asks for a
-  step-up; then the keys that reach the study with their activity),
-  **Coders** (who the coders are, below) and
-  `StudySettings.tsx`: rename, archive,
-  the **Time limits** card (`session/TimeLimitsCard.tsx`: the time to
-  finish, after starting and/or before a date, and when coders finish, the
-  reopen time; `session/DurationInput.tsx` for both times), panel return
-  links, export, delete. Deleting (`studyList/DeleteStudyDialog.tsx`, also from the studies
-  list) says what goes (design versions, units, coders and their answers,
-  sessions, results downloads) and asks to type the study's name.
+- **Settings** (`settings/StudySettingsPage.tsx`), in tabs (`settings/settingsTab.ts`;
+  other pages open it on a tab with `setSettingsTab`, the Coders page's
+  contact person link on Access). Each part saves on its own
+  (`settings/StudyForms.tsx`: `PUT /study/:id` with the name and that part).
+  - **Study**: the name and **Archived**; then the other settings in a
+    line each, with **Change** to their tab (`settings/SettingsSummary.tsx`:
+    who the coders are, "Coders: a team." or "Coders: a crowd.", fixed
+    when the study is made, to change it copy the study; how many people
+    have access and the contact person; what sensitive actions need; the
+    time to finish, what happens when coders finish and the panel return
+    links set); at the end **Export study** and **Delete Study**
+    (`settings/StudyExportDelete.tsx`). Deleting
+    (`studyList/DeleteStudyDialog.tsx`, also from the studies list) says
+    what goes (design versions, units, coders and their answers, sessions,
+    results downloads) and asks to type the study's name.
+  - **Access**: **Who has access** (`overview/TeamSettings.tsx`, at least
+    one ADMIN; the address box suggests connections, as Add coders does;
+    the logged-in researcher marked "(you)", and when their access comes
+    from elsewhere, the development login or a role for their email
+    domain, a line on top says so); **Contact person**
+    (`settings/ContactSection.tsx`: a select of the study's people,
+    admins only; shown to coders on a team's join screen, when their link
+    was used on another device and when the study is closed to them; for
+    a crowd **Show the contact person to coders**); **Security** (what
+    sensitive actions need, `StudySecurityFields.tsx`).
+  - **Coder sessions**: the **Time limits** card
+    (`session/TimeLimitsCard.tsx`: the time to finish, after starting
+    and/or before a date, and when coders finish, the reopen time;
+    `session/DurationInput.tsx` for both times) and panel return links.
+  - **API and MCP keys** (`overview/KeySettings.tsx`, ADMIN only: the
+    scopes API keys may use in the study at most; the AI policy as radio
+    buttons for the level, **No AI**, **AI can design and manage**, **AI
+    can also deploy and pause**, and checkboxes for **AI can read
+    answers** and **AI can read unit data**, with who allowed each and
+    when; deploying and each kind of data first show their statement to
+    confirm, and widening asks for a step-up; then the keys that reach the
+    study with their activity).
 
-  **Coders** (`coders/WhoCodesSection.tsx`): "Coders: a team." or "Coders:
-  a crowd.", what that means, and that it is fixed when the study is
-  made (to change it, copy the study in the studies list). **Contact
-  person** (a select of the study's people, admins only; shown to coders
-  on a team's join screen, when their link was used on another device and
-  when the study is closed to them), and for a crowd **Show the contact
-  person to coders**. **Save** saves them (`PUT /study/:id`); they apply
-  at once. How coders join, the most coders and a crowd's participant id
-  are in the Coders page's setup.
+  How coders join, the most coders and a crowd's participant id are in
+  the Coders page's setup.
 - **Coders** (`coders/CodersPage.tsx`; `coder-identity.md` §2): one
   page. Open deletion requests put a notice at the top ("2 coders ask to
   delete their answers", linking to **Coders' data** below). First the
@@ -1482,9 +1507,16 @@ email address, which the request carries as `confirm` (`admin/confirmDeletion.ts
      who didn't start it writes to the contact person) or **A single
      link** (anyone can take part).
 
-  and **At most … coders** (`maxCoders`). Saving puts the study's
-  settings (`PUT /study/:id`, at once) and the draft distribution (`PUT
-  /study/:id/distribution`; deploying applies it). A team then has who
+  and **At most … coders** (`maxCoders`). Saving puts the draft Coders
+  setup: the study's fields (`PUT /study/:id`: `selfSignUp`,
+  `participantParam`, `maxCoders`) and the distribution (`PUT
+  /study/:id/distribution`). Deploying applies all of it (the deployment's
+  `setup` and `distribution`; the deploy box's **Coders setup**, which can
+  be left out). Until then the setup says "Saved as a draft: coders get it
+  when you deploy." (`CodersSetup.tsx` compares the draft with the
+  deployed setup); the links and the Deploy page's how coders join
+  (`links/useStudyLinks.ts`, `deploy/HowCodersJoin.tsx`) use the deployed
+  one. A team then has who
   the coders are in one line, with a link to Settings ("Coders: a team:
   coders sign in · Contact person in Settings", `kindBrief`).
 

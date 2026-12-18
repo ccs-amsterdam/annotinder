@@ -4,10 +4,9 @@ import type { DesignChange } from "../../../design/diff";
 import { ITEM_TYPES } from "../designTree/itemTypes";
 
 /**
- * The design part of a deploy: the draft version with a checkbox (the first
- * deploy always has it), what changed since the live version, what that does
- * to earlier answers, and the version's note. Without a draft, the live
- * version stays.
+ * The questions part of a later deploy, when there is a draft: the design's
+ * draft version with a checkbox, what changed since the live version, what
+ * that does to earlier answers, and the version's note.
  */
 export function DesignToDeploy({
   versionNumber,
@@ -19,8 +18,8 @@ export function DesignToDeploy({
   note,
   onNoteChange,
 }: {
-  /** The draft to deploy; null: there is none. */
-  versionNumber: number | null;
+  /** The draft to deploy. */
+  versionNumber: number;
   /** The version coders use now; null: nothing is deployed yet (the draft can't be left out). */
   liveNumber: number | null;
   included: boolean;
@@ -32,12 +31,6 @@ export function DesignToDeploy({
   note: string;
   onNoteChange: (note: string) => void;
 }) {
-  if (versionNumber === null)
-    return (
-      <section className="space-y-2 rounded-md border border-border p-3">
-        <p className="font-semibold text-foreground">Design: v{liveNumber} stays</p>
-      </section>
-    );
   return (
     <section className="space-y-2 rounded-md border border-border p-3">
       <label className="flex items-center gap-2 font-semibold text-foreground">
@@ -47,7 +40,10 @@ export function DesignToDeploy({
           disabled={liveNumber === null}
           onChange={(e) => onIncludedChange(e.target.checked)}
         />
-        Design v{versionNumber}
+        Questions v{versionNumber}
+        {liveNumber !== null && (
+          <span className="font-normal text-muted-foreground">(coders use v{liveNumber} now)</span>
+        )}
       </label>
       {included ? (
         <>
@@ -90,7 +86,7 @@ function ValueWarnings({ warnings }: { warnings: string[] }) {
 /** The items that changed since the live version. */
 function Changes({ changes, liveNumber }: { changes: DesignChange[]; liveNumber: number | null }) {
   if (changes.length === 0)
-    return <p className="text-muted-foreground">No changes to the items since v{liveNumber}.</p>;
+    return <p className="text-muted-foreground">No changes to the items since Questions v{liveNumber}.</p>;
   const keys = changeKeys(changes);
   return (
     <ul className="space-y-1">

@@ -66,7 +66,7 @@ export const DATA_STEPS: readonly DataStep[] = [
       const designs = (await settingDesigns(db)).sort((a, b) => Number(a.deployed) - Number(b.deployed));
       for (const design of designs) {
         const settings = formatSettings({ items: design.items, session: design.session }, design.format_version);
-        if (settings?.kind === "crowd") await applyCrowd(db, design.study_id, settings);
+        if (settings?.kind === "crowd") await applyCrowd(db, design, settings);
         if (settings?.distribution) await applyDistribution(db, design, settings);
       }
     },
@@ -390,13 +390,23 @@ function settingDesigns(db: Db): Promise<SettingDesign[]> {
   );
 }
 
-/** A 0.10 design's crowd link, as a crowd study's: its participant id (none: a single link) and most coders. */
-async function applyCrowd(db: Db, studyId: number, settings: FormatSettings): Promise<void> {
+/**
+ * A 0.10 design's crowd link, as a crowd study's: its participant id (none:
+ * a single link) and most coders; the deployed design's also as deployed
+ * (migration 0019_deployed_coders_setup ran before, with none yet).
+ */
+async function applyCrowd(db: Db, design: SettingDesign, settings: FormatSettings): Promise<void> {
   const param = settings.participantParam ? JSON.stringify(settings.participantParam) : null;
+  const most = settings.maxCoders ?? null;
   await db.execute(
-    sql`UPDATE "studies" SET "participant_param" = ${param}::jsonb, "max_coders" = ${settings.maxCoders ?? null}
-        WHERE "id" = ${studyId} AND "kind" = 'crowd'`,
+    sql`UPDATE "studies" SET "participant_param" = ${param}::jsonb, "max_coders" = ${most}
+        WHERE "id" = ${design.study_id} AND "kind" = 'crowd'`,
   );
+  if (design.deployed)
+    await db.execute(
+      sql`UPDATE "deployments" d SET "participant_param" = ${param}::jsonb, "max_coders" = ${most}
+          FROM "studies" s WHERE s."id" = d."study_id" AND d."study_id" = ${design.study_id} AND s."kind" = 'crowd'`,
+    );
 }
 
 /** A design's distribution as the study's: the deployed design's as deployed, the latest as the draft. */

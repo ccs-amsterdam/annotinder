@@ -28,11 +28,7 @@ export function LiveStatus({
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span>
-          {deployment.active
-            ? "The study is live"
-            : "The study is paused: coders get no new units."}
-        </span>
+        <span>{deployment.active ? "The study is live" : "The study is paused: coders get no new units."}</span>
         <LiveControls client={client} deployment={deployment} />
       </div>
       {children}
@@ -61,12 +57,12 @@ export function DeployedNotice({ warnings, openCoders }: { warnings: DeployIssue
 
 /** Nothing left to deploy: coders use the live version. */
 export function AllDeployed({ liveNumber }: { liveNumber: number | null }) {
-  return null // not sure yet, might bring this back
+  return null; // not sure yet, might bring this back
   return (
     <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-5 text-sm">
       <CircleDot className="h-4 w-4 text-ember" />
-      Everything is deployed: coders use v{liveNumber}. Edit the design, the units or which units coders get to change
-      it.
+      Everything is deployed: coders use Questions v{liveNumber}. Edit the design, the units or which units coders get
+      to change it.
     </div>
   );
 }
@@ -83,12 +79,12 @@ export function NoDesignYet({ onOpenDesign }: { onOpenDesign: () => void }) {
   );
 }
 
-/** The deploys so far, each with its note. */
+/** The deploys so far (the Deploy page's History tab). */
 export function DeploysSection({ client }: { client: ResearcherApi }) {
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4">
       <h2 className="text-sm font-semibold">
-        Version history <span className="font-normal text-muted-foreground ml-1"></span>
+        Deploy history <span className="ml-1 font-normal text-muted-foreground"></span>
       </h2>
       <DeployHistory client={client} />
     </section>

@@ -1,35 +1,35 @@
 ---
-title: Only for some coders, and conditions
+title: If/else branch, and conditions
 section: Editor
 order: 4
-summary: Show items (Only for some coders, or its otherwise items) or whole blocks only when earlier answers (or the unit) say so.
+summary: Show items (If/else branch, or its else items) or whole blocks only when earlier answers (or the unit) say so.
 ---
 
-**Only for some coders** holds items that only some coders get: it has
+**If/else branch** holds items that only some coders get: it has
 a **condition**, and its items are shown only when the condition holds.
-Otherwise the coder gets its **otherwise items**, if it has any, or skips
+Otherwise the coder gets its **else items**, if it has any, or skips
 to what comes after it. An optional **label** (e.g. _Screen-out_) names it
 in the tree. (In the design format it is a `branch`.)
 
-It works the same in a coder block, inside another **Only for some
-coders** or in a unit block:
+It works the same in a coder block, inside another **If/else branch**
+or in a unit block:
 
 ```text
 Unit block
   Topic                   categories: politics, economy, sports, ...
-  if topic is "politics"
+  IF topic is "politics"
     ├ Actors              mark text: the politicians mentioned
     └ Party               categories: ...
-  Otherwise
+  ELSE
     └ Main actor          short text
   Tone                    asked for every unit
 ```
 
 ## Adding it
 
-1. In the menu of a row in a block (**⋯** or right-click), choose **New
-   item** → **Above** or **Below** → **Only for some coders** (see [The
-   design editor](design-editor.md#adding)).
+1. In the menu of a row in a block (**⋯** or right-click), choose **If/else
+   branch** under **Add inside** or **Add below** (see [The design
+   editor](design-editor.md#adding)).
 2. Set its condition under **Only show these items if…**: a new one has
    none yet, and the editor flags it until it does.
 3. Optionally fill in **Label (optional)**, e.g. _Screen-out_ (shown in
@@ -40,15 +40,16 @@ Unit block
 It holds what its block holds: in a coder block survey questions and
 [Random groups](random-condition.md), in a unit block annotation
 questions and [How the unit looks](layout-templates.md#in-the-tree); in
-both another **Only for some coders** and [End here](end-items.md). It
+both another **If/else branch** and [End here](end-items.md). It
 moves with everything in it. For a whole block, give the block a
 condition instead (see [Conditions for blocks](#conditions-for-blocks)).
 
-## Otherwise items
+## Else items
 
-**Only for some coders** can also have items shown when its condition
-doesn't hold. In its menu choose **Otherwise** (its own items are
-**Inside**): this adds an **otherwise** part, under its items.
+**If/else branch** can also have items shown when its condition
+doesn't hold. In its form tick **Else**: this adds an **ELSE**
+part, under its items, and its row's menu adds items to it. It turns off
+again once it is empty.
 
 ## Conditions for blocks
 
@@ -140,7 +141,7 @@ questions.
 ## Conditions in How the unit looks or a text
 
 To show part of How the unit looks or a text only in some cases, write a
-`::: if` block; no **Only for some coders** needed:
+`::: if` block; no **If/else branch** needed:
 
 ```example
 answers:

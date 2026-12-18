@@ -60,7 +60,8 @@ export function elseAsStandIns<T extends TopLevelItem[] | InLoopItem[]>(items: T
       if (Array.isArray(copy.elseChildren)) {
         const otherwise = copy.elseChildren;
         delete copy.elseChildren;
-        if (otherwise.length > 0) copy.children = [...(copy.children ?? []), { type: ELSE, children: otherwise }];
+        // Also an empty one: the otherwise part is shown, to add items to
+        copy.children = [...(copy.children ?? []), { type: ELSE, children: otherwise }];
       }
       if (hasChildren(copy)) copy.children = convert(copy.children);
       return copy;
@@ -88,7 +89,7 @@ export function stripKeys<T extends TopLevelItem[] | InLoopItem[]>(items: T): T 
       if (hasChildren(rest)) {
         const stand = rest.children.find((c) => c.type === ELSE);
         rest.children = withoutKeys(rest.children.filter((c) => c.type !== ELSE));
-        if (stand?.children?.length) rest.elseChildren = withoutKeys(stand.children);
+        if (stand) rest.elseChildren = withoutKeys(stand.children ?? []);
       }
       return rest;
     });

@@ -188,13 +188,15 @@ test("your first study, as the help describes it: units, a design, deploy, a lin
           ?.designVersionId,
     )
     .toBe(codebook.id);
-  // The Deploy page lists the deploy, with what it made live
-  await expect(page.getByRole("list", { name: "Deploys" }).getByText("#1")).toBeVisible();
-  await expect(page.getByRole("list", { name: "Deploys" }).getByText(/design v2/)).toBeVisible();
+  // The Deploy page's History tab lists the deploy: the first
+  await page.getByRole("tab", { name: "History" }).click();
+  await expect(page.getByRole("table", { name: "Deploys" }).getByText("#1")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Deploys" }).getByText("First deploy")).toBeVisible();
+  await page.getByRole("tab", { name: "Deploy" }).click();
 
   // 7. Link coders: deploying made the study's link, which the Deploy page shows
   await expect(page.getByText("Share this link:")).toBeVisible();
-  await expect(page.getByText("Anyone with it can take part: no id needed.")).toBeVisible();
+  await expect(page.getByText(/Anyone with the link can join/)).toBeVisible();
   const link = await studyLink(request, study);
 
   // A coder codes the three articles

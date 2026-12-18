@@ -20,6 +20,12 @@ function deploymentOf(state: SampleState): DeploymentResponse | null {
     studyId: SAMPLE_STUDY_ID,
     version: 1,
     updated: now,
+    // The Coders setup as the sample study has it (deployed as it is)
+    setup: {
+      maxCoders: state.study.maxCoders,
+      participantParam: state.study.participantParam,
+      selfSignUp: state.study.selfSignUp,
+    },
   } as DeploymentResponse;
 }
 

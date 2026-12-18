@@ -30,10 +30,10 @@ const SWITCH: Partial<Record<DistributionMode, string>> = {
 };
 
 /**
- * A team's setup: who can join (self sign-up) and the most coders, saved
- * at once; how units are assigned to coders ("I assign them", with the
- * max coders per unit, or "Automatically divide units", with its
- * numbers), saved into the draft distribution (deploying applies it).
+ * A team's setup: who can join (self sign-up), the most coders and how
+ * units are assigned to coders ("I assign them", with the max coders per
+ * unit, or "Automatically divide units", with its numbers), all saved as
+ * the draft Coders setup (deploying applies it).
  */
 export function TeamSetupDialog({
   client,

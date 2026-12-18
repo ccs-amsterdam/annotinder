@@ -34,10 +34,9 @@ export function study(server: Server): Hono<Env> {
 
   app.put("/study/:studyId", requireStudyUser(server, "ADMIN"), async (c) => {
     const body = await parseJson(c, StudyUpdateSchema);
-    // Where coders go at the end, with their $session values (who they are), a crowd's participant id and
-    // who may join a team: as deploying, for an API key
-    if (body.redirectUrls || body.participantParam !== undefined || body.selfSignUp !== undefined)
-      checkScope(c.get("researcher"), "studies:deploy");
+    // Where coders go at the end, with their $session values (who they are): applies at once, as deploying,
+    // for an API key. The Coders setup (participant id, self sign-up) is a draft: deploying applies it.
+    if (body.redirectUrls) checkScope(c.get("researcher"), "studies:deploy");
     const studyId = c.get("studyId");
     const [before] = await db.select().from(studies).where(eq(studies.id, studyId));
     if (before?.kind === "team" && body.participantParam) throw teamParticipantId();

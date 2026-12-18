@@ -18,11 +18,14 @@ const link: LinkResponse = {
   retiredAt: null,
 };
 
-/** The block after this many deploys, for this study. */
+/** The block after this many deploys, for this study (its Coders setup deployed as it is). */
 function block(extra: Partial<StudyResponse>, deploys = 1) {
   const onOpenCoders = vi.fn();
+  const s = study(extra);
+  const setup = { maxCoders: s.maxCoders, participantParam: s.participantParam, selfSignUp: s.selfSignUp };
   withCache(<HowCodersJoin client={clientWith({})} onOpenCoders={onOpenCoders} />, [
-    [STUDY_KEY, study(extra)],
+    [STUDY_KEY, s],
+    [[...STUDY_KEY, "deployment"], { designVersionId: 1, active: true, setup }],
     [[...STUDY_KEY, "links"], [link]],
     [[...STUDY_KEY, "deployment", "versions"], Array.from({ length: deploys }, (_, i) => ({ version: i + 1 }))],
   ]);
@@ -41,7 +44,7 @@ describe("how coders join, on the Deploy page", () => {
 
   it("a crowd by a single link needs no id", () => {
     block({ kind: "crowd" });
-    expect(screen.getByText("Anyone with it can take part: no id needed.")).toBeTruthy();
+    expect(screen.getByText(/Anyone with the link can join/)).toBeTruthy();
   });
 
   it("a team: the Code page or the link; with sign-up, anyone at the domain", () => {
@@ -50,6 +53,19 @@ describe("how coders join, on the Deploy page", () => {
     cleanup();
     block({ kind: "team", selfSignUp: { emailDomain: "uni.nl" } });
     expect(screen.getByText("Anyone with this link can join with an address at uni.nl:")).toBeTruthy();
+  });
+
+  it("by the deployed Coders setup: a draft sign-up waits for a deploy", () => {
+    withCache(<HowCodersJoin client={clientWith({})} onOpenCoders={vi.fn()} />, [
+      [STUDY_KEY, study({ kind: "team", selfSignUp: { emailDomain: "uni.nl" } })],
+      [
+        [...STUDY_KEY, "deployment"],
+        { designVersionId: 1, active: true, setup: { maxCoders: null, participantParam: null, selfSignUp: null } },
+      ],
+      [[...STUDY_KEY, "links"], [link]],
+      [[...STUDY_KEY, "deployment", "versions"], [{ version: 1 }]],
+    ]);
+    expect(screen.getByText(/Coders you added find the study on their Code page/)).toBeTruthy();
   });
 
   it("after later deploys, only the link", () => {

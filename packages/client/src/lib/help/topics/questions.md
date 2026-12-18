@@ -5,7 +5,7 @@ order: 2
 summary: What a question item is - its name, its text and instruction, where it goes in the design, and its answer type.
 ---
 
-Add a question from a row's menu in the tree, **New item** (see
+Add a question from a row's menu in the tree (see
 [The design editor](design-editor.md#adding)). It has a **name**, a
 **question text**, an **answer type** and, as an annotation question (in
 unit blocks), optional **instructions**. A question outside unit
@@ -104,7 +104,7 @@ before the question shows (`unit.headline`, or a named block, see
 | ------------------------------------- | ----------------------------- | ------------------------------------------- |
 | In a coder block (survey question)    | once per coder                | `sessions.csv`: a row per coder session     |
 | In a unit block (annotation question) | once per unit                 | `annotations.csv`: a row per unit and coder |
-| In **Only for some coders**           | only when the condition holds | as above; empty when skipped                |
+| In **If/else branch**           | only when the condition holds | as above; empty when skipped                |
 
 Texts, How the unit looks and conditions can only use earlier answers, and
 the answers of unit blocks can't be used in other unit blocks.

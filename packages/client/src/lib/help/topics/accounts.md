@@ -52,7 +52,7 @@ In a study, the sensitive actions are exporting or deleting it, deleting
 answers or coders' data, changing who is on its team, and letting keys or
 AI assistants do more. What they ask is the study's choice: **Extra
 security for sensitive actions** when you make it, and **Settings** ›
-**Security** later (for the study's admins):
+**Access** › **Security** later (for the study's admins):
 
 - **Sign in again before a sensitive action**: as above;
 - **Sensitive actions need a login with a second factor**: sign in with

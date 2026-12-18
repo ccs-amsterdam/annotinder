@@ -30,6 +30,7 @@ import { bigId, timestamptz } from "./columns.js";
  * most coders (a team's who sign in, a crowd's); participant_param: the
  * URL parameter of a crowd's participant id (its individual links);
  * self_sign_up: a team's self sign-up (null: off; contracts `SelfSignUp`);
+ * these three are drafts, as the distribution (deploying applies them);
  * contact_user_id: the contact person, a user with a role in the study
  * (docs/coder-identity.md §2); show_contact: a crowd shows them to its
  * coders; group_balance: how a
@@ -163,7 +164,9 @@ export const designVersions = pgTable(
  * codings (unit_codings) were counted under; new_units_message: what
  * returning coders who got new units are told (null: nothing);
  * distribution: which units coders get (contracts distribution.ts), as
- * deployed.
+ * deployed; max_coders, participant_param and self_sign_up: the rest of
+ * the Coders setup as deployed (contracts `CodersSetup`; the study's are
+ * the drafts).
  */
 export const deployments = pgTable("deployments", {
   studyId: integer()
@@ -179,6 +182,9 @@ export const deployments = pgTable("deployments", {
   codingsBasis: text(),
   newUnitsMessage: text(),
   distribution: jsonb().$type<Distribution>().notNull(),
+  maxCoders: integer(),
+  participantParam: jsonb().$type<ParticipantParam>(),
+  selfSignUp: jsonb().$type<SelfSignUp>(),
   updated: timestamptz().notNull(),
 });
 

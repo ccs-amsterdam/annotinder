@@ -1,6 +1,5 @@
 import type { Present, StudyResponse } from "@annotinder/contracts";
 import { Archive, ChevronLeft, CircleHelp, Play, Send } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import type { DeployState } from "../../../admin/deployState";
@@ -139,33 +138,31 @@ function PageButton({
   );
 }
 
-/** The Deploy page's button while changes wait: filled, saying what waits on hover, and why it is blocked, if so. */
+/**
+ * The Deploy page's button while changes wait: filled, a red dot when the
+ * deploy check blocks them. No tooltip: the Deploy page lists them, and
+ * what blocks them. Its marks stay inside it (the menu scrolls sideways,
+ * which clips what sticks out).
+ */
 function DeployChangesButton({ state, active, onClick }: { state: DeployState; active: boolean; onClick: () => void }) {
-  const waiting = `Not deployed yet: ${state.pending!.join("; ")}.`;
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          data-guide="tab-Deploy"
-          aria-current={active ? "page" : undefined}
-          aria-description={state.blocked ? `${waiting} Blocked: ${state.blocked}` : waiting}
-          onClick={onClick}
-          className={`relative flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 ${
-            active ? "ring-2 ring-wood/50 ring-offset-1 ring-offset-background" : ""
-          }`}
-        >
-          <Send className="h-3.5 w-3.5" />
-          Deploy changes
-          {state.blocked && (
-            <span className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-card" />
-          )}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="flex flex-col gap-1">
-        <span>{waiting}</span>
-        {state.blocked && <span>Blocked: {state.blocked}</span>}
-      </TooltipContent>
-    </Tooltip>
+    <button
+      type="button"
+      data-guide="tab-Deploy"
+      aria-current={active ? "page" : undefined}
+      aria-description={
+        state.blocked ? "Changes not deployed yet; something must be fixed first" : "Changes not deployed yet"
+      }
+      onClick={onClick}
+      className={`relative flex items-center gap-1.5 rounded-md bg-primary px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90 ${
+        active ? "ring-2 ring-primary-foreground/50 ring-inset" : ""
+      }`}
+    >
+      <Send className="h-3.5 w-3.5" />
+      Deploy changes
+      {state.blocked && (
+        <span className="absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-destructive ring-1 ring-primary-foreground" />
+      )}
+    </button>
   );
 }

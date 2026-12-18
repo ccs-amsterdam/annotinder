@@ -87,7 +87,7 @@ units.csv        The units as deployed, a row per version: a unit replaced
                  {"set": position} (null: an unordered set), e.g.
                  {"pre": 1} or {"overlap": null}; empty: in none. Upload
                  the file to a study and these columns set the same sets.
-                 stopped: the reasons of the "Stop this unit" items that
+                 stopped: the reasons of the "Stop unit if" items that
                  hold for the unit (with their group, if they count per
                  group).
 variables.csv    Per design version (design_version), question and option: the

@@ -6,7 +6,7 @@ summary: End here ends a coder's session early or on purpose - screened out or c
 ---
 
 A session normally ends after the whole design; what coders see then, and
-where they go, is set at **At the end**, the button below the tree. An
+where they go, is set at **End**, the last row of the tree. An
 **End here** item ends the session earlier, for coders who:
 
 - don't consent or don't fit the study;
@@ -14,9 +14,9 @@ where they go, is set at **At the end**, the button below the tree. An
 - must be sent back to an online panel (see
   [Online panels and crowd coding](online-panels.md)).
 
-Put it inside [Only for some coders](conditions.md), so only some coders
-reach it, or in a block with a condition. In the design format it is an
-`end` item.
+It always goes inside [If/else branch](conditions.md), so only
+some coders reach it: directly in a block it would end every coder's
+session. In the design format it is an `end` item, in a `branch`.
 
 ```text
 Coder block
@@ -82,15 +82,15 @@ https://panel.example/return?status=complete&id=$session.participant_id&group=$v
 - **Not eligible**: screening questions first, then **Only for some
   coders** with a condition (**Any rule may hold**) around a screened-out
   **End here**.
-- **Failed attention check**: _"Choose 'Somewhat disagree'"_, then **Only
-  for some coders** if _check is not "somewhat_disagree"_. In unit
+- **Failed attention check**: _"Choose 'Somewhat disagree'"_, then an **If/else
+  branch** if _check is not "somewhat_disagree"_. In unit
   questions, the unit's answers are saved first.
-- **Back to the panel**: **At the end** sends coders to the completion
+- **Back to the panel**: **End** sends coders to the completion
   link; **End here** in screening conditions to the screenout link.
 
 > Panels have rules about screening out and attention checks (e.g.
 > whether to pay). Check them first.
 
-**End here** goes in **Only for some coders** (in either kind of block),
-or in a block with a condition, and needs a unique name. One after a unit
+**End here** goes in **If/else branch** (in either kind of block)
+and needs a unique name. One after a unit
 block is reached once the coder finished it.

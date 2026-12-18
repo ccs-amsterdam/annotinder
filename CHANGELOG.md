@@ -40,10 +40,14 @@ under one version.
   a URL parameter renamed because an item has its name takes its
   sessions' values along. Studies made before count as set up on the
   Coders page (migration `0017_coders_setup`).
+- **The Coders setup is deployed** (migration `0019_deployed_coders_setup`):
+  each deployment gets its study's most coders, participant id and self
+  sign-up, so running studies don't change; from then on changing them is
+  a draft that a deploy applies.
 - **Units taken out of the draft are removed units** (migration
   `0018_removed_units`): each keeps its latest version as its content, so
   it can be restored from the Units page.
-- **"Until coders agree" becomes a "Stop this unit" item** (migration and
+- **"Until coders agree" becomes a "Stop unit if" item** (migration and
   data step `0008_until_to_stop_items`) at the end of each unit block that
   asks the agreement question, in the latest and the deployed design
   (reason `agreed`). The agreeing coders become the least coders per unit.
@@ -55,7 +59,7 @@ under one version.
   (`0011_coder_max_units`). A data step (`0006_divide_without_priority`)
   takes the order out of stored numbers of units that still need coders:
   random ones lose it, batches keep their batch size.
-- **Deployed designs are brought to format 13 at the start**; nothing needs
+- **Deployed designs are brought to format 14 at the start**; nothing needs
   a redeploy.
 - **A new limit, `signInCodersPerStudy`**, in plans and users' own limits:
   the most coders who sign in a study can have (added by its researchers).
@@ -145,7 +149,8 @@ under one version.
   most coders (of a team: coders who sign in), how coders get units and a
   crowd's unit groups and way of taking part. At the top, the study's
   link to copy, with its status. A study not set up deploys with its
-  kind's default, and a warning.
+  kind's default, and a warning. All of the setup is a draft: coders and
+  links get it when you deploy.
 - **How coders get units is in the Coders page's setup**, one way for the whole
   study: a team **I assign them** (the default) or **Automatically divide
   units**; a crowd **Everyone codes all units** (the default) or
@@ -322,19 +327,24 @@ under one version.
   address stays `/design`.
 - **Plainer words in the design editor, the help and the guide.** A unit
   loop is a **Unit block**, a question outside it a **Survey question**
-  and inside it an **Annotation question**, a branch **Only for some
-  coders**, an experiment **Random groups**, an end item **End here**, a
+  and inside it an **Annotation question**, an **If/else
+  branch**, an experiment **Random groups**, an end item **End here**, a
   layout **How the unit looks**, and overlap units **Units everyone
   codes**. The design format (JSON) keeps its names.
 - **The design is a list of blocks**: coder blocks (survey questions and
   Random groups, optionally with a label and a condition) and unit
   blocks. Existing designs are converted: their survey questions go in
-  coder blocks, and **Only for some coders** around unit questions becomes
-  the condition of the blocks inside it (its otherwise part: the opposite
+  coder blocks, and **If/else branch** around unit questions becomes
+  the condition of the blocks inside it (its else part: the opposite
   condition).
-- **The Questions editor shows the blocks.** **Add a block** (at the end,
-  or between blocks) adds a coder block or a unit block; inside a block,
-  **+** offers what fits there. Each block folds and sums itself up; a
+- **The Questions editor shows the blocks.** A row's menu lists what
+  fits there to add right away: **Add inside** a block or a branch (and
+  the Start row's blocks), **Add below** an item (each with an ↑
+  button that inserts it above instead), and on a block **New block
+  below** (↑ the same); a line in the tree shows where it goes. A branch's else part (its row **ELSE**, as
+  the branch's row starts with a bold **IF**) is begun with the **Else**
+  switch in its form. A unit block's items are on a line of
+  their own that forks off at a repeat knot. Each block folds and sums itself up; a
   study opens with its blocks folded, and the editor remembers which are
   open while the tab is open. Items move within their block or to another
   block of the same kind; blocks move whole. A block's condition (**Only
@@ -350,12 +360,14 @@ under one version.
   options or units to act on several at once from the bar above the
   list: move or delete items, remove options, and reset, delete or put
   units in a set. Units can be deleted several at once.
-- **Stop this unit**: a new item in a unit block stops a unit early when
+- **Stop unit if**: a new item in a unit block stops a unit early when
   coders' answers say so: "3 coders gave the same answer to sentiment",
-  "1 coder answered relevant = no", or both. It has a reason (kept in the
-  results) and, under **More**, for whom (everyone, the coder's group, or
-  only this coder: then the coder skips the unit in their later unit
-  blocks) and in which unit blocks (this one or all). When a coder gets
+  "1 coder answered relevant = no", or both. Its form starts with for whom
+  (the coder's group, the default, which without group sets is everyone;
+  everyone; or only this coder: then the coder skips the unit in their
+  later unit blocks) and in which unit blocks (every one, the default, or
+  this one); then its rules and a reason (kept in the results). It is its
+  own condition, directly in the unit block. When a coder gets
   to it, the answers so far are saved; when the rules hold, the coder skips the rest of the
   unit and new coders don't get it. A changed answer can bring a unit
   back. It replaces "until coders agree" in Units that still need
@@ -572,7 +584,13 @@ under one version.
 - **Recruiter page**: 409 `no_link_join` replaces `not_crowd`.
 - **Distribution**: `GET /distribution` says whether the Coders page is
   set up (`setUp`).
-- **Designs** are format 13: an experiment's `draw` is `random` or
+- **The Coders setup is a draft**: a study's `maxCoders`, `participantParam`
+  and `selfSignUp` (`PUT /study/:id`) apply when deployed, with the
+  distribution (`PUT /deployment`'s `distribution`, default true; false
+  keeps the deployed setup). `GET /deployment` has the deployed ones
+  (`setup`); `changes.distribution` and the pending changes'
+  `distribution` say whether any of the setup differs.
+- **Designs** are format 14: an experiment's `draw` is `random` or
   `balanced`, with an optional `param`; `url_param` is gone. Check units
   replace gold units: a loop's `units.gold`, `goldCheck` and
   `practiceCheck` are `check`, `checkAnswers` and `practiceAnswers`,
@@ -580,11 +598,12 @@ under one version.
   right-answer column; `message`: a practice question's template), and
   `test_set` takes `check` instead of `gold`. A check's `health` has
   `message`, `redirectUrl` and `redirectSetting` instead of `end`. A
-  `stop` item's `scope` is `{ blocks, for }` (`for`: `everyone`, `group`
-  or `me`). An `experiment` can be directly in a `unit_loop` (per unit:
+  `stop` item's `scope` is `{ blocks, for }` (`for`: `group`, the
+  default, `everyone` or `me`; `blocks`: `all`, the default, or `this`). An `experiment` can be directly in a `unit_loop` (per unit:
   `draw: "random"` with weights). Unit fields have no set types. The top level is a list of blocks: `coder_block`
-  (survey questions, Random groups, branches and end items, with an
-  optional `label` and `condition`) and `unit_loop`. Random groups always
+  (survey questions, Random groups and branches, with an optional `label`
+  and `condition`) and `unit_loop`; an `end` item goes only in a branch; a
+  branch's `elseChildren` may be empty (an else part with no items yet). Random groups always
   list their groups and never select units: `selectsUnits` is gone, and
   so is the deploy warning `conditions_not_listed`; conditions on such
   groups read `$coder.groups.<name>`. `$session.pseudonym` is

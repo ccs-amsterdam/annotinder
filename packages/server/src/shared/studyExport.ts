@@ -602,6 +602,19 @@ function checkStudy(current: Rows, name: string | undefined): void {
   if (!kind.success) throw invalid("This study export doesn't say whether its coders are a team or a crowd");
   if (!settings.success)
     throw invalid("This study export's settings aren't valid: it can't be imported", issuesOf(settings.error.issues));
+  // The deployed Coders setup, as the study's draft is checked
+  for (const deployment of current.get("deployments") ?? []) {
+    const deployed = StudyWriteSchema.pick({ maxCoders: true, participantParam: true, selfSignUp: true }).safeParse({
+      maxCoders: deployment.max_coders ?? null,
+      participantParam: deployment.participant_param ?? null,
+      selfSignUp: deployment.self_sign_up ?? null,
+    });
+    if (!deployed.success)
+      throw invalid(
+        "This study export's deployed settings aren't valid: it can't be imported",
+        issuesOf(deployed.error.issues),
+      );
+  }
 }
 
 /**
@@ -636,9 +649,10 @@ function checkDesigns(current: Rows): void {
       Pick<DesignVersionRow, "items" | "session" | "units" | "public"> | undefined;
     // A deployment without its design version: `checkReferences` refuses it
     if (!deployed) continue;
+    // With the participant id it was deployed with
     const who = {
       kind: StudyKindSchema.safeParse(study.kind).data,
-      participantParam: storedParticipantParam(study.participant_param),
+      participantParam: storedParticipantParam(deployment.participant_param),
     };
     const items = designVersionItems(deployed);
     const errors = designErrors(items, who);
@@ -654,7 +668,7 @@ function checkDesigns(current: Rows): void {
   }
 }
 
-/** The study's stored participant id parameter (null: none; `checkStudy` refused one that isn't valid). */
+/** A stored participant id parameter (null: none; `checkStudy` refused one that isn't valid). */
 function storedParticipantParam(value: unknown): ParticipantParam | null {
   const parsed = ParticipantParamSchema.safeParse(value);
   return parsed.success ? parsed.data : null;

@@ -13,7 +13,7 @@ like any answer, to show different questions or texts (see
 
 ## Adding one
 
-In a coder block, a row's menu: **New item** → a place → **Random groups**. Give it an
+In a coder block, a row's menu: **Add inside** (or **Add below**) → **Random groups**. Give it an
 **Item Name**, e.g. `group`, and its **Conditions** (the groups: every
 group is listed). It can also go in a unit block: see
 [In a unit block](#in-a-unit-block). (In the design format it is an
@@ -83,7 +83,7 @@ units in each condition.
 - Read it as `$var.<name>` anywhere in that unit block, also in **How the
   unit looks** (the unit is drawn before it is shown). Other blocks can't
   read it.
-- Not in **Only for some coders**: every unit gets one.
+- Not in **If/else branch**: every unit gets one.
 
 A condition that is the same for every coder belongs in the unit data.
 

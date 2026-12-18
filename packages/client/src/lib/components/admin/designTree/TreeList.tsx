@@ -1,11 +1,12 @@
 import { Fragment } from "react";
+import { RefreshCw } from "lucide-react";
 import { cn } from "cn";
 import type { CoderBlockItem, TopLevelItem, UnitLoopItem } from "@annotinder/contracts";
 import type { TreePosition } from "../../../design/itemEdit";
 import { childrenOf, isBlock, isElse } from "../../../codebook/tree";
 import { TreeItemRow } from "./TreeItemRow";
 import { ITEM_TYPES } from "./itemTypes";
-import { HANDLE_COLUMN, InsertionLine, Rails, type Rail } from "./TreeRow";
+import { HANDLE_COLUMN, InsertionLine, Knot, Rails, type Rail } from "./TreeRow";
 import { samePosition, useDesignTree } from "./context";
 import { getItemKey, type TreeNode } from "./utils";
 
@@ -15,10 +16,10 @@ type Twig = "tee" | "end";
 type Block = CoderBlockItem | UnitLoopItem;
 
 /**
- * The design's main line, from the Start row to the "At the end" row (both
+ * The design's main line, from the Start row to the "End" row (both
  * DesignTreeView's): the blocks in order, each a card the line runs
  * through, a little room between them. New blocks come from the Start
- * row ("Create block", its menu) and a block's menu. The Study entry is
+ * row's menu and a block's menu. The Study entry is
  * the Start row, not a block here.
  */
 export function MainLine({ items }: { items: TopLevelItem[] }) {
@@ -42,8 +43,9 @@ export function MainLine({ items }: { items: TopLevelItem[] }) {
 
 /**
  * A block: a card the main line runs into at the top and out of at the
- * bottom, its items on it (layouts knots, the rest on twigs), not
- * indented. With a condition only some coders get it: the card forks off
+ * bottom, its items on it (layouts knots, the rest on twigs): a coder
+ * block's on the main line, a unit block's on a line of their own
+ * (`LoopItems`). With a condition only some coders get it: the card forks off
  * and the main line runs on past it. Folded, only its first row, with its
  * summary.
  */
@@ -90,6 +92,7 @@ function BlockCard({ block }: { block: Block }) {
 
 /** An open block's items; an empty block says how to fill it. */
 function BlockItems({ block, items, forked }: { block: Block; items: TreeNode[]; forked: boolean }) {
+  if (block.type === "unit_loop" && items.length > 0) return <LoopItems block={block} items={items} forked={forked} />;
   return (
     <>
       {items.map((child, i) => (
@@ -101,18 +104,64 @@ function BlockItems({ block, items, forked }: { block: Block; items: TreeNode[];
           twig={forked && i === items.length - 1 ? "end" : "tee"}
         />
       ))}
-      {items.length === 0 && (
+      {/*{items.length === 0 && (
         <div className="flex px-2">
           <Rails rails={["pass"]} />
           <p className="py-1.5 pl-1 text-xs text-muted-foreground">
             Open the ⋯ menu or right-click the block to create items
           </p>
         </div>
-      )}
+      )}*/}
       <PreviewLine position={{ into: getItemKey(block) }} depth={1} />
     </>
   );
 }
+
+/**
+ * A unit block's items: on a line of their own, one level in (they are
+ * asked for every unit). It forks off the block's line at a repeat knot,
+ * right into the first item, and ends at the last one. The block's line
+ * runs on beside them: the main line; a forked block's own line ends in the
+ * knot.
+ */
+function LoopItems({ block, items, forked }: { block: UnitLoopItem; items: TreeNode[]; forked: boolean }) {
+  const { readOnly } = useDesignTree();
+  const lines: Rail[] = [forked ? "none" : "pass"];
+  return (
+    <>
+      {items.map((child, i) => {
+        const node = (
+          <TreeNodeView
+            key={getItemKey(child)}
+            item={child}
+            lines={lines}
+            twig={i === items.length - 1 ? "end" : "tee"}
+            inLoop
+            first={i === 0 ? (forked ? "loopend" : "loop") : undefined}
+          />
+        );
+        if (i > 0) return node;
+        return (
+          <div key={getItemKey(child)} className="relative">
+            {node}
+            {/* The knot on the block's line, over the first row's fork (after the drag handles' column) */}
+            <span
+              className="pointer-events-none absolute top-0 z-10 h-8 w-[22px]"
+              style={{ left: 8 + (readOnly ? 0 : HANDLE_COLUMN) }}
+            >
+              <Knot icon={RefreshCw} className={REPEAT_KNOT} iconClass="text-wood" />
+              <span className="sr-only">Repeats for every unit</span>
+            </span>
+          </div>
+        );
+      })}
+      <PreviewLine position={{ into: getItemKey(block) }} depth={2} />
+    </>
+  );
+}
+
+/** The repeat knot's box: as a layout's knot, on the unit block's line. */
+const REPEAT_KNOT = "rounded-[5px] border-[1.5px] border-twig bg-card";
 
 interface TreeListProps {
   nodes: TreeNode[];
@@ -129,10 +178,9 @@ interface TreeListProps {
  * items end before it.
  */
 function TreeList({ nodes, parent, lines }: TreeListProps) {
-  // Else items show only once there are some (begun from the branch's menu)
-  const shown = nodes.filter((node) => !isElse(node) || (childrenOf(node) ?? []).length > 0);
-  const own = shown.filter((node) => !isElse(node));
-  const otherwise = shown.find(isElse);
+  // The else part shows once the branch has one (its form's Otherwise switch), also without items yet
+  const own = nodes.filter((node) => !isElse(node));
+  const otherwise = nodes.find(isElse);
   // Where the branch's own items end: before its else items (codebook/tree.ts `ELSE`), else at the end
   const stand = nodes.find(isElse);
   const end: TreePosition = stand ? { before: getItemKey(stand) } : { into: getItemKey(parent) };
@@ -160,11 +208,37 @@ function ElseView({ item, lines }: { item: TreeNode; lines: Rail[] }) {
   );
 }
 
-/** An item in a block, on its twig. A branch's items fork off one level in. */
-function TreeNodeView({ item, lines, twig }: { item: TreeNode; lines: Rail[]; twig: Twig }) {
+/**
+ * An item in a block, on its twig. A branch's items fork off one level in.
+ * `inLoop`: directly on a unit block's own line.
+ */
+function TreeNodeView({
+  item,
+  lines,
+  twig,
+  inLoop = false,
+  first,
+}: {
+  item: TreeNode;
+  lines: Rail[];
+  twig: Twig;
+  inLoop?: boolean;
+  /** A unit block's first item: the block's line here, where the item's line forks off. */
+  first?: "loop" | "loopend";
+}) {
   const children = childrenOf(item);
-  // A layout in its block is a knot on the block's line
-  const rails: Rail[] = item.type === "layout" && lines.length === 0 ? ["node"] : [...lines, twig];
+  // A layout directly in its block is a knot on the block's (own) line
+  const knot = item.type === "layout" && (inLoop || lines.length === 0);
+  const own: Rail = first
+    ? knot
+      ? "root"
+      : twig === "end"
+        ? "twig"
+        : "start"
+    : knot
+      ? "node"
+      : twig;
+  const rails: Rail[] = first ? [first, own] : [...lines, own];
   return (
     <>
       <PreviewLine position={{ before: getItemKey(item) }} depth={rails.length} />

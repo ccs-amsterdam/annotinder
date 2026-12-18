@@ -105,49 +105,55 @@ describe("the deploy panel", () => {
   it("deploys the design draft and the draft units, with the note it suggests from what changed", async () => {
     const { deployed } = panel({}, { added: 3 });
     expect(screen.getByText(/Units and sets: 3 added/)).toBeTruthy();
-    const [design, note, units, settings] = await deployed();
+    expect(
+      screen.getByText(/Changes were made to the questions and the units\. You can deploy them all at once/),
+    ).toBeTruthy();
+    const [design, note, parts, settings] = await deployed();
     expect(design).toBe(DRAFT);
     expect(note).not.toBe("");
     expect(screen.getByLabelText<HTMLTextAreaElement>(/What changed\?/).value).toBe(note);
-    expect(units).toBe(true);
+    expect(parts).toEqual({ units: true, distribution: false });
     // Nothing asked: the settings stay as they are
     expect(settings).toEqual({});
   });
 
   it("units only: with the design left out, the live version stays and the draft stays a draft", async () => {
     const { deployed } = panel({}, { changed: 2 });
-    fireEvent.click(box(/Design v2/));
+    fireEvent.click(box(/Questions v2/));
     expect(screen.getByText("The draft stays a draft, for a later deploy.")).toBeTruthy();
-    const [design, , units] = await deployed();
+    const [design, , parts] = await deployed();
     expect(design).toBeNull();
-    expect(units).toBe(true);
+    expect(parts.units).toBe(true);
   });
 
   it("the design only: the units left out stay drafts", async () => {
     const { deployed } = panel({}, { added: 1, sets: true });
     fireEvent.click(box(/Units and sets/));
     expect(screen.getByText("The units stay drafts, for a later deploy.")).toBeTruthy();
-    const [design, , units] = await deployed();
+    const [design, , parts] = await deployed();
     expect(design).toBe(DRAFT);
-    expect(units).toBe(false);
+    expect(parts.units).toBe(false);
   });
 
-  it("without unit changes only the design is deployed; with nothing left to deploy, Deploy is off", async () => {
+  it("lists only what changed: without unit changes only the questions; with nothing left to deploy, Deploy is off", async () => {
     const { deploy, deployed } = panel({});
-    expect(screen.getByText("Units and sets: no changes")).toBeTruthy();
-    fireEvent.click(box(/Design v2/));
+    expect(screen.queryByText(/Units and sets/)).toBeNull();
+    // One part: nothing to uncheck said
+    expect(screen.getByText(/Changes were made to the questions\. Coders use Questions v1 now\./)).toBeTruthy();
+    fireEvent.click(box(/Questions v2/));
     expect(deploy().disabled).toBe(true);
-    fireEvent.click(box(/Design v2/));
-    const [, , units] = await deployed();
-    expect(units).toBe(false);
+    fireEvent.click(box(/Questions v2/));
+    const [, , parts] = await deployed();
+    expect(parts.units).toBe(false);
   });
 
   it("without a design draft: the live version stays, the units can go", async () => {
     const { deployed } = panel({ version: null }, { removed: 4 });
-    expect(screen.getByText("Design: v1 stays")).toBeTruthy();
-    const [design, , units] = await deployed();
+    expect(screen.queryByText(/Questions v2/)).toBeNull();
+    expect(screen.getByText(/Changes were made to the units\./)).toBeTruthy();
+    const [design, , parts] = await deployed();
     expect(design).toBeNull();
-    expect(units).toBe(true);
+    expect(parts.units).toBe(true);
   });
 
   it("a note typed by hand is the one deployed (trimmed); a version's own note is where it starts", async () => {
@@ -188,15 +194,16 @@ describe("the deploy panel", () => {
   it("the first deploy: design and units go without asking; it asks whether coders lose access, recommended by how they join", async () => {
     const { deployed } = panel({ live: null }, { added: 10 });
     expect(screen.getByText(/This study is not deployed yet, so coders cannot see it/)).toBeTruthy();
-    expect(screen.queryByText(/Design v2/)).toBeNull();
+    expect(screen.queryByText(/Questions v2/)).toBeNull();
     expect(screen.queryByText(/Units and sets/)).toBeNull();
+    expect(screen.queryByText("Coders setup")).toBeNull();
     expect(screen.getByText("When coders finish a study, should they lose access?")).toBeTruthy();
     // A crowd: losing access is recommended
     expect(
       screen.getByText(/Recommended because coders come by the link, without signing in\. This protects/),
     ).toBeTruthy();
-    const [design, note, units, settings] = await deployed();
-    expect([design, note, units]).toEqual([DRAFT, "First version", true]);
+    const [design, note, parts, settings] = await deployed();
+    expect([design, note, parts]).toEqual([DRAFT, "First version", { units: true, distribution: true }]);
     expect(settings).toEqual({ reopenMinutes: DEFAULT_REOPEN_MINUTES });
   });
 
@@ -207,15 +214,26 @@ describe("the deploy panel", () => {
   });
 });
 
-describe("the study's settings in a deploy", () => {
-  it("says when it applies a new way of getting units; with only that changed, Deploy is on", () => {
-    const { deploy } = panel({ version: null, settings: { distribution: true } });
-    expect(screen.getByText("How coders get units").parentElement!.textContent).toContain("deploying applies it");
+describe("the Coders setup in a deploy", () => {
+  it("is listed when it changed, with a checkbox; with only that changed, Deploy is on", async () => {
+    const { deploy, deployed } = panel({ version: null, settings: { distribution: true } });
+    expect(screen.getByText("Changed on the Coders page: deploying applies it.")).toBeTruthy();
     expect(deploy().disabled).toBe(false);
+    expect((await deployed())[2]).toEqual({ units: false, distribution: true });
     cleanup();
     panel({ version: null });
-    expect(screen.queryByText("How coders get units")).toBeNull();
+    expect(screen.queryByText("Coders setup")).toBeNull();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Deploy" }).disabled).toBe(true);
+  });
+
+  it("left out, it stays a draft: the questions go without it", async () => {
+    const { deployed } = panel({ settings: { distribution: true } });
+    expect(screen.getByText(/the questions and the Coders setup\. You can deploy them all at once/)).toBeTruthy();
+    fireEvent.click(box(/^Coders setup$/));
+    expect(screen.getByText("The change stays a draft, for a later deploy.")).toBeTruthy();
+    const [design, , parts] = await deployed();
+    expect(design).toBe(DRAFT);
+    expect(parts).toEqual({ units: false, distribution: false });
   });
 });
 
@@ -238,6 +256,6 @@ describe("deploying", () => {
     );
     const { result } = renderHook(() => useDeploy(client), { wrapper });
     expect(await act(() => result.current({ designVersionId: 2, units: true }))).toBe(deployment);
-    expect(sent).toEqual([{ designVersionId: 2, units: true, active: false }]);
+    expect(sent).toEqual([{ designVersionId: 2, units: true, distribution: true, active: false }]);
   });
 });

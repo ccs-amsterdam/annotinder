@@ -62,7 +62,7 @@ export interface RawExport {
   devices: Device[];
   /** The deletion log, without its entries' own ids. */
   deletions: Omit<CoderDeletion, "id">[];
-  /** The units a “Stop this unit” item holds for, with its reason. */
+  /** The units a “Stop unit if” item holds for, with its reason. */
   stops: UnitStop[];
   /** The coded units (by session) the coder wouldn't get now, the way the study gives out units. */
   unassigned: { sessionId: number; unitId: number }[];

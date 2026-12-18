@@ -1,5 +1,7 @@
 import type { AnyVariableType, CoderBlockItem, DesignIssue, DesignItem, UnitLoopItem } from "@annotinder/contracts";
 import { HelpButton } from "../../../help/HelpButton";
+import { childrenOf, ELSE, isElse } from "../../../codebook/tree";
+import { generateKey } from "../../../design/itemEdit";
 import { withBlockCondition } from "../../../design/itemSettings";
 import { ConditionEditor } from "../ConditionEditor";
 import { issuesAt } from "../issues";
@@ -32,7 +34,44 @@ export function BranchForm({ item, questions, inLoop, issues, onChange }: Condit
         loop={inLoop}
         issues={issuesAt(issues, "condition")}
       />
+      <ElseSwitch item={item} onChange={onChange} />
     </div>
+  );
+}
+
+/**
+ * Whether the branch has an else part (items for the coders the
+ * condition doesn't hold for): on, the tree shows it, empty, to add items
+ * to; off only once it is empty again (its items go first, from the tree).
+ */
+function ElseSwitch({ item, onChange }: { item: BranchItem; onChange: (item: DesignItem) => void }) {
+  const children = (childrenOf(item) ?? []) as DesignItem[];
+  const otherwise = children.find(isElse);
+  const items = (childrenOf(otherwise) ?? []).length;
+  const set = (on: boolean) =>
+    onChange({
+      ...item,
+      children: on
+        ? [...children, { type: ELSE, _key: generateKey(), children: [] } as unknown as DesignItem]
+        : children.filter((c) => !isElse(c)),
+    } as DesignItem);
+  return (
+    <label className="mt-2 flex flex-col gap-1 text-xs">
+      <span className="flex items-center gap-2 font-semibold text-foreground">
+        <input
+          type="checkbox"
+          checked={!!otherwise}
+          disabled={items > 0}
+          onChange={(e) => set(e.target.checked)}
+        />
+        Else: items when the condition doesn't hold
+      </span>
+      <span className="text-[11px] text-muted-foreground">
+        {items > 0
+          ? "Delete its items in the tree to turn it off."
+          : "Adds an else part below this branch's items, to add items to."}
+      </span>
+    </label>
   );
 }
 

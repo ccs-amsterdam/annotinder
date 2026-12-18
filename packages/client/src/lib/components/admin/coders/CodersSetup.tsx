@@ -22,7 +22,9 @@ const NOT_SET_UP: Record<StudyKind, string> = {
 
 /**
  * The Coders page's setup (docs/client.md §7, "Coders"): what is chosen
- * once and rarely changed, in a dialog. Before the first setup only a line
+ * once and rarely changed, in a dialog, saved as a draft that deploying
+ * applies (all of it: who can join, how units are assigned, how a crowd
+ * takes part, the most coders). Before the first setup only a line
  * and Set up; then a summary with Change setup. `locked`: the page has
  * unsaved changes, which go first. A crowd's unit groups: as set up
  * (`groupsChosen`), or there are group sets.
@@ -58,7 +60,7 @@ export function CodersSetup({
         {data.setUp ? "Change setup" : "Set up"}
       </Button>
       {locked && <p className="text-xs text-muted-foreground">Save or revert the changes below first.</p>}
-      <DeployToApply client={client} data={data} />
+      <DeployToApply client={client} study={study} data={data} />
       {open &&
         (kind === "team" ? (
           <TeamSetupDialog client={client} study={study} data={data} onClose={() => setOpen(false)} />
@@ -112,9 +114,33 @@ function Line({ term, children }: { term: string; children: string }) {
   );
 }
 
-/** "Saved; deploy to apply it." while the deployed study gives out units another way. */
-function DeployToApply({ client, data }: { client: ResearcherApi; data: DistributionResponse }) {
-  const live = !!useDeploymentQuery(client).data;
-  if (!live || canonicalJson(data.deployed) === canonicalJson(data.draft)) return null;
-  return <p className="text-xs text-muted-foreground">Saved; deploy to apply it.</p>;
+/**
+ * "Saved as a draft; deploy to apply it." while the deployed study's Coders
+ * setup is another: how units are given out, who can join, the participant
+ * id, the most coders. All of it waits for a deploy.
+ */
+function DeployToApply({
+  client,
+  study,
+  data,
+}: {
+  client: ResearcherApi;
+  study: StudyResponse;
+  data: DistributionResponse;
+}) {
+  const deployment = useDeploymentQuery(client).data;
+  if (!deployment) return null;
+  const draft = {
+    distribution: data.draft,
+    maxCoders: study.maxCoders,
+    participantParam: study.participantParam,
+    selfSignUp: study.selfSignUp,
+  };
+  const live = { distribution: data.deployed, ...deployment.setup };
+  if (canonicalJson(draft) === canonicalJson(live)) return null;
+  return (
+    <p className="rounded-md bg-amber-500/10 px-2 py-1 text-xs text-amber-800 dark:text-amber-300">
+      Saved as a draft: coders get it when you deploy.
+    </p>
+  );
 }

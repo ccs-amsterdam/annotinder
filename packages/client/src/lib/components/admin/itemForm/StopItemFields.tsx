@@ -16,9 +16,10 @@ import { HelpButton } from "../../../help/HelpButton";
 import { IssueList } from "../IssueList";
 import { issuesAt } from "../issues";
 
-// A "Stop this unit" item (contracts design/stop.ts): its reason, its rules
-// over the questions above it, and under More its scope. For the coder
-// only (`for: "me"`), a rule is on the coder's own answer.
+// A "Stop unit if" item (contracts design/stop.ts): first for whom it stops
+// the unit and in which unit blocks (that decides what a rule can say),
+// then its rules over the questions above it, then its reason. For the
+// coder only (`for: "me"`), a rule is on the coder's own answer.
 
 type Question = { name: string; variable: AnyVariableType };
 
@@ -44,24 +45,13 @@ export function StopItemFields({
   return (
     <div className="flex flex-col gap-4 border-t border-border/60 pt-4 text-xs">
       <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
-        When a coder gets here, the answers so far are saved and the rules are checked. When they all hold, the coder
-        skips the rest of the unit; under More, for whom else it stops.
+        When a coder gets here, their answers so far are saved and the rules are checked. When they all hold, the coder
+        skips the rest of the unit, and the unit stops for the coders below.
         <HelpButton topic="stop-this-unit" label="Help: stopping a unit" />
       </p>
-      <label className="flex flex-col gap-1.5">
-        <span className="font-semibold text-foreground">Reason</span>
-        <Input
-          className="h-8 text-xs"
-          maxLength={60}
-          placeholder="done, irrelevant"
-          value={item.reason}
-          onChange={(e) => set({ reason: e.target.value })}
-        />
-        <span className="text-[11px] text-muted-foreground">Kept with the unit in the results.</span>
-        <IssueList issues={issuesAt(issues, "reason")} />
-      </label>
+      <ScopeFields item={item} questions={usable} set={set} />
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 font-semibold text-foreground">Stop when</legend>
+        <legend className="mb-1 font-semibold text-foreground">Stop the unit if</legend>
         {item.when.map((rule, i) => (
           <RuleRow
             key={i}
@@ -91,7 +81,18 @@ export function StopItemFields({
           </Button>
         )}
       </fieldset>
-      <ScopeFields item={item} questions={usable} set={set} />
+      <label className="flex flex-col gap-1.5">
+        <span className="font-semibold text-foreground">Reason</span>
+        <Input
+          className="h-8 text-xs"
+          maxLength={60}
+          placeholder="done, irrelevant"
+          value={item.reason}
+          onChange={(e) => set({ reason: e.target.value })}
+        />
+        <span className="text-[11px] text-muted-foreground">Kept with the unit in the results.</span>
+        <IssueList issues={issuesAt(issues, "reason")} />
+      </label>
     </div>
   );
 }
@@ -162,7 +163,7 @@ function RuleRow({
             />
             <select className={selectClass} aria-label="Rule" value={kind} onChange={(e) => setKind(e.target.value)}>
               <option value="agree" disabled={question !== undefined && !supportsAgreement(question.variable)}>
-                coders give the same answer to
+                coders agree on
               </option>
               <option value="value" disabled={question !== undefined && !supportsStopValue(question.variable)}>
                 {count === 1 ? "coder answered" : "coders answered"}
@@ -215,9 +216,10 @@ function RuleRow({
 }
 
 /**
- * For whom the unit stops (everyone, the coder's group, the coder only),
- * and in which unit blocks (not for the coder only: their later blocks).
- * Switching to the coder only makes the rules about the coder's own answer.
+ * For whom the unit stops (the coder's group, the default; everyone; the
+ * coder only), and in which unit blocks (every one, the default, or this
+ * one; not for the coder only: their later blocks). Switching to the coder
+ * only makes the rules about the coder's own answer.
  */
 function ScopeFields({
   item,
@@ -231,47 +233,47 @@ function ScopeFields({
   const scope = stopScope(item);
   const setScope = (next: NonNullable<StopItem["scope"]>) => {
     const changed = { ...item.scope, ...next };
-    if (changed.blocks === "this" || changed.for === "me") delete changed.blocks;
-    if (changed.for === "everyone") delete changed.for;
+    if (changed.blocks === "all" || changed.for === "me") delete changed.blocks;
+    if (changed.for === "group") delete changed.for;
     const when = changed.for === "me" ? item.when.map((rule) => ownRule(rule, questions)) : item.when;
     set({ when, scope: Object.keys(changed).length > 0 ? changed : undefined });
   };
   return (
-    <details className="flex flex-col gap-2" open={item.scope !== undefined}>
-      <summary className="cursor-pointer font-semibold text-foreground">More</summary>
-      <label className="mt-2 flex flex-col gap-1">
-        <span className="font-semibold">For whom</span>
+    <div className="flex flex-col gap-3">
+      <label className="flex flex-col gap-1">
+        <span className="font-semibold text-foreground">For whom</span>
         <select
           className={selectClass}
           value={scope.for}
           onChange={(e) => setScope({ for: e.target.value as StopFor })}
         >
-          <option value="everyone">Everyone</option>
           <option value="group">The coder&apos;s group</option>
+          <option value="everyone">Everyone</option>
           <option value="me">Only this coder</option>
         </select>
         <span className="text-[11px] text-muted-foreground">{FOR_WHOM_HINT[scope.for]}</span>
       </label>
       {scope.for !== "me" && (
-        <label className="mt-2 flex flex-col gap-1">
-          <span className="font-semibold">Stops the unit in</span>
+        <label className="flex flex-col gap-1">
+          <span className="font-semibold text-foreground">Stops the unit in</span>
           <select
             className={selectClass}
             value={scope.blocks}
             onChange={(e) => setScope({ blocks: e.target.value as "this" | "all" })}
           >
-            <option value="this">This unit block</option>
             <option value="all">Every unit block</option>
+            <option value="this">This unit block</option>
           </select>
         </label>
       )}
-    </details>
+    </div>
   );
 }
 
 /** What each choice of for whom means. */
 const FOR_WHOM_HINT: Record<StopFor, string> = {
+  group:
+    "Only the answers of the coders in the coder's group count, and the unit stops for that group. Without group sets, that is every coder.",
   everyone: "Every coder's answers count; new coders don't get the unit.",
-  group: "Only the answers of the coders in the coder's group count; the unit stops for that group.",
-  me: "The coder's own answer counts; they skip the unit in their later unit blocks.",
+  me: "Only the coder's own answer counts: they skip the rest of the unit, and the unit in their later unit blocks. Other coders still get it.",
 };

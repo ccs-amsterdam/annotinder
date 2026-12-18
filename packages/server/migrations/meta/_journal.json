@@ -134,6 +134,13 @@
       "when": 1797503476116,
       "tag": "0018_removed_units",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797523185589,
+      "tag": "0019_deployed_coders_setup",
+      "breakpoints": true
     }
   ]
 }

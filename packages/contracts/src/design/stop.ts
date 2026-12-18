@@ -4,7 +4,7 @@ import type { VariableValue } from "../variableValue.js";
 import { sameValue } from "./options.js";
 import type { AnyVariableType } from "./variableTypes.js";
 
-// Stopping rules (docs/architecture.md §6.3, stop items): a "Stop this unit" item in a
+// Stopping rules (docs/architecture.md §6.3, stop items): a "Stop unit if" item in a
 // unit block. When a coder reaches it, the answers above it are saved and
 // its rule is checked over every coder's current answers to the unit: when
 // it holds, the coder skips the rest of the unit, and the unit leaves the
@@ -36,12 +36,12 @@ export type StopFor = z.infer<typeof StopForSchema>;
 
 /**
  * Stops the unit when all of `when` hold. `reason` (e.g. done, irrelevant)
- * is kept with the unit in the results. For whom (`scope.for`): everyone
- * (default; every coder's answers count), the coder's group (only the
- * answers of the coders in it, and the unit stops for that group), or me
- * (the coder's own answers: the unit is skipped in the coder's later unit
- * blocks, so no `blocks`). Blocks: this unit block (default) or every unit
- * block.
+ * is kept with the unit in the results. For whom (`scope.for`): the coder's
+ * group (default; only the answers of the coders in it count, and the unit
+ * stops for that group; without group sets, every coder is one group),
+ * everyone (every coder's answers count), or me (the coder's own answers:
+ * the unit is skipped in the coder's later unit blocks, so no `blocks`).
+ * Blocks: every unit block (default) or this one.
  */
 export const StopItemSchema = z.strictObject({
   type: z.literal("stop"),
@@ -53,9 +53,12 @@ export const StopItemSchema = z.strictObject({
     .describe("All must hold: { question, agree: n } or { question, value, coders: n }"),
   scope: z
     .strictObject({
-      blocks: z.enum(["this", "all"]).optional().describe("Default this: the unit stops in this unit block only"),
+      blocks: z
+        .enum(["this", "all"])
+        .optional()
+        .describe("Default all: the unit stops in every unit block with it; this: in this unit block only"),
       for: StopForSchema.optional().describe(
-        "Default everyone: every coder's answers count; group: those of the coder's group, for that group; me: the coder's own answers, for that coder in their later unit blocks",
+        "Default group: the answers of the coder's group count, for that group (without group sets: every coder's); everyone: every coder's answers count; me: the coder's own answers, for that coder in their later unit blocks",
       ),
     })
     .optional(),
@@ -64,7 +67,7 @@ export type StopItem = z.infer<typeof StopItemSchema>;
 
 /** A stop item's scope with its defaults. */
 export function stopScope(stop: Pick<StopItem, "scope">): { blocks: "this" | "all"; for: StopFor } {
-  return { blocks: stop.scope?.blocks ?? "this", for: stop.scope?.for ?? "everyone" };
+  return { blocks: stop.scope?.blocks ?? "all", for: stop.scope?.for ?? "group" };
 }
 
 /** Whether coders' answers to a question can agree: one categorical answer (nominal without `multiple`, ordinal, swipe). */

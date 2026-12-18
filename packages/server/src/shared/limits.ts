@@ -4,7 +4,7 @@ import type { Db } from "../db/index.js";
 import { coders, studies, units as unitsTable } from "../db/schema/index.js";
 import { effectiveLimits, getSettings, usage } from "./accounts.js";
 import { HttpError } from "./http.js";
-import { whoCodes } from "./studies.js";
+import { codersInEffect } from "./studies.js";
 
 // Limits (docs/accounts.md): a study's owner's plan says how much the study may
 // hold; the server's settings how large one unit or answer may be. Checked
@@ -61,7 +61,8 @@ export async function checkUnitUpload(
 /**
  * Refuses `added` new coders past the study's limits: its owner's plan (on
  * all its coders, and on its team's), and the study's own most coders
- * (Settings: of a team, its coders who sign in; of a crowd, all). `code`:
+ * (the Coders setup in effect, `codersInEffect`: of a team, its coders who
+ * sign in; of a crowd, all). `code`:
  * `limit_reached` for the researchers, with what the limit is; `study_full`
  * for someone who opens the link.
  */
@@ -71,7 +72,8 @@ export async function checkNewCoders(
   { added, code }: { added: number; code: "limit_reached" | "study_full" },
 ): Promise<void> {
   const { limits } = await studyLimits(db, studyId);
-  const study = await whoCodes(db, studyId);
+  // The most coders in effect: the deployed one, or the draft before the first deploy
+  const study = await codersInEffect(db, studyId);
   const refuse = (most: number, what: string, has: number) =>
     code === "study_full"
       ? new HttpError(403, "This study doesn't take new coders any more", "study_full")

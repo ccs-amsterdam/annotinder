@@ -18,7 +18,7 @@ above the template writes the block around the selected text.
 ## Show if a condition holds
 
 `::: if <condition>` shows its lines only when the condition holds (the
-same conditions as [Only for some coders](conditions.md)):
+same conditions as [If/else branch](conditions.md)):
 
 ```example
 unit:

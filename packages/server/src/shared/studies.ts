@@ -1,8 +1,8 @@
-import type { ParticipantParam, StudyContact, StudyKind, StudyResponse } from "@annotinder/contracts";
+import type { CodersSetup, ParticipantParam, StudyContact, StudyKind, StudyResponse } from "@annotinder/contracts";
 import { and, eq, or } from "drizzle-orm";
 import type { Server } from "../context.js";
 import type { Db } from "../db/index.js";
-import { roles, studies, users } from "../db/schema/index.js";
+import { deployments, roles, studies, users } from "../db/schema/index.js";
 import { HttpError } from "./http.js";
 import { removeResultsExports } from "./resultsExport.js";
 
@@ -60,7 +60,11 @@ export interface WhoCodes {
   maxCoders: number | null;
 }
 
-/** Who a study's coders are (`WhoCodes`). 404 for a study that doesn't exist. */
+/**
+ * Who a study's coders are (`WhoCodes`), by the draft Coders setup: for
+ * the design editor and what it checks (coders and links go by
+ * `codersInEffect`). 404 for a study that doesn't exist.
+ */
 export async function whoCodes(db: Db, studyId: number): Promise<WhoCodes> {
   const [study] = await db
     .select({ kind: studies.kind, participantParam: studies.participantParam, maxCoders: studies.maxCoders })
@@ -68,6 +72,39 @@ export async function whoCodes(db: Db, studyId: number): Promise<WhoCodes> {
     .where(eq(studies.id, studyId));
   if (!study) throw new HttpError(404, "Study not found");
   return study;
+}
+
+/**
+ * Who a study's coders are and the Coders setup in effect, for coders and
+ * links: the deployed one (contracts `DeploymentResponse.setup`), or the
+ * draft before the first deploy (so the most coders counts as the
+ * researchers add coders to a study not deployed yet). 404 for a study
+ * that doesn't exist.
+ */
+export async function codersInEffect(db: Db, studyId: number): Promise<{ kind: StudyKind } & CodersSetup> {
+  const [study] = await db
+    .select({
+      kind: studies.kind,
+      deployed: deployments.studyId,
+      maxCoders: studies.maxCoders,
+      participantParam: studies.participantParam,
+      selfSignUp: studies.selfSignUp,
+      liveMaxCoders: deployments.maxCoders,
+      liveParticipantParam: deployments.participantParam,
+      liveSelfSignUp: deployments.selfSignUp,
+    })
+    .from(studies)
+    .leftJoin(deployments, eq(deployments.studyId, studies.id))
+    .where(eq(studies.id, studyId));
+  if (!study) throw new HttpError(404, "Study not found");
+  const { kind, maxCoders, participantParam, selfSignUp } = study;
+  if (study.deployed === null) return { kind, maxCoders, participantParam, selfSignUp };
+  return {
+    kind,
+    maxCoders: study.liveMaxCoders,
+    participantParam: study.liveParticipantParam,
+    selfSignUp: study.liveSelfSignUp,
+  };
 }
 
 /**

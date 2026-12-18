@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { fakeCoderServer, type FakeCoderServer } from "./fakeCoderServer";
 import { confirm, loop, pick, pickQ, started, units, where, withDraftStorage, yes } from "./sessionTestKit";
 
-// "Stop this unit" items while coding (stops.ts): the coder skips the rest
+// "Stop unit if" items while coding (stops.ts): the coder skips the rest
 // of a unit when its rules hold.
 
 let server: FakeCoderServer;

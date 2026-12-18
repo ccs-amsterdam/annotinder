@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HelpButton } from "../../../help/HelpButton";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
-import { useStudyUsersMutation, useStudyUsersQuery } from "../../../admin/queries";
+import { useMeQuery, useStudyUsersMutation, useStudyUsersQuery } from "../../../admin/queries";
 import { RoleSelect, RolesHelp } from "./TeamRoles";
 import { TeamMemberRow } from "./TeamMemberRow";
 import { ConnectionSuggestions } from "../ConnectionSuggestions";
@@ -22,11 +22,14 @@ function toWrite(list: StudyUserResponse[], restore?: string): StudyUser[] {
 /**
  * Who has access to the study, and with which role (docs/client.md §7): only
  * admins of the study see and change it. The list is saved as a whole; it
- * always keeps an admin.
+ * always keeps an admin. The logged-in researcher is marked "(you)"; with
+ * access from elsewhere (the development login, which reaches every study
+ * without user roles, or a role for their email domain), a line on top says so.
  */
 export function TeamSettings({ client }: { client: ResearcherApi }) {
   const usersQuery = useStudyUsersQuery(client);
   const save = useStudyUsersMutation(client);
+  const me = useMeQuery(client).data;
 
   if (usersQuery.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (usersQuery.isError)
@@ -41,13 +44,27 @@ export function TeamSettings({ client }: { client: ResearcherApi }) {
     save.mutate([...toWrite(rest), { email, role }], { onSuccess: onAdded });
   };
 
+  const myEmail = me?.email.toLowerCase();
+  const listed = users.some((u) => u.email.toLowerCase() === myEmail);
   return (
     <div className="flex max-w-xl flex-col gap-3">
       <ul className="flex flex-col divide-y rounded-lg border">
+        {me && !listed && (
+          <li className="flex items-center gap-2 px-3 py-2 text-sm">
+            <span className="min-w-0 flex-1 truncate">
+              {me.email}
+              <span className="ml-1.5 text-xs font-medium text-muted-foreground">(you)</span>
+            </span>
+            <span className="text-xs text-muted-foreground">
+              Not on this list: your access comes from the development login, or a role for your email domain
+            </span>
+          </li>
+        )}
         {users.map((u) => (
           <TeamMemberRow
             key={u.email}
             user={u}
+            you={u.email.toLowerCase() === myEmail}
             lastAdmin={u.role === "ADMIN" && admins === 1}
             saving={save.isPending}
             onRestore={() => update(users, u.email)}

@@ -73,7 +73,7 @@ describe("migrations", () => {
     await runMigrations(db, { migrationsFolder });
     await upgradeDatabase(onPglite(client));
     expect((await client.query("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations")).rows).toEqual([
-      { n: 19 },
+      { n: 20 },
     ]);
     // 0.9.0's experts are a team; a new study says what it is
     expect((await client.query(`SELECT kind FROM studies`)).rows).toEqual([{ kind: "team" }]);
@@ -338,8 +338,8 @@ describe("migrations", () => {
       INSERT INTO coders (study_id, coder, kind, email) VALUES
         (1, 'Anna', 'expert', 'anna@uni.nl'), (1, 'Bob', 'expert', 'bob@uni.nl'), (2, 'Cleo', 'expert', 'cleo@uni.nl');
       INSERT INTO coder_sessions (study_id, link_id, coder, email, created) VALUES
-        (1, 1, 'Anna', 'Anna@Uni.nl', '2026-10-02'), (1, 1, 'Anna', 'anna@uni.nl', '2026-10-01'),
-        (1, 1, 'Bob', 'other@uni.nl', '2026-10-01'), (2, 2, 'Cleo', 'cleo@uni.nl', '2026-10-01');
+        (1, 1, 'Anna', 'Anna@Uni.nl', '2026-10-02T00:00:00Z'), (1, 1, 'Anna', 'anna@uni.nl', '2026-10-01T00:00:00Z'),
+        (1, 1, 'Bob', 'other@uni.nl', '2026-10-01T00:00:00Z'), (2, 2, 'Cleo', 'cleo@uni.nl', '2026-10-01T00:00:00Z');
     `);
     await migrate(db, TO_0_10);
     const confirmed = (
@@ -411,6 +411,11 @@ describe("migrations", () => {
     expect(await all(`SELECT distribution FROM deployments ORDER BY study_id`)).toEqual([
       { distribution: { mode: "own" } },
       { distribution: { mode: "divided", divide } },
+    ]);
+    // The deployed design's participant id and most coders, also as deployed
+    expect(await all(`SELECT participant_param, max_coders, self_sign_up FROM deployments ORDER BY study_id`)).toEqual([
+      { participant_param: null, max_coders: null, self_sign_up: null },
+      { participant_param: { param: "PID" }, max_coders: 50, self_sign_up: null },
     ]);
     // A coder joined as their kind said
     expect(await all("SELECT coder, joined_by, blocked_at FROM coders ORDER BY study_id, coder DESC")).toEqual([
@@ -740,6 +745,31 @@ describe("migrations", () => {
     expect((await db.query(`SELECT changes->'units' AS units FROM deployment_versions ORDER BY version`)).rows).toEqual(
       [{ units: { added: 2, restored: 0, changed: 0, removed: 0, sets: false } }, { units: null }],
     );
+    await db.close();
+  }, 30_000);
+
+  it("a deployment gets its study's Coders setup as deployed, so running studies don't change", async () => {
+    const db = await PGlite.create();
+    for (const tag of tagsBefore("0019_deployed_coders_setup")) await migrate(db, tag);
+    await db.exec(`
+      INSERT INTO studies (name, public_id, kind, participant_param, max_coders, self_sign_up) VALUES
+        ('crowd', 'aaaaaaaaaaaa', 'crowd', '{"param": "PID"}', 50, NULL),
+        ('team', 'bbbbbbbbbbbb', 'team', NULL, 9, '{"emailDomain": "uni.nl"}'),
+        ('draft', 'cccccccccccc', 'team', NULL, 3, '{"emailDomain": null}');
+      INSERT INTO design_versions (study_id, format_version, items) VALUES (1, 13, '[]'), (2, 13, '[]'), (3, 13, '[]');
+      INSERT INTO deployments (study_id, design_version_id, version, updated, distribution) VALUES
+        (1, 1, 1, now(), '{"mode": "all"}'), (2, 2, 1, now(), '{"mode": "own"}');`);
+    await migrate(db, "0019_deployed_coders_setup");
+    expect(
+      (
+        await db.query(
+          `SELECT study_id, participant_param, max_coders, self_sign_up FROM deployments ORDER BY study_id`,
+        )
+      ).rows,
+    ).toEqual([
+      { study_id: 1, participant_param: { param: "PID" }, max_coders: 50, self_sign_up: null },
+      { study_id: 2, participant_param: null, max_coders: 9, self_sign_up: { emailDomain: "uni.nl" } },
+    ]);
     await db.close();
   }, 30_000);
 

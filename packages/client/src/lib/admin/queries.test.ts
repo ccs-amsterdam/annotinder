@@ -8,6 +8,7 @@ const deployment = (active: boolean): DeploymentResponse => ({
   designVersionId: 3,
   active,
   newUnitsMessage: null,
+  setup: { maxCoders: null, participantParam: null, selfSignUp: null },
   version: 2,
   updated: new Date(),
 });
@@ -30,7 +31,7 @@ describe("deploying", () => {
   it("keeps a paused study paused when the deployment wasn't loaded in this browser", async () => {
     const { client, sent } = server(deployment(false));
     await deployStudy(client, new QueryClient(), { designVersionId: 4 });
-    expect(sent).toEqual([{ designVersionId: 4, units: false, active: false }]);
+    expect(sent).toEqual([{ designVersionId: 4, units: false, distribution: true, active: false }]);
   });
 
   it("asks the server, not what was loaded earlier (a colleague paused the study since)", async () => {
@@ -44,6 +45,8 @@ describe("deploying", () => {
   it("a first deploy is live", async () => {
     const { client, sent } = server(null);
     await deployStudy(client, new QueryClient(), { designVersionId: 4, newUnitsMessage: null });
-    expect(sent).toEqual([{ designVersionId: 4, units: false, active: true, newUnitsMessage: null }]);
+    expect(sent).toEqual([
+      { designVersionId: 4, units: false, distribution: true, active: true, newUnitsMessage: null },
+    ]);
   });
 });

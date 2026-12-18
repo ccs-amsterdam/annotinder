@@ -2,10 +2,10 @@
 title: Stopping a unit
 section: Unit blocks
 order: 1.5
-summary: A Stop this unit item ends a unit early when coders' answers say so - when enough coders agree, or a coder says it is irrelevant - and new coders don't get it.
+summary: A Stop unit if item ends a unit early when coders' answers say so - when enough coders agree, or a coder says it is irrelevant - and new coders don't get it.
 ---
 
-A **Stop this unit** item in a unit block stops a unit when coders'
+A **Stop unit if** item in a unit block stops a unit when coders'
 answers say it is done. For example:
 
 - stop when 3 coders gave the same answer to `sentiment`: easy units get
@@ -17,23 +17,30 @@ answers say it is done. For example:
 Unit block                     news articles
   How the unit looks
   relevant                     categories: yes, no
-  Stop this unit (irrelevant)  1 coder answered relevant = no
+  Stop unit (irrelevant) if    1 coder answered relevant = no
   sentiment                    categories
-  Stop this unit (done)        3 coders gave the same answer to sentiment
+  Stop unit (done) if          3 coders gave the same answer to sentiment
   topics                       categories
 ```
 
+The item is its own condition, so it doesn't go in
+[If/else branch](conditions.md): a condition looks at this
+coder's answers, but a stop rule can count every coder's.
+
 ## Adding one
 
-1. In a unit block, choose **Add** and **Stop this unit**. Put it below
-   the questions its rules use.
-2. Give a **reason**, such as `done` or `irrelevant`. The results keep it
-   with the unit.
-3. Under **Stop when**, add a rule:
-   - _n coders give the same answer to_ a question with one answer
-     (categories, ordered options, swipe);
-   - _n coders answered_ an option of a question.
+1. In a unit block's menu, under **Add inside**, choose **Stop unit if**. Put
+   it below the questions its rules use, directly in the block.
+2. Choose **For whom** it stops the unit, and in which unit blocks (see
+   below). This comes first because it decides what a rule can say.
+3. Under **Stop the unit if**, add a rule:
+   - _n coders agree on_ a question with one answer (categories, ordered
+     options, swipe);
+   - _n coders answered_ an option of a question;
+   - for **Only this coder**: _the coder answered_ an option.
 4. With more than one rule, all must hold.
+5. Give a **reason**, such as `done` or `irrelevant`. The results keep it
+   with the unit.
 
 ## What happens
 
@@ -55,24 +62,23 @@ Test units (practice, check, units everyone codes) never stop.
 It works with every way of getting units. With **All units**, a stopped
 unit is not coded by every coder.
 
-## More
-
-Under **More**:
+## For whom, and where
 
 - **For whom**:
-  - **Everyone** (default): every coder's answers count, and new coders
-    don't get the unit.
-  - **The coder's group**: only the answers of the coders in the coder's
-    own group (of a group set) count. Then a unit stops for each group by
-    itself.
+  - **The coder's group** (default): only the answers of the coders in
+    the coder's own group (of a group set) count, and the unit stops for
+    each group by itself. Without group sets every coder is in the same
+    group, so it is the same as **Everyone**.
+  - **Everyone**: every coder's answers count, and new coders don't get
+    the unit, whatever their group.
   - **Only this coder**: the coder's own answer counts, so a rule is
     _the coder answered_ an option. The coder skips the rest of the unit,
     and the unit in all their later unit blocks. Other coders still get
     it. To skip items within one unit block, use
-    [Only for some coders](conditions.md) instead.
-- **Stops the unit in**: this unit block (default), or every unit block
-  with the same units. Not for **Only this coder**: it counts in all the
-  coder's later unit blocks.
+    [If/else branch](conditions.md) instead.
+- **Stops the unit in**: every unit block with the same units (default),
+  or only this unit block. Not for **Only this coder**: it always counts
+  in all the coder's later unit blocks.
 
 ## In the results
 
@@ -90,10 +96,11 @@ A `stop` item, directly in the unit block's `children`:
   "type": "stop",
   "reason": "done",
   "when": [{ "question": "sentiment", "agree": 3 }],
-  "scope": { "blocks": "this", "for": "everyone" }
+  "scope": { "for": "everyone", "blocks": "this" }
 }
 ```
 
 A rule is `{ "question", "agree": n }` or `{ "question", "value", "coders": n }`.
-`for` is `everyone`, `group` or `me`; with `me`, every rule is
+`for` is `group` (left out: the default), `everyone` or `me`; `blocks` is
+`all` (left out: the default) or `this`. With `me`, every rule is
 `{ "question", "value", "coders": 1 }`, and there is no `blocks`.

@@ -19,11 +19,11 @@ export function itemCondition(item: TreeNode): Condition | undefined {
 
 /**
  * An item's name in its row; null: it has none to show. Branches have no
- * name: their label, else "Only for some coders" while there is no condition
+ * name: their label, else "If/else branch" while there is no condition
  * either (the condition shows next to it). A layout without a label is "How the unit looks".
  */
 export function itemLabelText(item: TreeNode): string | null {
-  if (item.type === "branch") return item.label?.trim() || (itemCondition(item) ? null : "Only for some coders");
+  if (item.type === "branch") return item.label?.trim() || (itemCondition(item) ? null : "If/else branch");
   if (item.type === "unit_loop") return treeLoopTitle(item);
   if (item.type === "layout") return item.label?.trim() || "How the unit looks";
   return itemTitle(item) || null;

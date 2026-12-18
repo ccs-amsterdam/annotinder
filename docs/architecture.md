@@ -137,9 +137,11 @@ is a possible later hardening (`plans/encryption.md`).
 ## 5. Lifecycle
 
 **Deploy.** `PUT /study/:studyId/deployment` with
-`{ designVersionId, units, active }` deploys a design version, with the draft
+`{ designVersionId, units, distribution, active }` deploys a design version, with the draft
 units and sets (new unit versions, §8.4) or the deployed ones, and the
-draft distribution (§6.3). The server bumps the deployment `version` when
+draft Coders setup (the distribution, §6.3, the most coders, the
+participant id and self sign-up, §6.1) or, with `distribution: false`,
+the deployed one (the first deploy takes all the drafts). The server bumps the deployment `version` when
 any of these changed and freezes the design version. Other changes runtimes must see (study settings, resets) bump
 `deployments.revision`. Coders' browsers send the version their codebook
 belongs to; an older one gets 409 `design_changed` and the client reloads
@@ -191,7 +193,7 @@ never which unit ids or which people.
 
 | Layer | Contains | Reproducible? |
 | --- | --- | --- |
-| Design | a list of blocks: coder blocks (survey questions, Random groups, branches: items only some coders get, with a condition, optionally a label and else items; end items in a branch or in a block with a condition; a block optionally has a label and a condition) and unit loops (optionally a condition; a part, placements of test units, checks, order; stop items), the session (URL parameters, the normal end, display). Refers to role columns' values (a part) by name, to coders only via `$session` values and their groups (`$coder.groups`) | yes |
+| Design | a list of blocks: coder blocks (survey questions, Random groups, branches: items only some coders get, with a condition, optionally a label and else items; end items in a branch; a block optionally has a label and a condition) and unit loops (optionally a condition; a part, placements of test units, checks, order; stop items), the session (URL parameters, the normal end, display). Refers to role columns' values (a part) by name, to coders only via `$session` values and their groups (`$coder.groups`) | yes |
 | Distribution | which units the coders get: all units, units that still need coders (with its numbers) or a set per coder (`coder_set`), one way for the whole study (§6.3). A study setting (the Coders page), next to the design | yes |
 | Who codes | a team, who sign in, or a crowd, by the link (§6.1). Fixed when the study is made | yes |
 | Role columns | the units' `coder_set`, `part_set` and `test_set`: per value, its units in order | data |
@@ -246,11 +248,20 @@ contactUserId: 12                                                  # the contact
 showContact: true                                                  # a crowd's coders see the contact person
 ```
 
-A client sends them with `PUT /study/:id`, and they apply when saved
-(`studies.max_coders`, `studies.participant_param`,
-`studies.group_balance`, `studies.contact_user_id`, `studies.show_contact`). The researcher UI has
-the most coders and the contact person in Settings (**Coders**), and how
-coders take part (`participantParam`) and the balance on the Coders page.
+A client sends them with `PUT /study/:id`. The most coders, the
+participant id and a team's self sign-up (`studies.max_coders`,
+`participant_param`, `self_sign_up`) are the Coders setup with the
+distribution (§6.3): drafts, which deploying copies to the deployment
+(`deployments.max_coders`, `participant_param`, `self_sign_up`;
+`DeploymentResponse.setup`). Coders, links, the recruiter page and the
+runtime read the deployed ones (`shared/studies.ts` `codersInEffect`);
+the design editor and its validation the drafts; before the first deploy
+the draft most coders caps the coders the researchers add. The others
+apply when saved (`studies.group_balance`, `studies.contact_user_id`,
+`studies.show_contact`). The researcher UI has
+the Coders setup (who can join, the most coders, how coders take part,
+how units are assigned) and the balance on the Coders page, and the
+contact person in Settings (**Access**).
 `participantParam` is a crowd's only (400 for a team). The contact person's
 name and address are shown to coders where they may need them: on a
 team's join screen, when their link was used on another device
@@ -456,8 +467,9 @@ for every loop and every coder. The draft is `studies.distribution`,
 chosen on the Coders page (a team: **How are units assigned to coders?**;
 a crowd: **How are units divided?**;
 `GET`/`PUT /study/:studyId/distribution`, MCP `set_distribution`);
-deploying copies it to `deployments.distribution` and makes a new
-deployment version when it changed (`changes.distribution`). Unsaved, it
+deploying copies it to `deployments.distribution`, with the rest of the
+Coders setup (§6.1), and makes a new deployment version when any of it
+changed (`changes.distribution`). Unsaved, it
 is the kind's default (`defaultDistribution`): a team's coders get the
 units assigned to them, a crowd's all units. It can change while the
 study runs; the change counts for every coder once deployed.
@@ -549,11 +561,14 @@ units within their group**).
 it: `{ question, agree: n }` (n coders gave the same answer; one
 categorical answer) or `{ question, value, coders: n }` (n coders answered
 that option). Its `reason` goes with the unit into the results. Scope:
-`for` (for whom) `everyone` (default: every coder's answers), `group`
-(the answers of the coders in the same groups of a crowd's group sets,
-for that group only) or `me` (the coder's own answers: every rule
-`coders: 1`, no `blocks`); `blocks` `this` (default: the item's loop) or
-`all` (every loop).
+`for` (for whom) `group` (default: the answers of the coders in the same
+groups of a crowd's group sets, for that group only; without group sets
+the same as everyone, `stopFor`), `everyone` (every coder's answers) or
+`me` (the coder's own answers: every rule `coders: 1`, no `blocks`);
+`blocks` `all` (default: every loop) or `this` (the item's loop). The
+item is its own condition, not a branch: a branch's condition is the
+coder's own values, checked in the browser; a stop rule counts other
+coders' answers, so the server checks it at a save point.
 
 - **Never stored.** Whether a unit is stopped is worked out from the
   live answers to the stop questions whenever it is needed: picking, a
@@ -850,7 +865,8 @@ divided units without `unitsPerCoder.max`; the client counts units seen.
 ### 8.4 Units: drafts, versions and fields
 
 Everything is a draft until deployed: the design, the units, the set
-columns and the distribution (§6.3). A preview runs the draft; a deploy makes it live. The design
+columns and the Coders setup (the distribution, §6.3, the most coders,
+the participant id, self sign-up). A preview runs the draft; a deploy makes it live. The design
 declares its unit fields (`units.fields`: name and type, e.g. `text`,
 `image`, `list`); uploads are checked against them, and deploying checks every
 field the design uses exists, and warns when its type doesn't fit the use
@@ -1054,7 +1070,7 @@ transaction.
 | Where | What |
 | --- | --- |
 | `contracts/src/design/unitLoop.ts` | a loop's `units`: part, coding units or not, placements of test units, practice and check answers (`effectiveLoopUnits`) |
-| `contracts/src/design/stop.ts` | "Stop this unit" items: their rules, scope and when they hold (`stopHolds`) |
+| `contracts/src/design/stop.ts` | "Stop unit if" items: their rules, scope and when they hold (`stopHolds`) |
 | `contracts/src/distribution.ts` | which units coders get (`DistributionSchema`, `DivideSchema`), the ways of each kind (`STUDY_KIND_MODES`), `defaultDistribution`, `distributionProblem` |
 | `contracts/src/assignUnits.ts` | assigning units to a team's coders: `Assignment` (add, take away, distribute, the units by their number of coders), `CoderUnitsAssignSchema` |
 | `contracts/src/studyKind.ts` | who the coders are (`StudyKindSchema`: team or crowd), how a coder came in (`JoinedBySchema`, `signsIn`) |

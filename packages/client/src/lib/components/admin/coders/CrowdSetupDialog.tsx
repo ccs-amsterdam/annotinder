@@ -36,10 +36,9 @@ interface CrowdAnswers {
 /**
  * A crowd's setup (docs/client.md §7, "Coders"): whether coders are
  * assigned to unit groups (No only without group sets), how units are
- * divided, how coders take part, and the most coders. The participant id
- * and the most coders are saved at once,
- * the distribution into the draft (deploying applies it); unit groups are
- * made on the page (`onGroups`: the answer).
+ * divided, how coders take part, and the most coders, all saved as the
+ * draft Coders setup (deploying applies it); unit groups are made on the
+ * page (`onGroups`: the answer).
  */
 export function CrowdSetupDialog({
   client,

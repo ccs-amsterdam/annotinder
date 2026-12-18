@@ -46,6 +46,15 @@ test("anyone with the link can join a team, once the researchers allow it", asyn
       emailDomain: null,
     });
 
+  // A draft: coders get it when the researchers deploy
+  await expect(page.getByText("Saved as a draft: coders get it when you deploy.")).toBeVisible();
+  await eve.goto(link);
+  await expect(eve.getByText("This email address has no access to this study")).toBeVisible();
+  await page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy changes" }).click();
+  await expect(page.getByRole("main").getByText("Coders setup", { exact: true })).toBeVisible();
+  await page.getByRole("main").getByRole("button", { name: "Deploy", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Deployed" })).toBeVisible();
+
   // The researchers assign units: Eve joins, without units yet
   await eve.goto(link);
   await joinScreen(eve);

@@ -4,7 +4,9 @@ import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import { DesignEditor } from "../DesignEditor";
 import { DeployPage } from "../DeployPage";
 import { CodersPage } from "../coders/CodersPage";
-import { WhoCodesSection } from "../coders/WhoCodesSection";
+import { CodersKind } from "../settings/SettingsSummary";
+import { ContactSection } from "../settings/ContactSection";
+import { WithStudy } from "../settings/StudyForms";
 import { designLabels } from "../results/designLabels";
 import { DownloadView } from "../results/DownloadView";
 import { QuestionsView } from "../results/QuestionsView";
@@ -79,7 +81,16 @@ function SamplePage({ sample, client }: { sample: Sample; client: ResearcherApi 
     case "Settings":
       return (
         <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-          <WhoCodesSection client={client} />
+          <WithStudy client={client}>
+            {(study) => (
+              <>
+                <p className="text-sm">
+                  <CodersKind study={study} />
+                </p>
+                <ContactSection client={client} study={study} />
+              </>
+            )}
+          </WithStudy>
         </div>
       );
     case "Overview":

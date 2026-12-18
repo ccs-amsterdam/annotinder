@@ -59,8 +59,8 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
     containerClass: "border-l-[1.5px] border-white/0",
   },
   branch: {
-    label: "Only for some coders",
-    description: "Items only some coders get: if a condition holds (else the otherwise items)",
+    label: "If/else branch",
+    description: "Items only some coders get: if a condition holds (else the else items)",
     icon: GitBranch,
     color: "text-secondary-dark",
     nameClass: "font-medium",
@@ -91,7 +91,8 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
     color: "text-wood-foreground",
     nameClass: "font-semibold text-wood",
     knotClass: "rounded-[5px] bg-wood",
-    containerClass: "rounded-xl border-[1.5px] border-wood/30 bg-paper",
+    // No card: its items are on a line of their own (TreeList.tsx `LoopItems`)
+    containerClass: "border-l-[1.5px] border-white/0",
   },
   layout: {
     label: "How the unit looks",
@@ -119,7 +120,7 @@ export const ITEM_TYPES: Record<ItemType, ItemTypeInfo> = {
     nameClass: "font-mono text-[13px] font-normal text-foreground/75",
   },
   stop: {
-    label: "Stop this unit",
+    label: "Stop unit if",
     description: "Stop a unit early when coders' answers say so (it then goes to no new coder)",
     icon: OctagonX,
     color: "text-destructive",

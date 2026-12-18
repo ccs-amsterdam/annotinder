@@ -7,9 +7,9 @@ order: 3
 
 <!-- page: Design, state: conditional, select: retired, mark: tree -->
 
-**Only for some coders** holds questions asked only when its condition holds.
+**If/else branch** holds questions asked only when its condition holds.
 
-- In the age question's menu choose **New item** → **Below** → **Only for some coders**.
+- In the age question's menu choose **If/else branch** under **Add below**.
 - Condition: `$var.age.value >= 65`.
 - Put the questions for these coders inside it: here, whether they are retired.
 
@@ -17,7 +17,7 @@ order: 3
 
 <!-- page: Design, state: screening, select: screening, mark: tree -->
 
-With **End here** in **Only for some coders**, the session ends there for those coders.
+With **End here** in **If/else branch**, the session ends there for those coders.
 
 - Here: coders under 18 get a message, and the session ends.
 - **End here** can send them back to a panel, with how it ended in the link.
@@ -46,9 +46,9 @@ A panel adds values to the link, such as the participant's id: `?pid=123`.
 
 <!-- page: Design, state: condition-layout, select: by-version, mark: tree -->
 
-**Only for some coders** in a unit block can hold its own **How the unit looks**.
+**If/else branch** in a unit block can hold its own **How the unit looks**.
 
-- Here: coders in the `headline` group see the headline only. The others see the full unit (the otherwise part).
+- Here: coders in the `headline` group see the headline only. The others see the full unit (the else part).
 - The questions after it are the same for everyone.
 
 ## Comments {#comments}

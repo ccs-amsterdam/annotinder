@@ -13,7 +13,7 @@ import { coderSessions, coders, links, recruiterPages, studies } from "../db/sch
 import { sameText } from "./crypto.js";
 import { deploymentRow } from "./deployments.js";
 import { deployedDesignItems } from "./designVersions.js";
-import { whoCodes } from "./studies.js";
+import { codersInEffect } from "./studies.js";
 
 // The recruiter page (contracts recruiter.ts): what the recruiter of a
 // crowd sees. Counts of sessions only: nothing of
@@ -120,7 +120,8 @@ export async function recruiterView(db: Db, studyId: number, now = new Date()): 
   const items = (await deployedDesignItems(db, studyId)) ?? [];
   const session = sessionItem(items);
   const [study] = await db.select({ redirectUrls: studies.redirectUrls }).from(studies).where(eq(studies.id, studyId));
-  const { participantParam } = await whoCodes(db, studyId);
+  // The participant id the links carry: the deployed one
+  const { participantParam } = await codersInEffect(db, studyId);
   return {
     title: session?.public?.title ?? null,
     live: (await deploymentRow(db, studyId))?.active ?? false,

@@ -46,7 +46,7 @@ test("new units are drafts until deployed: the bar, the dialog, and then coders 
   await page.goto("/research");
   await page.getByText("Draft units").click();
   const deployChanges = page.getByRole("navigation", { name: "Study" }).getByRole("button", { name: "Deploy changes" });
-  await expect(deployChanges).toHaveAccessibleDescription(/Not deployed yet:.*1 added/);
+  await expect(deployChanges).toHaveAccessibleDescription("Changes not deployed yet");
   await deployChanges.click();
   const deployPage = page.getByRole("main");
   await expect(deployPage.getByText("Units and sets: 1 added")).toBeVisible();
@@ -166,8 +166,9 @@ test("panel return links are settings of the run, filled in for coders", async (
   await page.goto("/research");
   await page.getByText("Panel run").click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Coder sessions" }).click();
   await page.getByLabel("URL for panel_done").fill("https://panel.example/done");
-  await page.getByRole("button", { name: "Save Changes" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Save", exact: true }).click();
   await expect
     .poll(async () => (await api<StudyResponse>(request, "GET", `/study/${study.id}`)).redirectUrls)
     .toEqual({ panel_done: "https://panel.example/done" });

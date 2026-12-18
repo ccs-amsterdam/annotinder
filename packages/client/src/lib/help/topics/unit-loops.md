@@ -13,13 +13,13 @@ format, a unit block is a `unit_loop`.)
 
 ## Adding a unit block
 
-1. Click **Create block** in the tree (on the **Start** row) → **Unit block**.
+1. In the **Start** row's menu (**⋯**), **Unit block**.
 2. Optionally give it a **Label**, e.g. _News items_ (shown in the tree,
    the coders' menu and the `loop_label` column of `variables.csv`).
 3. A new unit block starts with a **How the unit looks** item: select it
    to set how units are shown.
 4. Add questions from a row's menu in the block (**⋯** or right-click:
-   **New item**).
+   **Add inside**).
 
 A unit block can be added before the study has units: its form then says
 **No units yet**, with the way to the **Units** page. Deploying checks

@@ -5,8 +5,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { AnyVariableType, DesignItem, StopItem } from "@annotinder/contracts";
 import { StopItemFields } from "./StopItemFields";
 
-// The form of a "Stop this unit" item: its reason, its rules over the
-// questions above it, and under More its scope.
+// The form of a "Stop unit if" item: for whom and where, its rules over the
+// questions above it, and its reason.
 
 afterEach(cleanup);
 
@@ -64,10 +64,13 @@ describe("the stop item's form", () => {
 
   it("keeps the default scope out of the item", () => {
     const item = edited({ type: "stop", reason: "done", when: [{ question: "relevant", agree: 2 }] });
-    fireEvent.change(screen.getByDisplayValue("This unit block"), { target: { value: "all" } });
-    expect(item().scope).toEqual({ blocks: "all" });
+    // The defaults: the coder's group, every unit block
     fireEvent.change(screen.getByDisplayValue("Every unit block"), { target: { value: "this" } });
+    expect(item().scope).toEqual({ blocks: "this" });
+    fireEvent.change(screen.getByDisplayValue("This unit block"), { target: { value: "all" } });
     expect(item().scope).toBeUndefined();
+    fireEvent.change(screen.getByDisplayValue("The coder's group"), { target: { value: "everyone" } });
+    expect(item().scope).toEqual({ for: "everyone" });
   });
 
   it("for the coder only: rules on their own answer, no unit blocks", () => {
@@ -78,9 +81,9 @@ describe("the stop item's form", () => {
         { question: "relevant", agree: 2 },
         { question: "topics", value: "b", coders: 3 },
       ],
-      scope: { blocks: "all" },
+      scope: { blocks: "this" },
     });
-    fireEvent.change(screen.getByDisplayValue("Everyone"), { target: { value: "me" } });
+    fireEvent.change(screen.getByDisplayValue("The coder's group"), { target: { value: "me" } });
     expect(item().scope).toEqual({ for: "me" });
     expect(item().when).toEqual([
       { question: "relevant", value: "yes", coders: 1 },
@@ -90,7 +93,7 @@ describe("the stop item's form", () => {
     expect(screen.queryByLabelText("Coders")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Add a rule" }));
     expect(item().when[2]).toEqual({ question: "relevant", value: "yes", coders: 1 });
-    fireEvent.change(screen.getByDisplayValue("Only this coder"), { target: { value: "everyone" } });
+    fireEvent.change(screen.getByDisplayValue("Only this coder"), { target: { value: "group" } });
     expect(item().scope).toBeUndefined();
   });
 });

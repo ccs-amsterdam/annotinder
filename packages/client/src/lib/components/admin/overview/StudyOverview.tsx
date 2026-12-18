@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ChevronRight, CircleDot, FilePen, PauseCircle, CircleOff } from "lucide-react";
 import type { ResearcherApi } from "../../../api/httpResearcherApi";
 import {
@@ -10,13 +10,8 @@ import {
 } from "../../../admin/queries";
 import { describeVersions } from "../../../design/versions";
 import { formatWhen } from "../../../admin/format";
-import { StudySettings } from "../StudySettings";
-import { WhoCodesSection } from "../coders/WhoCodesSection";
 import { ActivityChart } from "./ActivityChart";
-import { TeamSettings } from "./TeamSettings";
-import { KeySettings } from "./KeySettings";
 import { ExampleNotice } from "./ExampleNotice";
-import { TabList } from "@/components/ui/tab-list";
 import { StudyHistoryButton } from "./StudyHistory";
 
 type OverviewTarget = "Units" | "Coders" | "Results";
@@ -137,40 +132,6 @@ function Fact({ label, value, onClick }: { label: string; value: string; onClick
         <ChevronRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-60" />
       </dd>
     </button>
-  );
-}
-
-/** The Settings page's tabs. */
-const SETTINGS_TABS = ["Study", "API and MCP keys"] as const;
-
-/**
- * The study's Settings page: the study (who has access, who the coders
- * are, its settings: name, sessions, archive, delete), and on
- * their own tab what API keys and MCP keys may do.
- */
-export function StudySettingsPage({ client, onDeleted }: { client: ResearcherApi; onDeleted?: () => void }) {
-  const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]>("Study");
-  return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <TabList label="Settings" tabs={SETTINGS_TABS} tab={tab} onChange={setTab} />
-      {tab === "Study" ? (
-        <>
-          <Card title="Who has access" subtitle="People who can see and work on this study">
-            <TeamSettings client={client} />
-          </Card>
-          <Card title="Coders" subtitle="Who the coders are">
-            <WhoCodesSection client={client} />
-          </Card>
-          <Card title="Settings">
-            <StudySettings client={client} onDeleted={onDeleted} />
-          </Card>
-        </>
-      ) : (
-        <Card title="API and MCP keys" subtitle="What scripts and AI assistants may do in this study">
-          <KeySettings client={client} />
-        </Card>
-      )}
-    </div>
   );
 }
 

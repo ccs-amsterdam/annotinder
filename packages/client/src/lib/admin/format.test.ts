@@ -26,9 +26,9 @@ describe("httpsUrl", () => {
 describe("deployedBy", () => {
   it("says who deployed and through what, nothing when unknown", () => {
     expect(deployedBy({ deployedBy: "jane@uni.nl", deployedVia: "mcp", keyName: "Claude" })).toBe(
-      "by jane@uni.nl via Claude",
+      "jane@uni.nl via Claude",
     );
-    expect(deployedBy({ deployedBy: "jane@uni.nl", deployedVia: "web", keyName: null })).toBe("by jane@uni.nl");
+    expect(deployedBy({ deployedBy: "jane@uni.nl", deployedVia: "web", keyName: null })).toBe("jane@uni.nl");
     expect(deployedBy({ deployedBy: null, deployedVia: "key", keyName: null })).toBe("via the API");
     expect(deployedBy({ deployedBy: null, deployedVia: null, keyName: null })).toBe("");
   });

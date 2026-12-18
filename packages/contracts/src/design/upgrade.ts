@@ -62,7 +62,39 @@ export function upgradeDesign<T extends WrittenDesign>(
   step(10, upgradeFormat10);
   step(11, upgradeFormat11);
   step(12, upgradeFormat12);
+  step(13, upgradeFormat13);
   return upgraded;
+}
+
+/**
+ * Format 13 to 14: "End here" goes only inside "If/else branch" (a
+ * branch), and a stop item's scope defaults to the coder's group and every
+ * unit block (were everyone and this unit block):
+ * - an end item directly in a block with a condition (allowed before: it
+ *   ended the session of the coders who got the block) is in a branch with
+ *   that condition; one directly in a block without a condition stays, a
+ *   design issue as before;
+ * - a stop item spells out the old defaults it relied on (`for:
+ *   "everyone"`, and but for me `blocks: "this"`), so it keeps its meaning.
+ */
+function upgradeFormat13<T extends WrittenDesign>(design: T): T {
+  const copy = JSON.parse(JSON.stringify(design)) as T;
+  for (const block of copy.items) {
+    if (!isObject(block) || !Array.isArray(block.children) || block.condition === undefined) continue;
+    block.children = block.children.map((child) =>
+      isObject(child) && child.type === "end"
+        ? { type: "branch", condition: JSON.parse(JSON.stringify(block.condition)) as unknown, children: [child] }
+        : child,
+    );
+  }
+  forEachItem<Json>(copy.items, (item) => {
+    if (item.type !== "stop") return;
+    const scope = isObject(item.scope) ? item.scope : {};
+    if (scope.for === undefined) scope.for = "everyone";
+    if (scope.for !== "me" && scope.blocks === undefined) scope.blocks = "this";
+    item.scope = scope;
+  });
+  return copy;
 }
 
 /**

@@ -86,7 +86,7 @@ function items(list: DesignItem[], depth: number): string[] {
         `*Only if ${label}\`${item.condition.script}\`*`,
         "",
         ...items((item.children ?? []) as DesignItem[], depth),
-        ...(item.elseChildren?.length ? ["*Otherwise:*", "", ...items(item.elseChildren as DesignItem[], depth)] : []),
+        ...(item.elseChildren?.length ? ["*Else:*", "", ...items(item.elseChildren as DesignItem[], depth)] : []),
       );
     } else if (item.type === "end") {
       out.push(
@@ -95,7 +95,7 @@ function items(list: DesignItem[], depth: number): string[] {
         ...(item.message ? [item.message, ""] : []),
       );
     } else if (item.type === "stop") {
-      out.push(`*Stop this unit (${item.reason}) when ${stopSummary(item)}*`, "");
+      out.push(`*Stop unit (${item.reason}) if ${stopSummary(item)}*`, "");
     } else if (item.type === "coder_block") {
       out.push(...coderBlock(item, depth));
     } else if (item.type === "unit_loop") {

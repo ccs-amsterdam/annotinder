@@ -33,7 +33,8 @@ describe("stopped units", () => {
   const rule = { question: "q", agree: 2 };
 
   it("for everyone: any two coders who agree stop the unit for everyone", () => {
-    const stops = new UnitStops(design({ type: "stop", reason: "agreed", when: [rule] }), [
+    const item: StopItem = { type: "stop", reason: "agreed", when: [rule], scope: { for: "everyone" } };
+    const stops = new UnitStops(design(item), [
       answer(1, "x", "yes"),
       answer(2, "y", "yes"),
     ]);
@@ -52,13 +53,19 @@ describe("stopped units", () => {
     expect(stops.all()).toEqual([{ unitId: 1, loop: "loop_1", reason: "agreed", group: "arm=y" }]);
   });
 
-  it("only in its own block, unless its scope is all blocks", () => {
+  it("in every block (the default), or only in its own", () => {
     const rows = [answer(1, "x", "yes"), answer(2, "x", "yes")];
-    expect(
-      new UnitStops(design({ type: "stop", reason: "a", when: [rule] }), rows).stoppedIn("loop_2", 1, null),
-    ).toBeNull();
-    const all: StopItem = { type: "stop", reason: "a", when: [rule], scope: { blocks: "all" } };
+    const own: StopItem = { type: "stop", reason: "a", when: [rule], scope: { blocks: "this" } };
+    expect(new UnitStops(design(own), rows).stoppedIn("loop_2", 1, null)).toBeNull();
+    const all: StopItem = { type: "stop", reason: "a", when: [rule] };
     expect(new UnitStops(design(all), rows).stoppedIn("loop_2", 1, null)).not.toBeNull();
+  });
+
+  it("for the group (the default) without group sets: for everyone", () => {
+    const item: StopItem = { type: "stop", reason: "agreed", when: [rule] };
+    const stops = new UnitStops({ ...design(item), groupSets: [] }, [answer(1, "x", "yes"), answer(2, "y", "yes")]);
+    expect(stops.stoppedIn("loop_1", 1, { "groups.arm": "x" })).not.toBeNull();
+    expect(stops.all()).toEqual([{ unitId: 1, loop: "loop_1", reason: "agreed" }]);
   });
 
   it("for me: the coder's own answer, skipping the unit in their later blocks only", () => {

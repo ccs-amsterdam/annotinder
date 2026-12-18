@@ -30,12 +30,13 @@ describe("the menu's Deploy button", () => {
     expect(nav.querySelector("button[data-guide='tab-Deploy']")?.textContent).toBe("Deploy");
   });
 
-  it("is Deploy changes with changes waiting, saying which, and why it is blocked", () => {
+  it("is Deploy changes with changes waiting, saying when they are blocked (the Deploy page says what)", () => {
+    header({ pending: ["units 2 added"], blocked: null });
+    const button = () => screen.getByRole("button", { name: "Deploy changes" });
+    expect(button().getAttribute("aria-description")).toBe("Changes not deployed yet");
+    cleanup();
     header({ pending: ["units 2 added"], blocked: "The design: no questions." });
-    const button = screen.getByRole("button", { name: "Deploy changes" });
-    expect(button.getAttribute("aria-description")).toBe(
-      "Not deployed yet: units 2 added. Blocked: The design: no questions.",
-    );
+    expect(button().getAttribute("aria-description")).toBe("Changes not deployed yet; something must be fixed first");
   });
 });
 

@@ -31,5 +31,5 @@ export function deployedBy(v: Pick<DeploymentVersion, "deployedBy" | "deployedVi
     v.deployedVia === "mcp" || v.deployedVia === "key"
       ? `via ${v.keyName ?? (v.deployedVia === "mcp" ? "an assistant" : "the API")}`
       : "";
-  return [v.deployedBy && `by ${v.deployedBy}`, how].filter(Boolean).join(" ");
+  return [v.deployedBy && `${v.deployedBy}`, how].filter(Boolean).join(" ");
 }

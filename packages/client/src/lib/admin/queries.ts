@@ -13,6 +13,7 @@ import {
 } from "@tanstack/react-query";
 import type {
   CodersUpdate,
+  MeResponse,
   DistributionResponse,
   DistributionWrite,
   StudyCopy,
@@ -109,6 +110,8 @@ const keys = {
   deploymentVersions: (studyId?: number) => ["admin", "study", studyId ?? "current", "deployment", "versions"] as const,
   links: (studyId?: number) => ["admin", "study", studyId ?? "current", "links"] as const,
   recruiter: (studyId?: number) => ["admin", "study", studyId ?? "current", "links", "recruiter"] as const,
+  /** Who is logged in (the account, not a study's). */
+  me: ["admin", "me"] as const,
   overview: (studyId?: number) => ["admin", "study", studyId ?? "current", "overview"] as const,
   results: (studyId: number | undefined, view: string) =>
     ["admin", "study", studyId ?? "current", "results", view] as const,
@@ -673,7 +676,8 @@ export function useDeployCheckQuery(
 ): UseQueryResult<DeploymentPlan> {
   return useQuery({
     queryKey: [...keys.pending(client.studyId), "check", designVersionId],
-    queryFn: () => client.checkDeployment({ designVersionId: designVersionId!, units: true, active: true }),
+    queryFn: () =>
+      client.checkDeployment({ designVersionId: designVersionId!, units: true, distribution: true, active: true }),
     enabled: designVersionId !== null,
   });
 }
@@ -705,6 +709,11 @@ export function useDeploymentStatusQuery(client: ResearcherApi, enabled: boolean
 export function useStudyUsersQuery(client: ResearcherApi): UseQueryResult<StudyUserResponse[]> {
   const studyId = client.studyId!;
   return useQuery({ queryKey: keys.studyUsers(studyId), queryFn: () => client.getStudyUsers(studyId), retry: false });
+}
+
+/** Who is logged in: their address, to find them in a study's list of people. */
+export function useMeQuery(client: ResearcherApi): UseQueryResult<MeResponse> {
+  return useQuery({ queryKey: keys.me, queryFn: () => client.getMe(), staleTime: 60_000 });
 }
 
 /** ADMIN: the active API keys that reach the study (scripts, AI assistants). */
@@ -751,8 +760,8 @@ export function useDeploymentActiveMutation(
 ): UseMutationResult<DeploymentResponse, Error, { designVersionId: number; active: boolean }> {
   const queryClient = useQueryClient();
   return useMutation({
-    // Keeps the deployed units: pausing deploys nothing
-    mutationFn: (body) => client.putDeployment({ ...body, units: false }),
+    // Keeps the deployed units and distribution: pausing deploys nothing
+    mutationFn: (body) => client.putDeployment({ ...body, units: false, distribution: false }),
     onSuccess: (deployment) => {
       queryClient.setQueryData(keys.deployment(client.studyId), deployment);
       return queryClient.invalidateQueries({ queryKey: keys.study(client.studyId) });
@@ -780,10 +789,15 @@ export function useUnitQuery(client: ResearcherApi, id: number | null): UseQuery
   });
 }
 
-/** What to deploy: a design version (the deployed one: keep it), and whether the draft units and sets too (default: not). */
+/**
+ * What to deploy: a design version (the deployed one: keep it), whether the
+ * draft units and sets too (default: not), and the draft of how coders get
+ * units (default: it goes, as it always did).
+ */
 interface DeployVars {
   designVersionId: number;
   units?: boolean;
+  distribution?: boolean;
   /** What returning coders who got new units are told; left out: unchanged. */
   newUnitsMessage?: string | null;
 }
@@ -796,7 +810,7 @@ interface DeployVars {
 export async function deployStudy(
   client: Pick<ResearcherApi, "studyId" | "getDeployment" | "putDeployment">,
   queryClient: QueryClient,
-  { designVersionId, units = false, newUnitsMessage }: DeployVars,
+  { designVersionId, units = false, distribution = true, newUnitsMessage }: DeployVars,
 ): Promise<DeploymentResponse> {
   const current = await queryClient.fetchQuery({
     queryKey: keys.deployment(client.studyId),
@@ -805,6 +819,7 @@ export async function deployStudy(
   return client.putDeployment({
     designVersionId,
     units,
+    distribution,
     active: current ? current.active : true,
     ...(newUnitsMessage !== undefined ? { newUnitsMessage } : {}),
   });

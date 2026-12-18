@@ -10,7 +10,7 @@ import type { ResearcherApi } from "../../api/httpResearcherApi";
 import { useDeploymentQuery, usePendingChangesQuery } from "../../admin/queries";
 import { DesignToDeploy } from "./deploy/DesignToDeploy";
 import { FirstDeploySettings } from "./deploy/FirstDeploySettings";
-import { NewUnitsMessage, UnitsToDeploy } from "./deploy/UnitsToDeploy";
+import { DistributionToDeploy, NewUnitsMessage, UnitsToDeploy } from "./deploy/UnitsToDeploy";
 
 /** Settings deployed with this deploy: left out, unchanged. */
 export interface DeploySettings {
@@ -18,6 +18,14 @@ export interface DeploySettings {
   reopenMinutes?: number | null;
   /** What returning coders who got new units are told; null: nothing. */
   newUnitsMessage?: string | null;
+}
+
+/** Which drafts besides the design go with a deploy (left out: they stay drafts). */
+export interface DeployParts {
+  /** The draft units and sets. */
+  units: boolean;
+  /** The Coders setup (the Coders page: how coders get units, who can join, the participant id, the most coders). */
+  distribution: boolean;
 }
 
 interface DeployPanelProps {
@@ -34,22 +42,27 @@ interface DeployPanelProps {
   liveNumber: number | null;
   /**
    * Deploys: the design version (null: keep the live one; its note stored first,
-   * empty: none), the draft units and sets or not, and the settings.
+   * empty: none), the drafts of the other parts or not, and the settings.
    */
-  onDeploy: (version: DesignVersion | null, note: string, units: boolean, settings: DeploySettings) => Promise<unknown>;
+  onDeploy: (
+    version: DesignVersion | null,
+    note: string,
+    parts: DeployParts,
+    settings: DeploySettings,
+  ) => Promise<unknown>;
 }
 
 /**
  * Deploying (docs/architecture.md §8.4): everything is a draft until
- * deployed. Lists both parts, the design draft (what changed compared
- * with the live version, and a version note) and the draft units and sets,
- * each with a checkbox; what is left out stays a draft. The first deploy
- * shows neither (everything goes, as the first version): it asks whether
- * coders lose access when they finish (recommended by the kind of study: a
- * team keeps it, a crowd loses it after three hours). Later deploys say
- * whether they apply a new way of getting units (Coders page). Later deploys of units ask what returning
- * coders who get new ones are told. The Deploy page's
- * content; the page says when it was deployed.
+ * deployed. A later deploy says first which parts changed, then lists
+ * them, each with a checkbox (what is left out stays a draft): the
+ * questions (the design's draft version: what changed compared with the
+ * live one, and a version note), the units and sets (and what returning
+ * coders who get new ones are told), and the Coders setup (the Coders
+ * page). Parts without changes are left out. The first deploy lists none
+ * (everything goes, as the first version): it asks whether coders lose
+ * access when they finish (recommended by the kind of study: a team keeps
+ * it, a crowd loses it after three hours). The Deploy page's content.
  *
  * Mount it with a `key` per design version (`deployPanelKey`), so the note
  * starts fresh.
@@ -73,8 +86,12 @@ export function DeployPanel({
   const unitsChanged = unitChanges !== null && hasUnitChanges(unitChanges);
   const [withDesign, setWithDesign] = useState(true);
   const [withUnits, setWithUnits] = useState(true);
+  const [withDistribution, setWithDistribution] = useState(true);
   const deployDesign = version !== null && (withDesign || firstDeploy);
   const deployUnits = firstDeploy || (unitsChanged && withUnits);
+  // The Coders setup (the Coders page: how coders get units, who can join, the participant id, the most coders); the first deploy takes it as it is
+  const distributionChanged = !firstDeploy && !!pending?.distribution;
+  const deployDistribution = firstDeploy || (distributionChanged && withDistribution);
   const [reopenMinutes, setReopenMinutes] = useState(() => firstDeployReopenMinutes(studyReopenMinutes, byLink));
   const currentMessage = useDeploymentQuery(client).data?.newUnitsMessage;
   const [message, setMessage] = useState<string | null>(null);
@@ -88,27 +105,37 @@ export function DeployPanel({
   async function deploy() {
     setState({ step: "deploying" });
     try {
-      await onDeploy(deployDesign ? version : null, note.trim(), deployUnits, {
-        ...(firstDeploy ? { reopenMinutes } : {}),
-        ...(message !== null ? { newUnitsMessage: message.trim() || null } : {}),
-      });
+      await onDeploy(
+        deployDesign ? version : null,
+        note.trim(),
+        { units: deployUnits, distribution: deployDistribution },
+        {
+          ...(firstDeploy ? { reopenMinutes } : {}),
+          ...(message !== null ? { newUnitsMessage: message.trim() || null } : {}),
+        },
+      );
       setState({ step: "confirm" });
     } catch (e) {
       setState({ step: "error", message: e instanceof Error ? e.message : String(e) });
     }
   }
 
-  // How coders get units (the Coders page) goes with every deploy
-  const distributionChanged = !firstDeploy && !!pending?.distribution;
-  const nothing = !deployDesign && !deployUnits && !distributionChanged;
+  const nothing = !deployDesign && !deployUnits && !(distributionChanged && withDistribution);
+  const changed = [
+    version !== null && "the questions",
+    unitsChanged && "the units",
+    distributionChanged && "the Coders setup",
+  ].filter((p): p is string => typeof p === "string");
   return (
     <div data-guide="deploy" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
       <div>
         <h2 className="text-lg font-medium">Deploy</h2>
         <p className="text-sm text-muted-foreground">
-          {firstDeploy
-            ? "This study is not deployed yet, so coders cannot see it. After deploying, you can still make changes. These will first be stored as a draft version, and won't be visible until you deploy again."
-            : `Coders use v${liveNumber} now. Everything you edit is a draft until you deploy it; what you leave out stays a draft.`}
+          {firstDeploy ? (
+            "This study is not deployed yet, so coders cannot see it. Deploying makes everything live at once. After that, you can still make changes: they are kept as drafts until you deploy again."
+          ) : (
+            <ChangesSummary changed={changed} liveNumber={liveNumber} />
+          )}
         </p>
       </div>
       <div className="space-y-4 text-sm">
@@ -116,28 +143,25 @@ export function DeployPanel({
           <FirstDeploySettings byLink={byLink} reopenMinutes={reopenMinutes} onReopenMinutesChange={setReopenMinutes} />
         ) : (
           <>
-            <DesignToDeploy
-              versionNumber={version ? versionNumber : null}
-              liveNumber={liveNumber}
-              included={deployDesign}
-              onIncludedChange={setWithDesign}
-              changes={changes}
-              valueWarnings={valueWarnings}
-              note={note}
-              onNoteChange={setNote}
-            />
-            <UnitsToDeploy
-              changes={unitChanges}
-              changed={unitsChanged}
-              included={deployUnits}
-              onIncludedChange={setWithUnits}
-            >
-              <NewUnitsMessage value={newUnitsMessage} onChange={setMessage} />
-            </UnitsToDeploy>
+            {version !== null && (
+              <DesignToDeploy
+                versionNumber={versionNumber}
+                liveNumber={liveNumber}
+                included={deployDesign}
+                onIncludedChange={setWithDesign}
+                changes={changes}
+                valueWarnings={valueWarnings}
+                note={note}
+                onNoteChange={setNote}
+              />
+            )}
+            {unitsChanged && (
+              <UnitsToDeploy changes={unitChanges} included={deployUnits} onIncludedChange={setWithUnits}>
+                <NewUnitsMessage value={newUnitsMessage} onChange={setMessage} />
+              </UnitsToDeploy>
+            )}
             {distributionChanged && (
-              <p>
-                <strong>How coders get units</strong> changed on the Coders page: deploying applies it.
-              </p>
+              <DistributionToDeploy included={withDistribution} onIncludedChange={setWithDistribution} />
             )}
           </>
         )}
@@ -155,7 +179,8 @@ export function DeployPanel({
               )}
               {deployDesign && (
                 <li>
-                  Design v{versionNumber} becomes read only. To change it later, you edit a new draft and deploy that.
+                  Questions v{versionNumber} becomes read only. To change it later, you edit a new draft and deploy
+                  that.
                 </li>
               )}
             </ul>
@@ -179,6 +204,25 @@ export function DeployPanel({
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * What a later deploy changes, in words: which parts changed (and that
+ * they can be left out, when there are more), and the questions' version
+ * coders use now.
+ */
+function ChangesSummary({ changed, liveNumber }: { changed: string[]; liveNumber: number | null }) {
+  const live = `Coders use Questions v${liveNumber} now.`;
+  if (changed.length === 0) return <>Nothing changed since the last deploy. {live}</>;
+  const parts =
+    changed.length === 1 ? changed[0] : `${changed.slice(0, -1).join(", ")} and ${changed[changed.length - 1]}`;
+  return (
+    <>
+      Changes were made to {parts}.{" "}
+      {changed.length > 1 && "You can deploy them all at once, or uncheck the ones you don't want to deploy now. "}
+      {live}
+    </>
   );
 }
 

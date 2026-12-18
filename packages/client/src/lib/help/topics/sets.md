@@ -113,7 +113,7 @@ set columns with them.
 Coders with a set keep their session: once you deploy the units, they pick up
 their new units on their next visit, and are told how many (the message is
 set when you deploy). A finished session opens again for them, unless it has
-closed (**When coders finish** in the study's **Settings**).
+closed (**When coders finish** in the study's **Settings** › **Coder sessions**).
 
 ## Moving units between coders
 

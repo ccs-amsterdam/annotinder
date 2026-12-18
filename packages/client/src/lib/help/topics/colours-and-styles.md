@@ -117,7 +117,7 @@ their device). Markdown and the theme colours above work in both; material
 with its own colours (dark red text, images on white, a mock social media
 post) often doesn't.
 
-Then set **Display** (above the item tree) → **Light or dark** to
+Then set **Display** (the tree's **Start** row) → **Light or dark** to
 **Always light** or **Always dark**. The whole coding screen then uses
 that theme for every coder, and coders can't switch. Do this also in
 experiments where every coder should see the stimulus the same.

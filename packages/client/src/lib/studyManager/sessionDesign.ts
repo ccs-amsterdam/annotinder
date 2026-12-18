@@ -44,7 +44,7 @@ export class SessionDesign {
   private readonly dependencies: Map<string, string[]>;
   /** The session's `$session` values (who the coder is, the design's URL parameters, a crowd's coder's groups). */
   session: Record<string, string>;
-  /** A unit loop has “Stop this unit” items: other coders' answers can take units away and bring them back. */
+  /** A unit loop has “Stop unit if” items: other coders' answers can take units away and bring them back. */
   readonly hasStops: boolean;
 
   constructor(session?: SessionResponse) {

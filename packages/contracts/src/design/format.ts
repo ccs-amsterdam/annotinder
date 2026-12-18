@@ -27,9 +27,13 @@ import { z } from "zod";
  * question's message is a template (were the columns `answer_<question>`
  * and `feedback_<question>`). 12: sets are no unit fields (types `set`,
  * `test_set` and `group` go): every unit field is data. 13: URL parameters
- * are design variables, `$var.<name>` (were `$session.<name>`).
+ * are design variables, `$var.<name>` (were `$session.<name>`). 14: “End
+ * here” goes only in “If/else branch” (not directly in a block with a
+ * condition); a stop item's scope defaults to the coder's group and every
+ * unit block (were everyone and this unit block); a branch's
+ * `elseChildren` may be empty (an otherwise part with no items yet).
  */
-export const DESIGN_FORMAT_VERSION = 13;
+export const DESIGN_FORMAT_VERSION = 14;
 
 /**
  * The format of a design someone sends (a design version, a recipe): left

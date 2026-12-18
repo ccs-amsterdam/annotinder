@@ -20,7 +20,7 @@ import type { StudyKind } from "./studyKind.js";
  * (except to a coder below `unitsPerCoder.min`). Each coder gets at most
  * `unitsPerCoder.max` units per part (besides the test units). When a unit
  * is done otherwise (coders agree, it is irrelevant) is the design's:
- * "Stop this unit" items (design/stop.ts).
+ * "Stop unit if" items (design/stop.ts).
  */
 export const DivideSchema = z
   .strictObject({

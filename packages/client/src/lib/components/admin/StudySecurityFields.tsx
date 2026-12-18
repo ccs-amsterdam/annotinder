@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { StudySecurity } from "@annotinder/contracts";
 import { HelpButton } from "../../help/HelpButton";
 
@@ -35,13 +36,15 @@ export function ExtraSecurityCheckbox({
   );
 }
 
-/** Settings: what the study's sensitive actions need, each part on its own. */
+/** Settings: what the study's sensitive actions need, each part on its own; `children` below them (its Save). */
 export function SecurityCard({
   security,
   onChange,
+  children,
 }: {
   security: StudySecurity;
   onChange: (security: StudySecurity) => void;
+  children?: ReactNode;
 }) {
   return (
     <fieldset className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm shadow-sm">
@@ -68,6 +71,7 @@ export function SecurityCard({
         />
         Sensitive actions need a login with a second factor
       </label>
+      {children}
     </fieldset>
   );
 }

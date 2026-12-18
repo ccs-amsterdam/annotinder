@@ -23,7 +23,7 @@ This post was liked $unit.likes times and shared $unit.shares times:
 
 - `{{ }}` in How the unit looks, question and instruction texts, and the
   messages of End here;
-- the condition of **Only for some coders** or unit blocks in **Script** mode (see
+- the condition of **If/else branch** or unit blocks in **Script** mode (see
   [Conditions](conditions.md#script-mode));
 - a `::: if` block (see [Showing parts conditionally](template-blocks.md)).
 

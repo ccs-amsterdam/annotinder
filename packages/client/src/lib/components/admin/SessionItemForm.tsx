@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { HelpButton } from "../../help/HelpButton";
 import { IssueList } from "./IssueList";
 import { issuesAt } from "./issues";
-import { hasUrlParams, useSessionTab } from "./session/sessionTab";
+import { TabList } from "@/components/ui/tab-list";
+import { hasUrlParams, SESSION_PART_LABELS, useSessionTab, type SessionTab } from "./session/sessionTab";
 import { DisplaySettings } from "./session/DisplaySettings";
 import { withOptional, withOptionals, withUrlParams } from "../../design/itemSettings";
 import { selectClass } from "@/components/ui/select-class";
@@ -14,11 +15,11 @@ import { selectClass } from "@/components/ui/select-class";
 const labelClass = "flex flex-col gap-1 text-xs font-semibold";
 
 /**
- * One part of the design's Study entry (docs/architecture.md §6), the one
- * opened from the buttons above the tree: a crowd's URL parameters (values a
- * link carries, e.g. from a panel: design variables `$var.<name>`, or coder
- * details) or the display. The public title is edited above the tree, the
- * normal end in its "At the end" row.
+ * The design's Study entry (docs/architecture.md §6), opened from the tree's
+ * Start row: a crowd's URL parameters (values a link carries, e.g. from a
+ * panel: design variables `$var.<name>`, or coder details) and the display,
+ * on a tab each (a team's: only the display). The public title is edited
+ * above the tree, the normal end in its "At the end" row.
  */
 export function SessionItemForm({
   item,
@@ -42,6 +43,9 @@ export function SessionItemForm({
     onChange(withOptional(item, "display", Object.keys(display).length > 0 ? display : undefined));
   return (
     <div className="flex flex-col gap-4">
+      {withParams && (
+        <TabList label="Start" tabs={SESSION_TABS} tab={tab} labels={SESSION_PART_LABELS} onChange={setTab} />
+      )}
       {tab === "display" || !withParams ? (
         <DisplaySettings display={item.display} onChange={(display) => setDisplay(display)} />
       ) : (
@@ -55,6 +59,9 @@ export function SessionItemForm({
     </div>
   );
 }
+
+/** The Study entry's tabs, when it has URL parameters (a crowd's). */
+const SESSION_TABS: readonly SessionTab[] = ["display", "urlParams"];
 
 /** The URL parameters a link takes. */
 function UrlParamsSettings({

@@ -197,7 +197,7 @@ export interface Steps {
   /** In a unit loop: the layout each step shows the unit with (the last layout item passed; null: none). */
   layouts: (LayoutItem | null)[];
   /**
-   * In a unit loop: its “Stop this unit” items (not steps): each with its
+   * In a unit loop: its “Stop unit if” items (not steps): each with its
    * place among the loop's stop items, and the step it comes before.
    */
   stops: LoopStepStop[];

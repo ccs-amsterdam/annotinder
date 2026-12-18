@@ -83,19 +83,27 @@ export const StudyWriteSchema = z.object({
         .regex(/^https?:\/\//, "A redirect URL starts with https:// (or http://)"),
     )
     .optional(),
+  /*
+   * The Coders setup (contracts `CodersSetup`): `maxCoders`,
+   * `participantParam` and `selfSignUp` are drafts, like the distribution:
+   * deploying applies them (`DeploymentWrite.distribution`; the deployed
+   * ones are `DeploymentResponse.setup`). Before the first deploy the
+   * draft's most coders counts for adding coders.
+   */
   /**
    * The most coders the study takes: of a team, coders who sign in (adding
    * more is refused, and so is a self sign-up: the link says the study is
    * full); of a crowd, coders (then the link says the study is full).
-   * null: no maximum. Left out: unchanged.
+   * null: no maximum. Left out: unchanged. A draft (see above).
    */
   maxCoders: z.number().int().positive().max(1_000_000).nullable().optional(),
   /**
    * A crowd's link carries a participant id (from this URL parameter; null:
-   * it carries none). Only for a crowd (400 for a team). Left out: unchanged.
+   * it carries none). Only for a crowd (400 for a team). Left out:
+   * unchanged. A draft (see above).
    */
   participantParam: ParticipantParamSchema.nullable().optional(),
-  /** A team's self sign-up (null: off). Only for a team (400 for a crowd). Left out: unchanged. */
+  /** A team's self sign-up (null: off). Only for a team (400 for a crowd). Left out: unchanged. A draft (see above). */
   selfSignUp: SelfSignUpSchema.nullable().optional(),
   /**
    * The contact person (docs/coder-identity.md §2): a user with a role in
@@ -174,6 +182,7 @@ export const StudyResponseSchema = StudyWriteSchema.extend({
   archived: z.boolean(),
   /** Who the coders are: a team or a crowd (contracts studyKind.ts), never changed. */
   kind: StudyKindSchema,
+  /** The draft Coders setup (`StudyWrite`); the deployed one is `DeploymentResponse.setup`. */
   maxCoders: z.number().int().nullable(),
   participantParam: ParticipantParamSchema.nullable(),
   selfSignUp: SelfSignUpSchema.nullable(),

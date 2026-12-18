@@ -77,13 +77,13 @@ many, with a link to it.
 You choose it when you make the study, and it stays (to change it, copy
 the study): **A team**, people you add by email address who sign in
 (or who join with the link, with **Anyone with the link can join**), or
-**A crowd**, who come by a link. **Settings**, under **Coders**, shows
-it, with the [contact person](#the-contact-person). See
+**A crowd**, who come by a link. **Settings** shows
+it on its **Study** tab; the [contact person](#the-contact-person) is on its **Access** tab. See
 [The study's link](links.md#a-team-or-a-crowd).
 
 ## The contact person
 
-**Contact person**, in **Settings** under **Coders**, is one of the
+**Contact person**, in **Settings** › **Access**, is one of the
 study's people (see [Working together](working-together.md)); at first,
 whoever made the study. Coders see their name and address where they may
 need you: on a team's join screen, when their link was used on another
@@ -120,9 +120,10 @@ A crowd:
 - **At most … coders**: the sample size; then the link says the study is
   full. Empty: no limit.
 
-Who can join, the most coders and how coders take part apply at once;
-how coders get units is a draft (_"Saved; deploy to apply it."_), which
-deploying applies, for every coder. A study you deploy before setting
+The setup is a draft: coders get it when you deploy (_"Saved as a draft:
+coders get it when you deploy."_), all of it at once, for every coder. On
+**Deploy** it is the **Coders setup** change, which you can also leave
+out for later. A study you deploy before setting
 this up gets the default: a team **I assign them**, a crowd **Everyone
 codes all units** (deploying warns of it).
 

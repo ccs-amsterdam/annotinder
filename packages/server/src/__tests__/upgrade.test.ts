@@ -138,7 +138,13 @@ describe("upgrading a database after its migrations", () => {
       "SELECT items FROM design_versions ORDER BY id",
     );
     expect(first.items[0].children).toEqual([
-      { type: "stop", reason: "agreed", when: [{ question: "topic", agree: 2 }] },
+      // The defaults of then spelled out (design format 14)
+      {
+        type: "stop",
+        reason: "agreed",
+        when: [{ question: "topic", agree: 2 }],
+        scope: { for: "everyone", blocks: "this" },
+      },
     ]);
   });
 

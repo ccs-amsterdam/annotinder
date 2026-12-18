@@ -30,7 +30,7 @@ import { SegmentedToggle } from "./SegmentedToggle";
 import { ItemJsonEditor } from "./ItemJsonEditor";
 import { SessionPartJson } from "../session/SessionPartJson";
 import { SessionPreview } from "../session/SessionPreview";
-import { SESSION_PART_LABELS, useSessionTab } from "../session/sessionTab";
+import { useSessionTab } from "../session/sessionTab";
 import type { DesignDraft } from "./useDesignDraft";
 import type { UnitFieldWarning } from "../../../design/unitFieldRefs";
 import { savedLoop, shownByLayouts } from "../../../design/loopLayouts";
@@ -63,7 +63,6 @@ export function ItemPanel({
   onBack?: () => void;
 }) {
   const [chosenPane, setPane] = useState<ItemPane>("edit");
-  const [sessionPart] = useSessionTab();
   const pane: ItemPane = previewBeside && chosenPane === "preview" ? "edit" : chosenPane;
   const item = draft.selectedItem;
   const itemWarnings = item ? warnings.filter((w) => w.item === itemTitle(item)) : [];
@@ -95,7 +94,7 @@ export function ItemPanel({
               className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 text-xs font-semibold text-foreground shadow-2xs"
               title="Item type"
             >
-              {item.type === "session" ? SESSION_PART_LABELS[sessionPart] : typeBadge(draft.items, item)}
+              {item.type === "session" ? "Start" : typeBadge(draft.items, item)}
             </span>
 
             <SegmentedToggle

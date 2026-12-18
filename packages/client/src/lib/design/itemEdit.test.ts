@@ -339,9 +339,17 @@ describe("a branch's else items in the editor", () => {
     expect(itemPath(editing, "b")).toEqual([0, "elseChildren", 0]);
     expect(itemAtPath(editing, [0, "elseChildren", 0])).toBe(findItem(editing, "b"));
     expect(itemAtPath(editing, [0, "children", 0])).toBe(findItem(editing, "a"));
-    // An emptied else part is dropped
+    // An emptied else part stays (shown, to add items to) until it is turned off; without it, none
     branch.children[1].children = [];
+    expect((stripKeys(editing)[0] as { elseChildren?: unknown }).elseChildren).toEqual([]);
+    branch.children = branch.children.slice(0, 1);
     expect((stripKeys(editing)[0] as { elseChildren?: unknown }).elseChildren).toBeUndefined();
+    // An empty one as saved comes back as an empty stand-in
+    const empty = ensureKeys([{ ...saved[0], elseChildren: [] }] as unknown as TopLevelItem[]);
+    expect((empty[0] as unknown as { children: { type: string }[] }).children.map((c) => c.type)).toEqual([
+      "question",
+      "else",
+    ]);
   });
 
   it("stay after the branch's items: its last item can't move down past them", async () => {

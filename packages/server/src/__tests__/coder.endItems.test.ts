@@ -61,7 +61,13 @@ describe("end items", () => {
       children: [
         { type: "layout", template: "$unit.headline" },
         sentimentQuestion,
-        { type: "end", name: "done_here", outcome: "complete", message: "$unit.headline: $var.sentiment.label" },
+        {
+          type: "branch",
+          condition: { script: "$var.sentiment.answered" },
+          children: [
+            { type: "end", name: "done_here", outcome: "complete", message: "$unit.headline: $var.sentiment.label" },
+          ],
+        },
       ],
     });
     const c = coder("ender");

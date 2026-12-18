@@ -17,62 +17,64 @@ summary: The blocks and items, the item form, the preview, errors and warnings, 
 
 ## Above the tree
 
-- **Title shown to coders**: edit it in place. The study's own name stays
-  private.
-- **URL parameters**: values a link carries (see
-  [URL parameters](session-parameters.md)).
-- **Display**: light or dark, and on which questions coders may answer
-  with keys.
+**Title shown to coders**: edit it in place. The study's own name stays
+private.
 
 ## Blocks
 
-The tree is **Start**, the **blocks** in order, and **At the end**.
+The tree is **Start**, the **blocks** in order, and **End**.
 Coders go through the blocks from top to bottom. There are two kinds:
 
 - a **Coder block** asks survey questions and assigns coders to groups:
   **Survey question**, **Random groups** (see
-  [Random groups](random-condition.md)), **Only for some coders** and
+  [Random groups](random-condition.md)), **If/else branch** and
   **End here**, each asked or drawn once per coder;
 - a **Unit block** asks questions about each unit: **Annotation
-  question**, **How the unit looks**, **Only for some coders** and **End
+  question**, **How the unit looks**, **If/else branch** and **End
   here**, for every unit it shows (see [Unit blocks](unit-loops.md)).
 
-**Only for some coders** holds items only some coders get, if a condition
-holds (else its otherwise items; see
-[Only for some coders, and conditions](conditions.md)). A whole block can
+**If/else branch** holds items only some coders get, if a condition
+holds (else its else items; see
+[If/else branch, and conditions](conditions.md)). A whole block can
 be only for some coders too: tick **Only for some coders** in the block's
-form. [End here](end-items.md) goes in **Only for some coders**, or in a
-block with a condition.
+form. [End here](end-items.md) always goes in **If/else branch**.
 
 In the design format (JSON) the blocks are `coder_block`s and
 `unit_loop`s; inside them are `question`s, `experiment`s (Random groups),
-`branch`es (Only for some coders), `end`s and `layout`s (How the unit
+`branch`es (If/else branch), `end`s and `layout`s (How the unit
 looks).
 
-The **Start** row says who the coders are, as you chose it when you made
-the study (see [The study's link](links.md#a-team-or-a-crowd)).
+Click the **Start** row for the settings of the whole study:
+
+- **Display**: light or dark, and on which questions coders may answer
+  with keys.
+- **URL parameters** (a crowd's study): values a link carries (see
+  [URL parameters](session-parameters.md)).
+
+Who the coders are is the study's, not the design's: you choose it when
+you make the study (see [The study's link](links.md#a-team-or-a-crowd)).
 
 ## The tree
 
-Each block is a card on the line from **Start** to **At the end**. A
+Each block is a card on the line from **Start** to **End**. A
 study opens with every block folded to one line, its summary: _3 survey
 questions · Random groups (2)_, or _Normal and practice units · 4
 questions · 120 units_. Click the arrow before a block to open or fold
 it; selecting an item opens its block. While the browser tab is open, the
 editor keeps which blocks are open.
 
-Inside a block, **Only for some coders** lines up with the items around
-it, its items one step in; its otherwise items follow under an
-**otherwise** row on its line (one step out from them), as far in as its
+Inside a block, **If/else branch** lines up with the items around
+it, its items one step in; its else items follow under an
+**ELSE** row on its line (one step out from them), as far in as its
 other items.
 
-Each item shows an icon for its type (a question: its answer type). **Only
-for some coders** shows its label and/or its condition (_if age < 18_);
-without either it says **Only for some coders**. Its menu adds items
-**Inside** it or, while it has none, **Otherwise**; its **otherwise**
-part shows under its items once it has items.
+Each item shows an icon for its type (a question: its answer type). An **If/else
+branch** shows a bold **IF**, then its label and/or its condition (_IF
+age < 18_); without either it says **If/else branch**. Its form's
+**Else** switch adds an **ELSE** part, under its items, for the coders the condition doesn't
+hold for; its row's menu adds items to it.
 
-Below the tree, **At the end** is what coders see after the whole study,
+At the bottom of the tree, **End** is what coders see after the whole study,
 and where they go next (see [Ending a session](end-items.md)).
 
 Marks after an item: an **amber dot** for unsaved changes, a **red icon**
@@ -80,26 +82,26 @@ for an issue (hover to read it).
 
 ## Adding
 
-- **A block**: click **Create block** at the end of the **Start** row
-  and choose **Coder block** or **Unit block**: it goes after the last
-  block. The **Start** row's menu adds one **At the start** or **At the
-  end**, and a block's menu (**New block**) **Above** or **Below** it. A
-  new unit block starts with **How the unit looks**; a new coder block is
-  empty.
-- **An item in a block**: open the menu of a row (its **⋯**, or a
-  right-click on it) and choose under **New item** where it goes, then
-  what:
-  - a block: **Inside** (after its last item);
-  - **Only for some coders**: **Above** it, **Inside** (after its own
-    items) or, while it has none, **Otherwise**;
-  - its **otherwise** row: **Inside**;
-  - any other item: **Above** or **Below** it.
+Open the menu of a row (its **⋯**, or right-click it): it lists what fits
+there, to choose from right away. While you point at one, a line in the
+tree shows where it goes.
+
+- **Add inside**, in a row that holds items (a block, an **If/else
+  branch**, its **ELSE** row; on **Start**, the blocks): after the
+  items in it (in a branch, before its else part).
+- **Add below**, next to any item but a block: below it. To put it above
+  instead, use the ↑ button at the end of its line (**Insert above**).
+- **New block below**, on a block, below a line: a coder block or a unit
+  block, below it (or with ↑, above it).
+
+A new unit block starts with **How the unit looks**; a new coder block is
+empty.
 
   It offers only what fits there; while a place is pointed at, a line in
   the tree shows it.
 
 New questions are `question_1`, ... and need an answer type; a new **End
-here** starts as **Screened out**; a new **Only for some coders** starts
+here** starts as **Screened out**; a new **If/else branch** starts
 without a condition: set one in its form.
 
 ## Moving and deleting
@@ -115,20 +117,20 @@ A right-click opens the menu where you clicked.
 
 To move an item further, drag it by its handle (the dots at the start of its row) onto another
 item's place; a line shows where it goes. Drop it on a block's row to put
-it inside that block, at its end (also an empty one, or out of an **Only
-for some coders** at the end of the block), on the lower half of an
-**Only for some coders** row to put it at the end of its items (its upper
-half: above it), or on an **otherwise** row for the end of its otherwise
+it inside that block, at its end (also an empty one, or out of an **If/else
+branch** at the end of the block), on the lower half of an
+**If/else branch** row to put it at the end of its items (its upper
+half: above it), or on an **ELSE** row for the end of its else
 items; the row lights up. To put it at the top of a block, drop it on the
 block's first item. An item moves within its block, or into another block of the
 same kind. Blocks move as wholes, among the blocks (their handle is a
-square of dots, in colour), and **Only for some coders** with everything
+square of dots, in colour), and **If/else branch** with everything
 in it.
 
 To delete several items at once, select them: Ctrl-click (Cmd-click on a
 Mac) adds one or takes it out, Shift-click a range, Space the focused
 row; on a phone, press an item long, then tap the others. Selected rows
-are marked (a bar on their left); blocks and **Only for some coders**
+are marked (a bar on their left); blocks and **If/else branch**
 take their contents along. The bar above the tree has **Delete…** for
 all of them; **×**, **Esc**, a plain click on an item or on the tree's
 empty space ends the selection.

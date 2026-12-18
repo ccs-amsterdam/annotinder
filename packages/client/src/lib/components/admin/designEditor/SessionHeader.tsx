@@ -1,36 +1,19 @@
-import { Link2, Monitor, type LucideIcon } from "lucide-react";
 import { sessionItem, type SessionItem } from "@annotinder/contracts";
-import { cn } from "cn";
 import { HelpButton } from "../../../help/HelpButton";
 import { getItemKey } from "../designTree/utils";
 import type { DesignDraft } from "./useDesignDraft";
-import { useSessionTab, type SessionTab } from "../session/sessionTab";
 import { withSessionTitle } from "../../../design/itemSettings";
-import { useStudyWho } from "../session/studyWho";
-import { hasUrlParams } from "../session/sessionTab";
 
 /**
- * Above the item tree: what the study is, rather than an item in it. The
- * public title (what coders see as the study's name), edited in place, and
- * the parts of the session, each a button that opens it: the display and
- * a crowd's URL parameters. Who the coders are is the study's (Settings). The design keeps these
- * apart from its items (`session`, `public`); the editor holds them as the
- * Study entry (contracts `designItems`), which the tree doesn't show.
+ * Above the item tree: the public title (what coders see as the study's
+ * name), edited in place. The design keeps it apart from its items
+ * (`public`); the rest of the Study entry (the display, a crowd's URL
+ * parameters) opens from the tree's Start row.
  */
 export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnly: boolean }) {
-  const [tab, setTab] = useSessionTab();
-  const team = useStudyWho()?.kind === "team";
   const session = sessionItem(draft.items) as (SessionItem & { _key?: string }) | null;
   if (!session) return null;
   const key = getItemKey(session as never);
-  const open = (part: SessionTab) => {
-    setTab(part);
-    draft.select(key);
-  };
-  const selected = draft.selected === key;
-  const issuesOf = (part: string) => draft.validationErrors.filter((i) => i.path[0] === 0 && i.path[1] === part).length;
-  const params = session.urlParams ?? [];
-
   return (
     <div className="flex flex-col gap-1.5 border-b border-border/60 px-2 pb-2">
       <div className="flex items-center gap-1">
@@ -48,68 +31,6 @@ export function SessionHeader({ draft, readOnly }: { draft: DesignDraft; readOnl
           stays private, so it can say what the study is about.
         </HelpButton>
       </div>
-      <div className="flex flex-wrap items-start gap-1 px-1">
-        <HeaderButton
-          icon={Monitor}
-          label="Display"
-          summary={
-            session.display?.theme && session.display.theme !== "coder"
-              ? `always ${session.display.theme}`
-              : "coder's theme"
-          }
-          selected={selected && tab === "display"}
-          issues={issuesOf("display")}
-          title="How the coding screen looks: theme and answer keys. Open to edit"
-          onClick={() => open("display")}
-        />
-        {hasUrlParams(session, team) && (
-          <HeaderButton
-            icon={Link2}
-            label="URL parameters"
-            summary={params.length === 0 ? "none" : params.map((p) => p.name).join(", ")}
-            selected={selected && tab === "urlParams"}
-            issues={issuesOf("urlParams")}
-            title="Values a link carries, e.g. from a panel. Open to edit"
-            onClick={() => open("urlParams")}
-          />
-        )}
-      </div>
     </div>
-  );
-}
-
-/** A part of the session: its name and a summary; opens its form. */
-function HeaderButton({
-  icon: Icon,
-  label,
-  summary,
-  selected,
-  issues,
-  title,
-  onClick,
-}: {
-  icon: LucideIcon;
-  label: string;
-  summary: string;
-  selected: boolean;
-  issues: number;
-  title: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      className={cn(
-        "inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:border-wood/50 hover:text-foreground",
-        selected && "bg-wood/15 text-foreground",
-      )}
-    >
-      <Icon className="h-3.5 w-3.5 shrink-0" />
-      <span className="shrink-0">{label}</span>
-      <span className="truncate font-normal text-muted-foreground">· {summary}</span>
-      {issues > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-destructive" aria-label="Has problems" />}
-    </button>
   );
 }

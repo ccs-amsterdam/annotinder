@@ -19,7 +19,7 @@ Units are what coders code: here, news headlines.
 
 The **Questions** page holds what coders see, from top to bottom. A **Unit block** shows coders their units, one by one.
 
-- Click **Create block** and choose **Unit block**.
+- Open the **Start** row's menu (**⋯**) → **Unit block**.
 - What is inside it is asked for every unit.
 
 ## How the unit looks {#layout}

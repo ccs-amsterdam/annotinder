@@ -237,10 +237,26 @@ describe("study exports", { timeout: 60_000 }, () => {
     });
   });
 
+  it("keeps the deployed Coders setup apart from the draft", async () => {
+    const studyId = await exampleStudy();
+    const saved = await call(`/api/study/${studyId}`, {
+      method: "PUT",
+      body: JSON.stringify({ name: "Draft setup", maxCoders: 7 }),
+    });
+    expect(saved.status, await saved.clone().text()).toBe(200);
+    const res = await imported(await exported(studyId));
+    expect(res.status, await res.clone().text()).toBe(201);
+    const { id, maxCoders } = StudyResponseSchema.parse(await res.json());
+    expect(maxCoders).toBe(7);
+    const deployment = await json<{ setup: { maxCoders: number | null } }>(`/api/study/${id}/deployment`);
+    expect(deployment.setup.maxCoders).toBeNull();
+    expect(await json(`/api/study/${id}/deployment/pending`)).toMatchObject({ distribution: true });
+  });
+
   it("an export from an earlier migration is migrated on import", async () => {
     const { manifest, rows } = unpacked(await exported(await exampleStudy()));
     // As if exported by 0.9.0 (its last migration, 0001): the migrations since run on its rows
-    expect((manifest.migration as { idx: number }).idx).toBe(18);
+    expect((manifest.migration as { idx: number }).idx).toBe(19);
     const older = rows.map(({ table, row }, i) => {
       // Before keys had limits in a study, and studies an AI policy and their own security
       if (table === "studies") {

@@ -125,7 +125,7 @@ describe("validateDesignItems", () => {
     ]);
     const inBranch = { type: "branch", condition: { script: "true" }, children: [random({})] };
     expect(messages([loop([questionVar("q1"), inBranch])])).toEqual([
-      "Random groups 'arm' go directly in the unit block, not in “Only for some coders”",
+      "Random groups 'arm' go directly in the unit block, not in “If/else branch”",
     ]);
     // Not outside its block
     const after = { ...loop([questionVar("q2")]), id: "loop_2", condition: { script: `$var.arm.is("a")` } };
@@ -612,7 +612,11 @@ describe("reference validation", () => {
       expect.stringContaining("Snippets ([[name]]) can only be used"),
     ]);
     expect(
-      messages(withSnippet({ type: "end", name: "e", outcome: "complete", message: "[[cond]]" } as InLoopItem)),
+      messages(
+        withSnippet(
+          inLoopBranch("c", [{ type: "end", name: "e", outcome: "complete", message: "[[cond]]" } as InLoopItem]),
+        ),
+      ),
     ).toEqual([expect.stringContaining("Snippets ([[name]]) can only be used")]);
   });
 
@@ -655,7 +659,7 @@ describe("reference validation", () => {
 });
 
 describe("branches", () => {
-  it("blocks at the top level: coder blocks and unit loops; end items only under a condition", () => {
+  it("blocks at the top level: coder blocks and unit loops; end items only in “If/else branch”", () => {
     const q = questionVar("q1");
     const loop = unitLoop("loop", [questionVar("u1")]);
     const end = { type: "end", name: "stop", outcome: "screenout" };
@@ -667,18 +671,25 @@ describe("branches", () => {
     expect(validateDesignItems([block([])]).map((i) => i.message)).toEqual([
       "This coder block is empty: add a survey question or Random groups to it, or delete it",
     ]);
-    // An empty block or “Only for some coders”: one issue each
+    // An empty block or “If/else branch”: one issue each
     expect(validateDesignItems([unitLoop("loop", [])]).map((i) => i.message)).toEqual([
       "This unit block is empty: add a question to it, or delete it",
     ]);
     const emptyBranch = { type: "branch", condition: { script: "true" }, children: [] };
     expect(validateDesignItems([block([emptyBranch])]).map((i) => i.message)).toEqual([
-      "“Only for some coders” is empty: add an item to it, or delete it",
+      "“If/else branch” is empty: add an item to it, or delete it",
     ]);
-    expect(validateDesignItems([block([q, end])]).map((i) => i.message)).toEqual([
-      "“End here” goes in “Only for some coders”, or in a block with a condition (it ends the session only if a condition holds)",
-    ]);
-    expect(validateDesignItems([block([q]), block([end], { condition: { script: "$var.q1.answered" } })])).toEqual([]);
+    const directly = "“End here” goes inside “If/else branch”: directly in a block it ends every coder's session";
+    expect(validateDesignItems([block([q, end])]).map((i) => i.message)).toEqual([directly]);
+    // Also in a block with a condition, and in a unit block
+    expect(
+      validateDesignItems([block([q]), block([end], { condition: { script: "$var.q1.answered" } })]).map(
+        (i) => i.message,
+      ),
+    ).toEqual([directly]);
+    expect(
+      validateDesignItems([unitLoop("loop", [questionVar("u1"), end as InLoopItem])]).map((i) => i.message),
+    ).toEqual([directly]);
     expect(
       validateDesignItems([block([q, { type: "branch", condition: { script: "$var.q1.answered" }, children: [end] }])]),
     ).toEqual([]);
@@ -693,13 +704,13 @@ describe("branches", () => {
     ).toEqual([]);
     expect(
       validateDesignItems(inBlocks([{ type: "branch", label: "Intro", children: [q] }])).map((i) => i.message),
-    ).toEqual(["“Only for some coders” needs a condition: who gets its items"]);
+    ).toEqual(["“If/else branch” needs a condition: who gets its items"]);
     expect(validateDesignItems(inBlocks([{ type: "branch", condition: { script: "" }, children: [q] }]))).toMatchObject(
       [{ path: [0, "children", 0, "condition", "script"], message: "The script is empty" }],
     );
     expect(DesignItemsSchema.safeParse(inBlocks([{ type: "branch", children: [q] }])).success).toBe(false);
     const unitQuestionsInside =
-      "A unit block is a block of its own: not inside a coder block or “Only for some coders” (give the unit block a condition instead)";
+      "A unit block is a block of its own: not inside a coder block or “If/else branch” (give the unit block a condition instead)";
     expect(
       semanticIssues(inBlocks([{ type: "branch", condition: always, children: [loop] }])).map((i) => i.message),
     ).toEqual([unitQuestionsInside]);
@@ -722,7 +733,8 @@ describe("branches", () => {
     expect(
       validateDesignItems(inBlocks([q, { ...ifA, elseChildren: [questionVar("x")] }])).map((i) => i.message),
     ).toEqual(["Duplicate name 'x'"]);
-    expect(DesignItemsSchema.safeParse(inBlocks([q, { ...ifA, elseChildren: [] }])).success).toBe(false);
+    // Empty: an otherwise part with no items yet (the editor shows it)
+    expect(validateDesignItems(inBlocks([q, { ...ifA, elseChildren: [] }]))).toEqual([]);
   });
 });
 

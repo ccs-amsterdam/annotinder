@@ -5,7 +5,9 @@ import type { DesignBackup } from "../../../design/localBackup";
 import type { SaveFn } from "../DesignEditor";
 import { DesignManager } from "../DesignManager";
 import { DeployPage } from "../DeployPage";
-import { StudyOverview, StudySettingsPage } from "../overview/StudyOverview";
+import { StudyOverview } from "../overview/StudyOverview";
+import { StudySettingsPage } from "../settings/StudySettingsPage";
+import { setSettingsTab } from "../settings/settingsTab";
 import { ResultsPanel } from "../results/ResultsPanel";
 import { StudyPreview } from "../StudyPreview";
 import { UnitsPage } from "../units/UnitsPage";
@@ -62,7 +64,10 @@ const PAGES: Record<TabId, (props: StudyPageProps) => ReactNode> = {
     <CodersPage
       client={client}
       onOpenUnits={() => goTo("Units")}
-      onOpenSettings={() => goTo("Settings")}
+      onOpenSettings={() => {
+        setSettingsTab("Access");
+        goTo("Settings");
+      }}
       onOpenDeploy={() => goTo("Deploy")}
       unsaved={unsaved}
     />

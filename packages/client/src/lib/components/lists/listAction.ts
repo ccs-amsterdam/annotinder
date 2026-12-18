@@ -21,20 +21,31 @@ export interface ListAction extends MenuEntryBase {
   onSelect: () => void;
   /** Shown in red: it deletes, or can't be undone. */
   destructive?: boolean;
-  /** A line below the label (in a submenu: what the new item is). */
+  /** A line below the label. */
   description?: string;
+  /**
+   * In a row's menu: a second way to do it, an icon button at the end of its
+   * line (e.g. add above instead of below); its `group` names that way, at
+   * the end of the group's heading.
+   */
+  alt?: ListAction;
   /**
    * In a row's menu: an icon button on one line with the other inline
    * actions of its group, after the group's name (e.g. Move ↑ ↓); its label
    * is its tooltip and accessible name.
    */
   inline?: boolean;
+  /** The entry is highlighted (hovered, or focused by the keyboard) or no longer: e.g. to show where it adds. */
+  onHighlight?: (highlighted: boolean) => void;
 }
 
-/** In a row's menu only: an entry that opens a submenu of actions (e.g. New item › Below › its types). */
+/**
+ * In a row's menu only: an entry that, clicked, shows its actions in the
+ * menu's place, with a way back (e.g. New item › Below › its types).
+ */
 export interface ListSubmenu extends MenuEntryBase {
   items: readonly ListAction[];
-  /** The submenu opens or closes (e.g. to show where its items would go). */
+  /** Its actions are shown or no longer (e.g. to show where they would add). */
   onOpenChange?: (open: boolean) => void;
 }
 

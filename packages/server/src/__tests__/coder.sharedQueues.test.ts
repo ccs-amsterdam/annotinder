@@ -26,7 +26,7 @@ import {
   forgetStoreCalls,
 } from "./coderHarness.js";
 
-/** A "Stop this unit" item: once two coders give the same sentiment. */
+/** A "Stop unit if" item: once two coders give the same sentiment. */
 const agreed = { type: "stop", reason: "agreed", when: [{ question: "sentiment", agree: 2 }] };
 
 describe("shared queues", () => {

@@ -63,8 +63,8 @@ saying so.
 | `add_units` | `studies:write` | up to 200 units into the draft (`overwrite`, `overwriteCoded` as the API); returns counts and the unit fields, never the units |
 | `set_sets` | `studies:write` | a role column's sets, or a crowd's group set's groups, by the researcher's unit ids (mapped with `GET /units`); `coder_set` names coders by their coder id, coders added in the web client. Returns units per set |
 | `set_distribution` | `studies:write` | how coders get units (the Coders page): one way for every coder, of the two the study's kind has (a team: a set per coder, or divided among coders with its numbers; a crowd: all units, or divided; another is refused); in the draft, applied by the next deploy. Returns the draft and what is deployed |
-| `deploy_study` | `studies:deploy` | in two calls: a dry run ([checkDeployment](researcher.md#checkdeployment)) with what would happen, the warnings as texts and the coders they are about (coder ids), and a `confirm` token; then, with the token, the deploy. `design` and `units` (both default true) as the Deploy page's switches. Link counts, never links |
-| `pause_study` | `studies:deploy` | pauses or resumes a deployed study (`active`), without a dry run |
+| `deploy_study` | `studies:deploy` | in two calls: a dry run ([checkDeployment](researcher.md#checkdeployment)) with what would happen, the warnings as texts and the coders they are about (coder ids), and a `confirm` token; then, with the token, the deploy. `design`, `units` and `distribution` (all default true) as the Deploy page's switches (`distribution`: the Coders setup, which units coders get, who can join, the participant id, the most coders). Link counts, never links |
+| `pause_study` | `studies:deploy` | pauses or resumes a deployed study (`active`), without a dry run; changes nothing else (keeps the deployed Coders setup) |
 | `list_coders` | `studies:read` | the coders by coder id and pseudo-ID, with how they came in, whether they are blocked, their units and sessions (`listCoders` without details) |
 | `get_progress` | `studies:read` | per unit loop of the deployed study its units started and complete; per coder (id, pseudo-ID) units answered, median seconds per unit, practice tries |
 | `get_answer_counts` | `studies:read` | per question how often each option was chosen; values coders or units wrote (open answers, values from units) only where the study lets AI read answers |
@@ -81,7 +81,7 @@ by the link) is fixed when it is made; copying the study in AnnoTinder
 makes one of the other kind. No MCP tool changes a study's settings for
 coders (its most coders, contact person, a crowd's participant id and group balance), adds coders or blocks
 one: the researcher does that in AnnoTinder (Settings, and the Coders
-page).
+page). The Coders page's setup is a draft: `deploy_study` applies it.
 
 **Deploying.** The server checks that the assistant deploys what the dry
 run showed: a deploy through MCP needs the token (except pausing and

@@ -29,7 +29,7 @@ export interface LoopInfo {
   units: ResolvedLoopUnits;
   /** The same for a coder whose number of units isn't known (`openEnded`): divided units without a maximum per coder. */
   openUnits: ResolvedLoopUnits;
-  /** Its “Stop this unit” items (contracts `loopStops`), each with the questions above it. */
+  /** Its “Stop unit if” items (contracts `loopStops`), each with the questions above it. */
   stops: LoopStop[];
   /** Its Random groups (directly in it), by name: drawn per unit when the coder gets it (experiments.ts `drawUnitConditions`). */
   experiments: [string, ExperimentVariable][];

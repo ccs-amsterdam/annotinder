@@ -47,7 +47,9 @@ export function SetupDialog({
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>Set up the coders</DialogTitle>
-          <DialogDescription>Choose these once; you can change them later.</DialogDescription>
+          <DialogDescription>
+            Choose these once; you can change them later. Coders get the setup when you deploy.
+          </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-5 text-sm">{children}</div>
         {error && <p className="text-xs text-destructive">{error}</p>}

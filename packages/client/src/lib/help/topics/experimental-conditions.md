@@ -12,7 +12,7 @@ balanced; a URL parameter of the link can set it instead.
 
 ## Adding Random groups
 
-1. In a coder block, a row's menu (**⋯**): **New item** → a place → **Random groups**.
+1. In a coder block, a row's menu (**⋯**): **Add inside** (or **Add below**) → **Random groups**.
 2. **Item Name**, e.g. `framing` (used as `$var.framing`).
 3. **Assigned**: **Balanced** (equal groups) or **At random**
    (independent, as most experiments assume; optionally weighted).
@@ -25,7 +25,7 @@ Put it first to assign at the start, or later, after screening or to balance on 
 ## Using a condition
 
 `$var.framing.is("treatment")` as the condition of a
-[Only for some coders, or of a block](conditions.md), a `::: if` in
+[If/else branch, or of a block](conditions.md), a `::: if` in
 How the unit looks, or the return link of **End here**. To show the unit
 differently per condition, put a **How the unit looks** item in **Only for some
 coders** (see [How the unit looks](layout-templates.md#in-the-tree)).

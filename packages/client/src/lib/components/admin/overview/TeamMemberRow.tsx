@@ -7,6 +7,7 @@ import { RoleSelect } from "./TeamRoles";
 /** One person with access to the study: who, their state, their role, and buttons to restore or remove them. */
 export function TeamMemberRow({
   user,
+  you = false,
   lastAdmin,
   saving,
   onRestore,
@@ -14,6 +15,8 @@ export function TeamMemberRow({
   onRemove,
 }: {
   user: StudyUserResponse;
+  /** The logged-in researcher: marked "(you)". */
+  you?: boolean;
   /** The study's only admin: their role can't change, nor can they be removed. */
   lastAdmin: boolean;
   saving: boolean;
@@ -43,6 +46,7 @@ export function TeamMemberRow({
     <li className="flex items-center gap-2 px-3 py-2 text-sm">
       <span className="min-w-0 flex-1 truncate">
         <MemberName user={user} />
+        {you && <span className="ml-1.5 text-xs font-medium text-muted-foreground">(you)</span>}
         <MemberState user={user} />
       </span>
       {user.disabled && (

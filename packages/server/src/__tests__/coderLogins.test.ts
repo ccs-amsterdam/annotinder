@@ -15,12 +15,14 @@ import {
   createSet,
   crowdSession,
   db,
+  deploySetup,
   devices,
   redeploy,
   restart,
   send,
   sentiment,
   server,
+  setupPending,
   signIn,
   signedInCoder,
   studyLink,
@@ -130,6 +132,8 @@ describe("self sign-up", () => {
     await createSet("anna", ["unit-1"], "coder_set");
     await redeploy({}, [teamSession(distribution)]);
     expect((await allow(selfSignUp)).status).toBe(200);
+    // A draft until deployed
+    await deploySetup();
   };
 
   it("is off by default: a login that is no coder's gets nothing", async () => {
@@ -186,9 +190,54 @@ describe("self sign-up", () => {
     expect(await joinStudy("anna?")).toMatchObject({ status: 403, body: { code: "email_not_allowed" } });
 
     expect((await allow({ emailDomain: "*.uni.nl" }, { maxCoders: 2 })).status).toBe(200);
+    await deploySetup();
     await signIn("full", "carl@fsw.uni.nl");
     expect(await joinStudy("full")).toMatchObject({ status: 403, body: { code: "study_full" } });
     expect((await codersWithDetails()).length).toBe(2);
+  });
+
+  it("is a draft: deploying applies it, and a deploy that keeps the Coders setup doesn't", async () => {
+    await createSet("anna", ["unit-1"], "coder_set");
+    await redeploy({}, [teamSession({ mode: "divided", divide: {} })]);
+    expect(await setupPending()).toBe(false);
+    expect((await allow({ emailDomain: null })).status).toBe(200);
+    expect(await setupPending()).toBe(true);
+    await signIn("eve", "eve@uni.nl");
+    expect(await joinStudy("eve")).toMatchObject({ status: 403, body: { code: "email_not_allowed" } });
+    // Kept by a deploy without the Coders setup
+    expect((await deploySetup(false)).setup.selfSignUp).toBeNull();
+    expect(await joinStudy("eve")).toMatchObject({ status: 403, body: { code: "email_not_allowed" } });
+    expect(await setupPending()).toBe(true);
+    expect((await deploySetup()).setup.selfSignUp).toEqual({ emailDomain: null });
+    expect(await setupPending()).toBe(false);
+    expect((await joinStudy("eve")).status).toBe(200);
+
+    // Off again: on until deployed
+    expect((await allow(null)).status).toBe(200);
+    await signIn("fay", "fay@uni.nl");
+    await signIn("gus", "gus@uni.nl");
+    expect((await joinStudy("fay")).status).toBe(200);
+    await deploySetup();
+    expect(await joinStudy("gus")).toMatchObject({ status: 403, body: { code: "email_not_allowed" } });
+  });
+
+  it("counts the most coders as deployed", async () => {
+    await setUp({ mode: "divided", divide: {} });
+    expect((await allow({ emailDomain: null }, { maxCoders: 2 })).status).toBe(200);
+    // Anna, and Eve who joins while the most coders is a draft
+    await signIn("eve", "eve@uni.nl");
+    expect((await joinStudy("eve")).status).toBe(200);
+    await signIn("fay", "fay@uni.nl");
+    expect((await joinStudy("fay")).status).toBe(200);
+    await deploySetup(false);
+    expect(await setupPending()).toBe(true);
+    await signIn("gus", "gus@uni.nl");
+    expect((await joinStudy("gus")).status).toBe(200);
+    expect((await deploySetup()).setup.maxCoders).toBe(2);
+    await signIn("hal", "hal@uni.nl");
+    expect(await joinStudy("hal")).toMatchObject({ status: 403, body: { code: "study_full" } });
+    // Adding coders goes by it too
+    expect((await researcher("POST", "/coders", { coders: [{ email: "ida@uni.nl" }] })).status).toBe(403);
   });
 
   it("is a team's: a crowd can't have it", async () => {

@@ -10,7 +10,9 @@ import {
   draftUnit,
   unitByExternalId,
   setDistribution,
+  db,
 } from "./coderHarness.js";
+import { query } from "./testDb.js";
 
 // The dry run of a deploy and its confirmation token (issue #22,
 // shared/deployPlan.ts).
@@ -121,6 +123,60 @@ describe("a deploy's dry run", () => {
     expect(res.status).toBe(200);
     const { token } = (await res.json()) as DeploymentPlan;
     expect((await deploy({ designVersionId: id, confirm: token }, reader)).status).toBe(403);
+  });
+});
+
+describe("a deploy without the draft distribution (distribution: false)", () => {
+  const divided = { mode: "divided", divide: { codersPerUnit: { min: 2 } } };
+  const pending = async () =>
+    (await (await server.request("/api/study/1/deployment/pending", { headers: adminHeaders })).json()) as {
+      distribution: boolean;
+    };
+  const distributions = async () =>
+    (await (await server.request("/api/study/1/distribution", { headers: adminHeaders })).json()) as {
+      draft: unknown;
+      deployed: unknown;
+    };
+
+  it("keeps the deployed distribution; the draft stays pending", async () => {
+    const id = await saveDesign();
+    const before = (await distributions()).deployed;
+    await setDistribution(divided);
+    expect((await pending()).distribution).toBe(true);
+
+    const plan = (await (await check({ designVersionId: id, distribution: false })).json()) as DeploymentPlan;
+    expect(plan.changes.distribution).toBe(false);
+    const res = await deploy({ designVersionId: id, distribution: false, confirm: plan.token });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await distributions()).deployed).toEqual(before);
+    expect((await pending()).distribution).toBe(true);
+
+    // The next deploy with it applies the draft
+    const withIt = (await (await check({ designVersionId: id })).json()) as DeploymentPlan;
+    expect(withIt.changes.distribution).toBe(true);
+    expect(withIt.token).not.toBe(plan.token);
+    expect((await deploy({ designVersionId: id, confirm: withIt.token })).status).toBe(200);
+    expect((await distributions()).deployed).toMatchObject(divided);
+    expect((await pending()).distribution).toBe(false);
+  });
+
+  it("has its own token: one for applying the draft doesn't confirm keeping the deployed one", async () => {
+    const id = await saveDesign();
+    await setDistribution(divided);
+    const { token } = (await (await check({ designVersionId: id })).json()) as DeploymentPlan;
+    expect((await deploy({ designVersionId: id, distribution: false, confirm: token })).status).toBe(409);
+  });
+
+  it("is ignored on the first deploy: it takes the draft", async () => {
+    await query(db, "DELETE FROM deployment_versions WHERE study_id = 1");
+    await query(db, "DELETE FROM deployments WHERE study_id = 1");
+    const id = await saveDesign();
+    await setDistribution(divided);
+    const plan = (await (await check({ designVersionId: id, distribution: false })).json()) as DeploymentPlan;
+    expect(plan).toMatchObject({ firstDeploy: true, changes: { distribution: true } });
+    const res = await deploy({ designVersionId: id, distribution: false, confirm: plan.token });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect((await distributions()).deployed).toMatchObject(divided);
   });
 });
 

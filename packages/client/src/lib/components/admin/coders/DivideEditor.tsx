@@ -33,7 +33,7 @@ export function DivideEditor({
       </div>
       <p className="text-[11px] text-muted-foreground">
         Each unit gets at least this many coders first. When no unit needs more, coders get units up to the most, the
-        least coded first. Without a most, the least is also the most. A “Stop this unit” item in a unit block can stop
+        least coded first. Without a most, the least is also the most. A “Stop unit if” item in a unit block can stop
         a unit sooner.
       </p>
       <BatchSize size={divide.batchSize} units={units} onChange={(batchSize) => set({ batchSize })} />

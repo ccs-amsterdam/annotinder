@@ -4,6 +4,7 @@ import {
   stopHolds,
   stopQuestions,
   stopScope,
+  type StopFor,
   type StopItem,
   type VariableValue,
 } from "@annotinder/contracts";
@@ -48,6 +49,15 @@ function stopGroup(d: StopDesign, session: Record<string, string>): string {
   return d.groupSets.map((set) => `${set}=${own(session, groupValueName(set)) ?? ""}`).join(",");
 }
 
+/**
+ * For whom a stop item stops the unit, in this design: for the coder's
+ * group without group sets is for everyone (every coder is in the one group).
+ */
+function stopFor(d: StopDesign, item: StopItem): StopFor {
+  const whom = stopScope(item).for;
+  return whom === "group" && d.groupSets.length === 0 ? "everyone" : whom;
+}
+
 /** Whose answers count for a stop: every coder's (null), those of a group's coders, or one coder's. */
 type Counted = null | { group: string } | { sessionId: number };
 
@@ -57,7 +67,7 @@ export function countedFor(
   item: StopItem,
   coder: { sessionId: number; session: Record<string, string> },
 ): Counted {
-  const whom = stopScope(item).for;
+  const whom = stopFor(d, item);
   if (whom === "group") return { group: stopGroup(d, coder.session) };
   return whom === "me" ? { sessionId: coder.sessionId } : null;
 }
@@ -128,7 +138,7 @@ export class UnitStops {
   stoppedIn(loop: string, unitId: number, session: Record<string, string> | null): DeployedStop | null {
     if (!this.byUnit.has(unitId)) return null;
     for (const stop of this.stops) {
-      const scope = stopScope(stop.item);
+      const scope = { ...stopScope(stop.item), for: stopFor(this.d, stop.item) };
       if (scope.for === "me" || (stop.loop !== loop && scope.blocks !== "all")) continue;
       if (scope.for === "everyone" ? this.holds(stop, unitId, null) : this.holdsForGroup(stop, unitId, session))
         return stop;
@@ -147,7 +157,7 @@ export class UnitStops {
     const at = this.loopOrder.get(loop) ?? -1;
     return this.stops.some(
       (stop) =>
-        stopScope(stop.item).for === "me" &&
+        stopFor(this.d, stop.item) === "me" &&
         (this.loopOrder.get(stop.loop) ?? Infinity) < at &&
         this.holds(stop, unitId, { sessionId }),
     );
@@ -162,7 +172,7 @@ export class UnitStops {
     return [...this.byUnit.keys()].flatMap((unitId) =>
       this.stops.flatMap((stop) => {
         const row = { unitId, loop: stop.loop, reason: stop.item.reason };
-        const whom = stopScope(stop.item).for;
+        const whom = stopFor(this.d, stop.item);
         if (whom === "me") return [];
         if (whom === "everyone") return this.holds(stop, unitId, null) ? [row] : [];
         return this.groups(stop, unitId).flatMap((group) =>

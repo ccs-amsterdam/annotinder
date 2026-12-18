@@ -38,7 +38,7 @@ export function ItemLabel({
           for each unit
         </span>
       )}
-      {condition && <ConditionText condition={condition} />}
+      {condition && <ConditionText condition={condition} keyword={item.type === "branch"} />}
       {"variable" in item && item.variable?.type === "unspecified" && (
         <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
           to specify
@@ -80,8 +80,9 @@ function ItemName({ item, selected }: { item: TreeNode; selected: boolean }) {
   );
 }
 
-function ConditionText({ condition }: { condition: Condition }) {
-  return (
+/** An item's condition, after "if" (a branch's: its bold IF keyword). */
+function ConditionText({ condition, keyword }: { condition: Condition; keyword: boolean }) {
+  const text = (
     <span
       className={cn(
         "truncate px-1 text-muted-foreground",
@@ -89,7 +90,23 @@ function ConditionText({ condition }: { condition: Condition }) {
       )}
       title={condition.script}
     >
-      if {describeCondition(condition)}
+      {keyword ? describeCondition(condition) : `if ${describeCondition(condition)}`}
+    </span>
+  );
+  if (!keyword) return text;
+  return (
+    <span className="flex min-w-0 items-center">
+      <Keyword>if</Keyword>
+      {text}
+    </span>
+  );
+}
+
+/** A branch's IF, and its else row's ELSE: big and bold, in the branch's colour (said as the word). */
+export function Keyword({ children }: { children: string }) {
+  return (
+    <span className="shrink-0 pl-0.5 text-[13px] leading-none font-extrabold tracking-wide text-secondary-dark uppercase">
+      {children}
     </span>
   );
 }

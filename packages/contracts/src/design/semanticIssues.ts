@@ -665,7 +665,7 @@ class SemanticChecker {
     if (itemPath.length !== 3)
       this.issue(
         [...itemPath, "type"],
-        `Random groups '${item.name}' go directly in the unit block, not in “Only for some coders”`,
+        `Random groups '${item.name}' go directly in the unit block, not in “If/else branch”`,
       );
     if (variable.param !== undefined)
       this.issue(
@@ -743,7 +743,7 @@ class SemanticChecker {
     if (nested && item.type === "unit_loop" && !loop)
       this.issue(
         [...itemPath, "type"],
-        "A unit block is a block of its own: not inside a coder block or “Only for some coders” (give the unit block a condition instead)",
+        "A unit block is a block of its own: not inside a coder block or “If/else branch” (give the unit block a condition instead)",
       );
     if (nested && item.type === "coder_block")
       this.issue([...itemPath, "type"], "A coder block goes at the top level, not inside another item");
@@ -765,21 +765,29 @@ class SemanticChecker {
     if (item.type === "unit_loop") this.checkUnitLoop(item, itemPath, loop);
     else if (item.type === "coder_block") this.checkCoderBlock(item, itemPath);
     else if (item.type === "branch") this.checkBranch(item, itemPath, loop, available);
-    else if (item.type === "end") this.checkEndTexts(item as EndTexts, itemPath, loop?.name ?? null, available);
+    else if (item.type === "end") {
+      // Directly in a block ([block, "children", index]) it would end every coder's session there
+      if (itemPath.length === 3)
+        this.issue(
+          [...itemPath, "type"],
+          "“End here” goes inside “If/else branch”: directly in a block it ends every coder's session",
+        );
+      this.checkEndTexts(item as EndTexts, itemPath, loop?.name ?? null, available);
+    }
     else if (item.type === "question") this.checkAnswerType(item, itemPath, loop);
   }
 
   /**
-   * A stop item ("Stop this unit", stop.ts): directly in a unit block, its
+   * A stop item ("Stop unit if", stop.ts): directly in a unit block, its
    * rules on questions above it in that block that can agree or have the value.
    */
   private checkStop(item: RawItem, itemPath: Path, loop: LoopContext | null): void {
-    if (!loop) return this.issue([...itemPath, "type"], "“Stop this unit” goes in a unit block");
+    if (!loop) return this.issue([...itemPath, "type"], "“Stop unit if” goes in a unit block");
     // Directly in the block: [block, "children", index]
     if (itemPath.length !== 3)
       this.issue(
         [...itemPath, "type"],
-        "“Stop this unit” goes directly in the unit block, not in “Only for some coders”",
+        "“Stop unit if” goes directly in the unit block, not in “If/else branch”",
       );
     const { reason, when: rules } = item as { reason?: unknown; when?: unknown };
     if (typeof reason === "string" && !reason.trim())
@@ -828,7 +836,7 @@ class SemanticChecker {
       return this.issue(
         path,
         this.loopOf.get(name) === loop.name
-          ? `'${name}' is asked after “Stop this unit”: a rule can only use the questions above it`
+          ? `'${name}' is asked after “Stop unit if”: a rule can only use the questions above it`
           : `'${name}' is not a question of this unit block`,
       );
     const variable = this.questions.get(name)!;
@@ -998,8 +1006,7 @@ class SemanticChecker {
 
   /**
    * A coder block: its condition (on earlier coder-level answers, not on its
-   * own), and its items; an end item directly in it only with a condition
-   * (else it ends every coder's session).
+   * own), and its items.
    */
   private checkCoderBlock(item: ItemOf<"coder_block">, itemPath: Path): void {
     this.checkCondition(item.condition, {
@@ -1008,16 +1015,7 @@ class SemanticChecker {
       available: this.coderAvailable,
       inside: questionNames(item.children),
     });
-    const children = Array.isArray(item.children) ? item.children : [];
-    if (!item.condition)
-      children.forEach((child, i) => {
-        if ((child as RawItem | null)?.type === "end")
-          this.issue(
-            [...itemPath, "children", i, "type"],
-            "“End here” goes in “Only for some coders”, or in a block with a condition (it ends the session only if a condition holds)",
-          );
-      });
-    this.walk(children, [...itemPath, "children"], null);
+    this.walk(Array.isArray(item.children) ? item.children : [], [...itemPath, "children"], null);
   }
 
   /** A branch: its condition (not on its own questions), its items, and the items shown when it doesn't hold. */

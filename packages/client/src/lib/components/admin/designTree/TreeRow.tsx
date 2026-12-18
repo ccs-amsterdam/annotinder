@@ -6,9 +6,11 @@ import { useTreeEditable } from "./context";
 /**
  * A row's column at one level of the tree (index.css `.tree-rail-*`): the
  * main line on the left, a branch's line one column in. `none`: no line
- * (below the last twig of a level).
+ * (below the last twig of a level). A unit block's first item: `loop` (or
+ * `loopend`, the block's line ending there) where its own line forks off,
+ * and `start` (or `twig`, its only item) where that line begins.
  */
-export type Rail = "pass" | "tee" | "end" | "root" | "node" | "none";
+export type Rail = "pass" | "tee" | "end" | "root" | "node" | "none" | "loop" | "loopend" | "start" | "twig";
 
 /** The width of the column on the left of an editable tree's rows that holds their drag handles. */
 export const HANDLE_COLUMN = 20;

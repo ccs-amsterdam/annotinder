@@ -9,7 +9,7 @@ With **Automatically divide units**, coders get units from one queue
 while they code. Each unit gets coders until it has enough: at least a
 number of coders, then extra coders up to the most. You don't need to
 know how many coders will come; those who do more code more. A
-[Stop this unit](stop-this-unit.md) item in the unit block can stop a
+[Stop unit if](stop-this-unit.md) item in the unit block can stop a
 unit sooner: when coders agree on it, or a coder says it is irrelevant.
 
 Choose **Automatically divide units** in the setup on the **Coders**
@@ -40,7 +40,7 @@ combination of groups) has its own queue.
   or reliability. Once every unit has _at least_ coders, coders get units
   up to _at most_, the least coded first: a unit is done at _at most_.
   Leave _at most_ empty to stop at _at least_.
-- **Stopped units** are done too: a [Stop this unit](stop-this-unit.md)
+- **Stopped units** are done too: a [Stop unit if](stop-this-unit.md)
   item whose rules hold, such as _"2 coders gave the same answer to
   `sentiment`"_. With _at least_ 2 and _at most_ 5, easy units get 2
   codings and hard ones up to 5.

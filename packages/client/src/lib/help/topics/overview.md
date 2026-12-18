@@ -36,12 +36,12 @@ A design is a list of **blocks**, in the order coders meet them:
   See [Unit blocks](unit-loops.md).
 
 In a block you add **questions** (see
-[Question types](question-types.md)), **Only for some coders**: items
+[Question types](question-types.md)), **If/else branch**: items
 only some coders get, if a condition holds (see
-[Only for some coders, and conditions](conditions.md)), and in it **End
+[If/else branch, and conditions](conditions.md)), and in it **End
 here** (see [Ending a session](end-items.md)). A whole block can be only
-for some coders too. Above the tree, **URL parameters** say what a link
-carries, and **Display** how the screen looks. Who the coders are (a
+for some coders too. The **Start** row opens **Display**, how the screen
+looks, and for a crowd **URL parameters**, what a link carries. Who the coders are (a
 team who sign in, or a crowd by the link) is the study's: you choose it
 when you make the study.
 

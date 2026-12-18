@@ -14,7 +14,7 @@ shows it too, with how coders join.
 
 Who the coders are is chosen when you make the study, and stays: to
 change it, copy the study (the study's menu in the studies list,
-**Copy…**). **Settings** shows it, under **Coders**. How coders join is
+**Copy…**). **Settings** shows it, on its **Study** tab. How coders join is
 chosen in the setup on **Coders**.
 
 |                              | **A team**                                | **A crowd**                                   |
@@ -92,7 +92,7 @@ A participant id is a label, **never a key**: anyone could type it.
 Opening a link with a participant id that already has
 a session elsewhere shows _"You already started on another device"_, with
 how to continue there, and the study's contact person for someone who
-didn't start it (**Contact person** in **Settings**). Only if they
+didn't start it (**Contact person** in **Settings** › **Access**). Only if they
 can't get back can they start a new, empty session; the results then have two `session_id`s with the same
 `coder`. Often? A link with a participant id may have been shared.
 

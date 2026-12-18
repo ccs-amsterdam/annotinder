@@ -2,7 +2,7 @@ import type { KeyboardEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { useDesignTree } from "./context";
-import { ItemKnot, ItemLabel } from "./ItemLabel";
+import { ItemKnot, ItemLabel, Keyword } from "./ItemLabel";
 import { rowTitle } from "./rowLabels";
 import { useRowMenuEntries } from "./rowMenuEntries";
 import { TreeRow, type Rail } from "./TreeRow";
@@ -44,7 +44,7 @@ function useTreeRowMenu(onLongPress?: () => void) {
 }
 
 /**
- * A branch's else items: their own row, "otherwise", on the branch's line
+ * A branch's else items: their own row, ELSE, on the branch's line
  * (its items before it, the else items after it), with a menu to add inside
  * (not selected or moved itself).
  */
@@ -64,10 +64,10 @@ function ElseRow({ item, rails }: { item: TreeNode; rails: Rail[] }) {
         tree.dropInto === getItemKey(item) && DROP_INTO,
       )}
       actions={
-        editable && <RowMenu label="Actions for otherwise" actions={entries} className={MENU_BUTTON} {...menu} />
+        editable && <RowMenu label="Actions for else" actions={entries} className={MENU_BUTTON} {...menu} />
       }
     >
-      <span className="pl-0.5 text-xs text-muted-foreground italic">otherwise</span>
+      <Keyword>else</Keyword>
     </TreeRow>
   );
 }

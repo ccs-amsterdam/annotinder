@@ -20,7 +20,7 @@ import {
   updateItem,
   type TreePosition,
 } from "../../../design/itemEdit";
-import { childrenOf, ELSE, findItem } from "../../../codebook/tree";
+import { childrenOf, findItem } from "../../../codebook/tree";
 import { carryKeys } from "../../../design/itemShape";
 import { changedKeys, revertItem } from "../../../design/editHistory";
 import type { DesignBackup } from "../../../design/localBackup";
@@ -164,14 +164,6 @@ export function useDesignDraft({
     setNewLoopLayout(layoutKey);
   }
 
-  /** A branch's else items begin: its else part (codebook/tree.ts `ELSE`) with a first item of `type`, selected. */
-  function addElse(branchKey: string, type: ItemType) {
-    const first = createItem(type);
-    const stand = { type: ELSE, _key: generateKey(), children: [first] } as unknown as DesignItem;
-    setItems(ensureKeys(insertAtPosition(items, { into: branchKey }, stand)));
-    setSelected(first._key);
-  }
-
   /** Items (and what is inside them) deleted, after asking. */
   async function remove(requested: string[]): Promise<void> {
     // The Study entry stays
@@ -281,7 +273,6 @@ export function useDesignDraft({
     insertAt,
     newLoopLayout,
     closeNewLoop: () => setNewLoopLayout(null),
-    addElse,
     remove,
     move,
     update,

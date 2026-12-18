@@ -2,7 +2,7 @@ import { decidedByOwnAnswers, stopHolds, type StopItem, type VariableValue } fro
 import { questionsAbove, type LoopStepStop, type Steps } from "../codebook/tree";
 import type { OpenUnit } from "./Position";
 
-// "Stop this unit" items while coding (contracts design/stop.ts). A stop
+// "Stop unit if" items while coding (contracts design/stop.ts). A stop
 // whose rules count only the coder's own answers is checked here; one that
 // counts other coders' answers is checked by the server when the coder
 // passes it (a save point, `StudyManager.checkStop`). A stopped unit's steps

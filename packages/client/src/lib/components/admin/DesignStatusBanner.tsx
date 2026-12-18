@@ -124,7 +124,7 @@ function Banner({
   children: ReactNode;
 }) {
   return (
-    <div role="status" className="flex min-w-0 flex-wrap items-center gap-2">
+    <div role="status" data-tone={tone} className="flex min-w-0 flex-wrap items-center gap-2">
       <span
         className={cn(
           "flex min-w-0 items-center py-1 h-full gap-1.5 rounded-full border px-2.5 text-xs font-medium text-foreground",

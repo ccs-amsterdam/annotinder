@@ -14,7 +14,7 @@ import {
   crowdSession,
 } from "./coderHarness.js";
 
-// "Stop this unit" items (contracts design/stop.ts, runtime/stops.ts).
+// "Stop unit if" items (contracts design/stop.ts, runtime/stops.ts).
 
 const agreed = { type: "stop", reason: "agreed", when: [{ question: "sentiment", agree: 2 }] };
 const detail = { type: "question", name: "detail", variable: { type: "confirm", question: "More?" } };

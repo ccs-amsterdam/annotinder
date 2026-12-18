@@ -177,7 +177,7 @@ export function coder(name: string, linkSecret: string | null = "demo-secret", a
       expect(res.status).toBe(200);
       return ((await res.json()) as { units: CoderUnitResponse[] }).units;
     },
-    /** `stop`: saved at that "Stop this unit" item of the loop (its index among the loop's stop items). */
+    /** `stop`: saved at that "Stop unit if" item of the loop (its index among the loop's stop items). */
     submit: (unitId: number, variables: Record<string, Partial<VariableValue>>, loop?: string, stop?: number) =>
       call("/variables/unit", { method: "POST", body: JSON.stringify({ unitId, loop, variables, stop }) }),
     call,
@@ -296,6 +296,26 @@ export async function deployDrafts(): Promise<DeploymentResponse> {
   });
   expect(res.status, await res.clone().text()).toBe(200);
   return (await res.json()) as DeploymentResponse;
+}
+
+/** Deploys the deployed design version again, with the draft Coders setup (`distribution`) or keeping the deployed one. */
+export async function deploySetup(distribution = true): Promise<DeploymentResponse> {
+  const current = (await (await server.request("/api/study/1/deployment", { headers: adminHeaders })).json()) as {
+    designVersionId: number;
+  };
+  const res = await server.request("/api/study/1/deployment", {
+    method: "PUT",
+    headers: adminHeaders,
+    body: JSON.stringify({ designVersionId: current.designVersionId, distribution }),
+  });
+  expect(res.status, await res.clone().text()).toBe(200);
+  return (await res.json()) as DeploymentResponse;
+}
+
+/** Whether the draft Coders setup differs from the deployed one (`PendingChanges.distribution`). */
+export async function setupPending(): Promise<boolean> {
+  const res = await server.request("/api/study/1/deployment/pending", { headers: adminHeaders });
+  return ((await res.json()) as { distribution: boolean }).distribution;
 }
 
 /** A unit of the draft: its external id and data. */

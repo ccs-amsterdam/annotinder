@@ -73,10 +73,14 @@ editor's item preview shows unsaved changes at once: use it while writing.
 
 The editor only saves: deploy on **Deploy** (the editor's banner links
 there). While changes wait, the menu's **Deploy** button reads **Deploy
-changes**; hovering it lists them, and a red dot says a deploy is
-blocked. It has a
-checkbox for the saved **design** draft and for the draft **units and
-sets**; what you leave out stays a draft. It shows:
+changes**, with a red dot when something must be fixed first.
+
+Only the questions have version numbers (**Questions v3**): the units and
+how coders get units have none, and each deploy has its own number
+(**#5**). The Deploy page first says what changed: the questions, the
+units, how coders get units (the Coders page). Each has a checkbox; deploy
+them all at once, or uncheck what should wait. What you leave out stays a
+draft. For the questions it shows:
 
 - **Warnings** about earlier answers that no longer fit (a removed option,
   a changed type);
@@ -84,9 +88,13 @@ sets**; what you leave out stays a draft. It shows:
 - **What changed?**: a note for the history (prefilled; rewrite it if you
   like).
 
-Below, **Deploys** lists every deploy: what it made live, with its design
-version's note (the **Overview** shows the last five). Once live, **Pause**
-on the same page stops new units for coders until **Resume** (see
+The first deploy has no checkboxes: everything goes at once.
+
+The **History** tab lists every deploy in a table: when, what it changed
+(the questions' version, the units, how coders get units; the first is
+**First deploy**), the questions' note and who deployed it (the
+**Overview** shows the last five). Once live, **Pause** on the Deploy tab
+stops new units for coders until **Resume** (see
 [Coders and progress](coders-and-progress.md)).
 
 The first deploy lets coders start and makes the study's

@@ -13,7 +13,7 @@ import {
   useUpdateStudyMutation,
 } from "../../../admin/queries";
 import { describeVersions } from "../../../design/versions";
-import type { DeploySettings } from "../DeployPanel";
+import type { DeployParts, DeploySettings } from "../DeployPanel";
 
 /**
  * What the Deploy page shows: the deployment, the design version to deploy
@@ -46,7 +46,7 @@ export function useDeployPageData(client: ResearcherApi) {
 type OnDeploy = (
   version: DesignVersion | null,
   note: string,
-  units: boolean,
+  parts: DeployParts,
   settings: DeploySettings,
 ) => Promise<unknown>;
 
@@ -64,7 +64,7 @@ export function useDeployAction(client: ResearcherApi) {
 
   const deployFor =
     (study: StudyResponse, deployment: DeploymentResponse | null): OnDeploy =>
-    async (version, note, units, settings) => {
+    async (version, note, { units, distribution }, settings) => {
       if (settings.reopenMinutes !== undefined && settings.reopenMinutes !== study.reopenMinutes) {
         await updateStudy.mutateAsync({
           id: study.id,
@@ -80,6 +80,7 @@ export function useDeployAction(client: ResearcherApi) {
       const result = await deploy({
         designVersionId: version?.id ?? deployment!.designVersionId,
         units,
+        distribution,
         ...(settings.newUnitsMessage !== undefined ? { newUnitsMessage: settings.newUnitsMessage } : {}),
       });
       setWarnings(result.warnings ?? []);

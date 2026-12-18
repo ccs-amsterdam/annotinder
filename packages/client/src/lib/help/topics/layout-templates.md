@@ -43,7 +43,7 @@ its **Label**, or as **How the unit looks** without one. An empty one says
 _unit not shown_: the questions after it show without the unit. It shows
 the unit for the questions after it, until the next How the unit looks.
 
-- **Several**: add one from a row's menu (**New item**) → **How the unit looks** in the unit
+- **Several**: add one from a row's menu → **How the unit looks** in the unit
   questions, e.g. only the headline for the first question, then the whole
   article.
 - **None**: questions before the first How the unit looks, or in unit
@@ -51,10 +51,10 @@ the unit for the questions after it, until the next How the unit looks.
   e.g. for a short question at the start of every unit (its text can
   still use `$unit.headline`), or for units that are only a series of
   questions.
-- **In Only for some coders**: How the unit looks there applies only when
+- **In If/else branch**: How the unit looks there applies only when
   its items are shown; otherwise what applied before. After it, either may
   apply. E.g. an experiment on how units look: a default first, then
-  **Only for some coders** _if condition is B_ with its own How the unit
+  **If/else branch** _if condition is B_ with its own How the unit
   looks, then the questions for both.
 - **Snippets** belong to How the unit looks (see [Snippets](snippets.md)).
   Question texts, instructions and end messages in the unit blocks can

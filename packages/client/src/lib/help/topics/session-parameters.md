@@ -16,7 +16,7 @@ when the session starts (coders can come back without them) and are in
 
 ## Adding a parameter
 
-Click **URL parameters** above the item tree → **+ URL parameter**:
+Click the tree's **Start** row → **URL parameters** → **+ URL parameter**:
 
 | Setting           | What it is                                                                                         |
 | ----------------- | -------------------------------------------------------------------------------------------------- |
@@ -87,4 +87,4 @@ A value typed into a link isn't random: draw conditions with
 values can set the condition of Random groups instead of the draw (**A URL
 parameter can set the condition**), e.g. when a panel assigns the groups.
 A coder whose link has no value is drawn. A URL parameter can also steer
-the design directly, e.g. a `language` in the condition of **Only for some coders**.
+the design directly, e.g. a `language` in the condition of **If/else branch**.

@@ -418,7 +418,8 @@
    `tee`: a line through with a twig to the item; `end`: the last twig,
    bent; `root`: a line from the row's middle down (where a line begins);
    `node`: a line through, with a knot on it. `--twig-y`: the twig's height
-   (default the row's middle). */
+   (default the row's middle); `--twig-w`: its length (default to the next
+   column). */
 @layer components {
   .tree-rail {
     position: relative;
@@ -427,6 +428,8 @@
     align-self: stretch;
   }
   .tree-rail-pass::before,
+  .tree-rail-loop::before,
+  .tree-rail-start::before,
   .tree-rail-tee::before,
   .tree-rail-node::before,
   .tree-rail-root::before {
@@ -437,15 +440,44 @@
     left: 10px;
     border-left: 1.6px solid var(--twig);
   }
-  .tree-rail-root::before {
+  .tree-rail-root::before,
+  .tree-rail-start::before {
     top: 50%;
+  }
+  /* A unit block's line where its own line forks off (under the repeat knot): on to the next column */
+  .tree-rail-loop::after,
+  .tree-rail-loopend::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    width: 14px;
+    border-top: 1.6px solid var(--twig);
+  }
+  .tree-rail-loopend::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    height: 50%;
+    left: 10px;
+    border-left: 1.6px solid var(--twig);
+  }
+  /* The first item on a unit block's own line: the line from the knot runs on into it (and down) */
+  .tree-rail-start::after,
+  .tree-rail-twig::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 22px;
+    border-top: 1.6px solid var(--twig);
   }
   .tree-rail-tee::after {
     content: "";
     position: absolute;
     top: var(--twig-y, 50%);
     left: 10px;
-    width: 12px;
+    width: var(--twig-w, 12px);
     border-top: 1.6px solid var(--twig);
   }
   .tree-rail-end::before {
@@ -453,7 +485,7 @@
     position: absolute;
     top: 0;
     left: 10px;
-    width: 12px;
+    width: var(--twig-w, 12px);
     height: var(--twig-y, 50%);
     border-bottom: 1.6px solid var(--twig);
     border-left: 1.6px solid var(--twig);

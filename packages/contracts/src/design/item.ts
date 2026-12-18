@@ -19,14 +19,14 @@ const ItemBaseSchema = z.strictObject({
  */
 const BranchLabelSchema = z.string().optional().describe("Shown in the editor, e.g. Screen-out");
 
-/** An empty “Only for some coders” (in a coder block or a unit block). */
-const EMPTY_BRANCH = "“Only for some coders” is empty: add an item to it, or delete it";
+/** An empty “If/else branch” (in a coder block or a unit block). */
+const EMPTY_BRANCH = "“If/else branch” is empty: add an item to it, or delete it";
 
 /** A branch's condition (required): its items are shown only if it holds (else its else items). */
 const BranchConditionSchema = z
   .object(ConditionSchema.shape, {
     error: (iss) =>
-      iss.input === undefined ? "“Only for some coders” needs a condition: who gets its items" : undefined,
+      iss.input === undefined ? "“If/else branch” needs a condition: who gets its items" : undefined,
   })
   .strict()
   .describe("Shown only if this holds: a script over earlier answers ($var), and in a loop $unit");
@@ -184,7 +184,7 @@ export type LayoutItem = z.infer<typeof LayoutItemSchema>;
  * - Question items (can include span, relation, categorical, etc.)
  * - Layout items (how the unit is shown from there on)
  * - End items
- * - Stop items ("Stop this unit", stop.ts: directly in the unit block)
+ * - Stop items ("Stop unit if", stop.ts: directly in the unit block)
  * - Experiments (Random groups per unit: directly in the unit block)
  * - Branches (whose children can only be in-loop items)
  */
@@ -208,7 +208,10 @@ export const InLoopBranchItemSchema: z.ZodType<Extract<InLoopItem, { type: "bran
     label: BranchLabelSchema,
     condition: BranchConditionSchema,
     children: z.array(InLoopItemSchema).min(1, EMPTY_BRANCH),
-    elseChildren: z.array(InLoopItemSchema).min(1).optional().describe("Shown instead when the condition doesn't hold"),
+    elseChildren: z
+      .array(InLoopItemSchema)
+      .optional()
+      .describe("Shown instead when the condition doesn't hold (empty: none yet, shown in the editor)"),
   }),
 );
 
@@ -301,7 +304,10 @@ export const CoderBranchItemSchema: z.ZodType<Extract<CoderItem, { type: "branch
     label: BranchLabelSchema,
     condition: BranchConditionSchema,
     children: z.array(CoderItemSchema).min(1, EMPTY_BRANCH),
-    elseChildren: z.array(CoderItemSchema).min(1).optional().describe("Shown instead when the condition doesn't hold"),
+    elseChildren: z
+      .array(CoderItemSchema)
+      .optional()
+      .describe("Shown instead when the condition doesn't hold (empty: none yet, shown in the editor)"),
   }),
 );
 

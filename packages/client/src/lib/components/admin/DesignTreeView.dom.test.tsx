@@ -55,7 +55,6 @@ function tree({ studyId = 7, items = ITEMS }: { studyId?: number; items?: TopLev
         selected={null}
         onSelect={() => {}}
         onAdd={onAdd}
-        onAddElse={() => {}}
         onDelete={(keys) => {
           onDelete(keys.map(name));
           setItems(deleteItems(now, keys));
@@ -98,7 +97,7 @@ const key = (title: string) =>
       _key: string;
     }
   )._key;
-/** The entries of a row's menu, under their group's heading ("Move › Up"; submenus by their place). */
+/** The entries of a row's menu, under their group's heading ("Move › Up"; an item type by its label, without its ↑ button). */
 function entries(title: string) {
   menu(title);
   let group = "";
@@ -106,26 +105,25 @@ function entries(title: string) {
   for (const child of screen.getByRole("menu").children) {
     const role = child.getAttribute("role");
     if (role === "separator") group = "";
-    else if (role === "menuitem") found.push(group + child.textContent);
-    else {
-      // A line of inline actions (after its group's name), or a group's heading
+    else if (role === "menuitem") {
+      const label = child.querySelector("span > span:first-child")?.textContent ?? child.textContent;
+      found.push(group + label);
+    } else {
+      // An action with its ↑ button, a line of inline actions (after its group's name), or a group's heading
       const inline = [...child.querySelectorAll("[role=menuitem]")];
-      if (inline.length === 0) group = `${child.textContent} › `;
-      else found.push(...inline.map((item) => `${child.textContent} › ${item.getAttribute("aria-label")}`));
+      const heading = child.querySelector("span")?.textContent ?? child.textContent;
+      if (child.firstElementChild?.getAttribute("role") === "menuitem") found.push(group + inline[0]!.textContent);
+      else if (inline.length === 0) group = `${heading} › `;
+      else {
+        group = `${heading} › `;
+        found.push(...inline.map((item) => `${heading} › ${item.getAttribute("aria-label")}`));
+      }
     }
   }
   return found;
 }
-/** A place's submenu of a row's menu: the item types to add there. */
-function submenu(title: string, group: string, place: string) {
-  expect(entries(title)).toContain(`${group} › ${place}`);
-  const trigger = within(screen.getByRole("menu")).getByRole("menuitem", { name: place });
-  fireEvent.keyDown(trigger, { key: "ArrowRight" });
-  return within(screen.getByRole("menu", { name: place }));
-}
-/** Adds an item of a type (its label) at a place of a row's menu. */
-const add = (title: string, group: string, place: string, type: RegExp) =>
-  fireEvent.click(submenu(title, group, place).getByRole("menuitem", { name: type }));
+/** Adds an item of a type (its label) from a row's menu, where its menu adds now. */
+const addFrom = (title: string, type: RegExp) => fireEvent.click(menu(title).getByRole("menuitem", { name: type }));
 
 describe("the design tree's blocks", () => {
   it("open folded, each with its summary", () => {
@@ -166,30 +164,43 @@ describe("the design tree's blocks", () => {
     set.mockRestore();
   });
 
-  it("are created from the Start row: at the end, and from its menu at the start", () => {
+  it("are created from the Start row's menu: its kinds right there, added after the last block", () => {
     const { onAdd } = tree();
-    fireEvent.click(screen.getByRole("button", { name: /^Create block/ }));
-    fireEvent.click(screen.getByRole("button", { name: /^Unit block/ }));
+    expect(entries("Start")).toEqual(["Add inside › Coder block", "Add inside › Unit block"]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    addFrom("Start", /^Unit block/);
     expect(onAdd).toHaveBeenLastCalledWith({ into: null }, "unit_loop");
-    add("Start", "New block", "At the start", /^Coder block/);
-    expect(onAdd).toHaveBeenLastCalledWith({ before: key("Intro") }, "coder_block");
   });
 
-  it("have a menu: move, an item inside, a block above or below, delete", () => {
+  it("without any: what the two kinds are, and how to add one yourself (no shortcut)", () => {
+    const { onAdd } = tree({ items: ensureKeys([{ type: "session" }] as TopLevelItem[]) });
+    const empty = within(screen.getByRole("region", { name: "Start designing" }));
+    expect(empty.getAllByText(/Coder block/).length).toBeGreaterThan(0);
+    expect(empty.getAllByText(/Unit block/).length).toBeGreaterThan(0);
+    // No button that adds a block for them
+    expect(empty.queryAllByRole("button")).toEqual([]);
+    // The way it describes works: with no blocks, the Start menu has the kinds directly
+    addFrom("Start", /^Unit block/);
+    expect(onAdd).toHaveBeenLastCalledWith({ into: null }, "unit_loop");
+  });
+
+  it("have a menu: move, the items to add inside, a block below (or above), apart; delete", () => {
     const { onAdd, names } = tree();
     expect(entries("Intro")).toEqual([
       "Move › Move up",
       "Move › Move down",
-      "New item › Inside",
-      "New block › Above",
-      "New block › Below",
+      "Add inside › Survey question",
+      "Add inside › Random groups",
+      "Add inside › If/else branch",
+      "New block below › Coder block",
+      "New block below › Unit block",
       "Delete…",
     ]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    add("News", "New block", "Below", /^Coder block/);
+    addFrom("News", /^Coder block$/);
     expect(onAdd).toHaveBeenLastCalledWith({ after: key("News") }, "coder_block");
     // Inside: at the end of the block
-    add("Intro", "New item", "Inside", /^Survey question/);
+    addFrom("Intro", /^Survey question/);
     expect(onAdd).toHaveBeenLastCalledWith({ into: key("Intro") }, "question");
     pick("Intro", "Move down");
     expect(names()).toEqual(["News", "topic", "Intro", "age", "consent", "framing", "Outro", "done"]);
@@ -197,14 +208,15 @@ describe("the design tree's blocks", () => {
 });
 
 describe("the design tree's items", () => {
-  it("have a menu: move, an item above or below, delete (no Move…)", () => {
+  it("have a menu: move, the items to add below (or above), delete", () => {
     tree();
     openAll();
     expect(entries("consent")).toEqual([
       "Move › Move up",
       "Move › Move down",
-      "New item › Above",
-      "New item › Below",
+      "Add below › Survey question",
+      "Add below › Random groups",
+      "Add below › If/else branch",
       "Delete…",
     ]);
   });
@@ -212,14 +224,20 @@ describe("the design tree's items", () => {
   it("add only what fits there", () => {
     const { onAdd } = tree();
     openAll();
-    const types = submenu("age", "New item", "Below")
-      .getAllByRole("menuitem")
-      .map((b) => b.textContent ?? "");
-    expect(types.some((t) => t.startsWith("Random groups"))).toBe(true);
-    expect(types.some((t) => t.startsWith("How the unit looks"))).toBe(false);
-    expect(types.some((t) => t.startsWith("Unit block"))).toBe(false);
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Random groups/ }));
+    const types = entries("age");
+    expect(types).toContain("Add below › Random groups");
+    expect(types.some((t) => t.includes("How the unit looks") || t.includes("Unit block"))).toBe(false);
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Random groups$/ }));
     expect(onAdd).toHaveBeenLastCalledWith({ after: key("age") }, "experiment");
+  });
+
+  it("add above instead, by a type's ↑ button", () => {
+    const { onAdd } = tree();
+    openAll();
+    fireEvent.click(menu("age").getByRole("menuitem", { name: /^Survey question above/ }));
+    expect(onAdd).toHaveBeenLastCalledWith({ before: key("age") }, "question");
+    fireEvent.click(menu("Intro").getByRole("menuitem", { name: /^Unit block above/ }));
+    expect(onAdd).toHaveBeenLastCalledWith({ before: key("Intro") }, "unit_loop");
   });
 
   it("move up and down at their own level, from their menu", () => {
@@ -283,7 +301,22 @@ describe("the design tree's items", () => {
     expect(screen.queryByText(/selected$/)).toBeNull();
   });
 
-  it("a branch adds inside (before its else items); its otherwise row, at the branch's line, adds to the else items", () => {
+  it("a branch's empty else part (begun in its form) shows, to add items to", () => {
+    const branch = { type: "branch", label: "Fans", condition: { script: "true" }, children: [question("a")], elseChildren: [] };
+    const items = ensureKeys([
+      { type: "session" },
+      { type: "coder_block", label: "Intro", children: [branch] },
+    ] as unknown as TopLevelItem[]);
+    const { onAdd } = tree({ items });
+    open("Intro");
+    const fans = flattenTree(items).find((i) => (i as { label?: string }).label === "Fans")!;
+    const otherwise = (fans as unknown as { children: { type: string; _key: string }[] }).children.find(isElse)!;
+    expect(screen.getByText("else")).toBeTruthy();
+    addFrom("else", /^Survey question/);
+    expect(onAdd).toHaveBeenLastCalledWith({ into: otherwise._key }, "question");
+  });
+
+  it("a branch adds inside (before its else items); its else row, at the branch's line, adds to the else items", () => {
     const branch = {
       type: "branch",
       label: "Fans",
@@ -299,22 +332,19 @@ describe("the design tree's items", () => {
     open("Intro");
     const fans = flattenTree(items).find((i) => (i as { label?: string }).label === "Fans")!;
     const otherwise = (fans as unknown as { children: { type: string; _key: string }[] }).children.find(isElse)!;
-    // Its else items begun: no Otherwise in its menu
-    expect(entries("Fans")).toEqual([
-      "Move › Move up",
-      "Move › Move down",
-      "New item › Above",
-      "New item › Inside",
-      "Delete…",
-    ]);
+    // Inside (End here only there), and below it
+    const fansMenu = entries("Fans");
+    expect(fansMenu).toContain("Add inside › End here");
+    expect(fansMenu).toContain("Add below › Survey question");
+    expect(fansMenu).not.toContain("Add below › End here");
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    add("Fans", "New item", "Inside", /^Survey question/);
+    fireEvent.click(menu("Fans").getAllByRole("menuitem", { name: /^Survey question/ })[0]!);
     expect(onAdd).toHaveBeenLastCalledWith({ before: otherwise._key }, "question");
-    add("otherwise", "New item", "Inside", /^Survey question/);
+    addFrom("else", /^Survey question/);
     expect(onAdd).toHaveBeenLastCalledWith({ into: otherwise._key }, "question");
     // One level out from the items around it
     const rails = (el: Element) => el.querySelectorAll(":scope > .tree-rail").length;
-    const otherwiseRow = screen.getByText("otherwise").closest(".group")!;
+    const otherwiseRow = screen.getByText("else").closest(".group")!;
     expect(rails(otherwiseRow)).toBe(rails(row("a")) - 1);
     expect(rails(row("b"))).toBe(rails(row("a")));
   });

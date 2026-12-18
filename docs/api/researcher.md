@@ -95,7 +95,7 @@ study the user has a role in.
 | `studies:read` | reading studies: list, overview, designs, unit fields, unit ids (`GET /units`: no data), sets, deployment, its status and pending changes, examples; coders by coder id and pseudo-ID, their sessions (their coder-level answers and `$session` values only with `results:read`); results metadata: agreement, progress per coder and per unit (`results/units`, `results/coders`), counts of answers per option (open values only with `results:read` too) |
 | `studies:create` | creating studies: [createStudy](#createstudy), from an example, a recipe (deploying it at once needs `studies:deploy` too) or an export (its deployment comes paused without `studies:deploy`) |
 | `studies:write` | saving designs, adding units and sets, adding coders and changing their pseudo-IDs, study settings |
-| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls`, a crowd's participant id (`participantParam`) and a team's self sign-up (`selfSignUp`; [updateStudy](#updatestudy)) |
+| `studies:deploy` | deploying, pausing and resuming ([putDeployment](#putdeployment)); setting a study's `redirectUrls` ([updateStudy](#updatestudy); they apply at once). The Coders setup (`participantParam`, `selfSignUp`, `maxCoders`) is a draft: `studies:write` sets it, deploying applies it |
 | `units:read` | unit content (texts, fields) wherever it appears: units with their data (`units/page`, `units/:id`), sets made from it (`sets/:group/from-column`, `sets/:group/divide`, with `studies:write` too), unit versions, previews, a unit with its answers (`results/units/:unitId`, with `results:read` too), the units' data in the results export |
 | `results:read` | the answers themselves: annotations, devices, links, the deletion log, counts of open values, the results export (its `units.jsonl` with `data` only with `units:read` too; else the ids and hashes, to join the answers); writes there need `studies:write` too |
 | `coders:details` | with `results:read` (a key with it and without `results:read` is a 400): coders' personal data, their names, email addresses and participant ids (`listCoders?details=true`, the results export with them, sessions' email addresses, the deletion log's participant ids and its search); with `studies:write`, changing the name or email address of a coder who signs in ([updateCoder](#updatecoder)), naming coders by their address in a coder set ([importAssignments](#importassignments), [putSetGroupFromColumn](#putsetgroupfromcolumn)), and refusals that name another coder's name, address or participant id. Through OAuth only for an API key (resource `<public URL>/api`), when the application asks for it with `results:read` and the researcher ticks it; never for an MCP key (through `/api/mcp` no key sees them) |
@@ -588,8 +588,12 @@ the study has (403 `step_up_required`, `second_factor_required` or
 
 Who the coders are (`kind`) is fixed when the study is made: a `kind` in
 the body is refused (400); [copyStudy](#copystudy) makes a study of the
-other kind. These settings go with it (`docs/architecture.md` §6.1), and
-apply when saved:
+other kind. These settings go with it (`docs/architecture.md` §6.1).
+`maxCoders`, `selfSignUp` and `participantParam` are the Coders setup,
+with the distribution: drafts, which a deploy applies
+([putDeployment](#putdeployment) `distribution`; the deployed ones are
+the deployment's `setup`). Before the first deploy the draft `maxCoders`
+counts for adding coders. The others apply when saved:
 
 - `maxCoders`: the most coders the study takes (null: no maximum), every
   coder: past it, adding coders gets 403 `limit_reached`, and the link
@@ -597,15 +601,15 @@ apply when saved:
 - `selfSignUp` (`{ emailDomain }`, or null: off, the default), a team's only (400 for a
   crowd): anyone signed in with a verified address can join on the link
   as a new coder (`joinedBy: signed_up`); with `emailDomain` (`uni.nl`,
-  `*.uni.nl`), only addresses there (`docs/coder-identity.md` §5). It
-  needs `studies:deploy` for an API key.
+  `*.uni.nl`), only addresses there (`docs/coder-identity.md` §5). A
+  draft, like the rest of the Coders setup: deploying applies it.
 - `participantParam` (`{ param, pattern?, personalData? }`), a crowd's only (400 for a
   team): individual links, each with a participant id in that URL
   parameter (a link without it doesn't work); null: a single link, and
   everyone who opens it is a new coder. A participant id is pseudonymous
   and a new coder's pseudo-ID; with `personalData: true` it is personal
-  data, and new coders get a random pseudo-ID. It needs `studies:deploy`
-  for an API key.
+  data, and new coders get a random pseudo-ID. A draft: deploying
+  applies it.
 - `groupBalance` (`each` or `combinations`, default `each`): how a crowd's
   coders are balanced over its group sets, each group set on its own or
   the combinations of groups.
@@ -842,10 +846,10 @@ deploying and previewing require. Versions also have `updated`,
 `updatedBy` (the email of who saved last) and `revision`.
 
 **The design format.** A design version has a `formatVersion` (contracts
-`DESIGN_FORMAT_VERSION`, 13): what a write sends may say which format its
+`DESIGN_FORMAT_VERSION`, 14): what a write sends may say which format its
 design is in (left out: the current one; a newer one is refused).
-AnnoTinder 0.9 writes format 1, 0.10 format 2 and 0.11 format 13; formats
-3 to 12 come from development builds of 0.11. A design
+AnnoTinder 0.9 writes format 1, 0.10 format 2 and 0.11 format 14; formats
+3 to 13 come from development builds of 0.11. A design
 of format 1 (AnnoTinder 0.9: design files, recipes, scripts) is converted
 first (`contracts/src/design/upgrade.ts`), as the database migration
 converted stored designs (where coders the researchers named kept their id, the name):
@@ -909,7 +913,13 @@ experiment's stratify `session.<name>` becomes `<name>`; a URL parameter
 whose name is also an item's (in any capitals) gets `_param` after its
 name, keeping its key in links (`param`). For stored studies the data
 step `0017_url_param_variables` moves the sessions' values to the new
-name, and the return links read `$var.<name>.value`.
+name, and the return links read `$var.<name>.value`. A design of format 13
+is converted too: an end item directly in a block with a condition is put
+in a branch with that condition (an end item goes only in a branch now),
+and a stop item gets the scope it had by default, `{ "for": "everyone",
+"blocks": "this" }` (the defaults are now the coder's group and every unit
+block). Format 14 also lets a branch's `elseChildren` be empty: an
+otherwise part with no items yet, shown in the editor.
 
 **Stop items.** A unit loop's `children` can hold `stop` items (directly,
 not in a branch): `{ type: "stop", reason, when, scope? }`. `reason` (up
@@ -1193,7 +1203,7 @@ crowd alike. A crowd takes part by it; a team's coders open it and sign
 in with their email address. A **retired** link (`retiredAt`) takes no new coders (403
 `link_inactive`); coders who started keep working. A study whose links are
 all retired gets a new one at its next deploy. A link has no settings of
-its own (the study's `maxCoders` caps its coders, [updateStudy](#updatestudy)).
+its own (the study's `maxCoders` as deployed caps its coders, [updateStudy](#updatestudy)).
 
 ### listLinks
 
@@ -1307,7 +1317,7 @@ coders come by the link). Makes coders who sign in
 (`joinedBy: invited`), each with a random id and a pseudo-ID. They get
 units as the study's distribution says. Within the owner's limits on
 coders (`codersPerStudy`, `signInCodersPerStudy`) and the study's
-`maxCoders` (403 `limit_reached`). The email
+`maxCoders` as deployed (the draft's before the first deploy; 403 `limit_reached`). The email
 address is required; a name is optional (1 to 64 characters, without
 spaces at its ends, control characters, `;` or `#`, 400 otherwise; not
 unique), and else taken from the coder's login at their first sign-in.
@@ -1561,14 +1571,20 @@ Implementation: [`researcher/deployment*.ts`](../../packages/server/src/research
 ### getDeployment
 
 `GET /study/:studyId/deployment` → `DeploymentResponseSchema | null`: the live
-design version id, `active`, `version`; null if never deployed.
+design version id, `active`, `version`, and `setup`, the Coders setup
+coders and links get (`maxCoders`, `participantParam`, `selfSignUp`; the
+study's are the drafts); null if never deployed.
 
 ### putDeployment
 
 `PUT /study/:studyId/deployment` → `DeploymentResponseSchema`. Deploy a
 design version, with the draft units and sets if `units: true`
 (default false: the deployed ones stay, so a new design version or a pause deploys
-no units by accident; the first deploy always takes the draft's),
+no units by accident; the first deploy always takes the draft's), with
+the draft Coders setup unless `distribution: false` (default true; the
+distribution, `maxCoders`, `participantParam` and `selfSignUp`; false:
+the deployed one stays, the draft waits for a later deploy, as when
+pausing or resuming; the first deploy always takes the draft's),
 or pause/resume with `active`. `newUnitsMessage`: what returning coders
 who got new units are told, once (`{n}`: how many; null: nothing; left
 out: unchanged, the first deploy: "{n} new units were added for you.";
@@ -1582,8 +1598,9 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
    `field_type_unfit`, for a field whose type doesn't fit its use:
    options from a list, spans in text, `::image` and the like in that
    kind or text), and
-   check the draft distribution against the study's kind
-   (`distribution_invalid`), and the design against the role columns
+   check the distribution it deploys against the study's kind
+   (`distribution_invalid`), the design against the participant id it
+   deploys, and the design against the role columns
    (`no_coder_set` for a set per coder without sets,
    and warn of `coders_without_account`, a team's coders without a login,
    `groups_unknown` for a design that reads coders' groups in group sets
@@ -1595,8 +1612,10 @@ out: unchanged, the first deploy: "{n} new units were added for you.";
 2. with `units`: new versions of the units the draft changed (versions
    they replace that no answer points to are deleted), and the draft's
    sets become the deployed ones;
-3. store it with the draft distribution (`deployments.distribution`), bump
-   `version` if the design version, the units or the distribution changed (pausing
+3. store it with the draft Coders setup, or the deployed one with
+   `distribution: false` (`deployments.distribution`, `max_coders`,
+   `participant_param`, `self_sign_up`), bump
+   `version` if the design version, the units or the Coders setup changed (pausing
    and resuming don't: coders don't reload), record the version with what
    it changed ([listDeploymentVersions](#listdeploymentversions)), and make
    the design version immutable;
@@ -1641,8 +1660,8 @@ transaction, with the study's units locked, and refused or deployed by
 that plan. `confirm`: the `token` of a dry run
 ([checkDeployment](#checkdeployment)) with the same body: the deploy
 happens only if its plan is still the same (the design version and its
-revision, the draft units and sets when they are deployed, the draft
-distribution, the options,
+revision, the draft units and sets when they are deployed, the
+Coders setup it deploys, the options,
 the reopen time and the issues) and the token hasn't
 expired (15 minutes); otherwise 409 `deploy_changed` with the new plan as
 `plan`. Through MCP a token is required
@@ -1658,7 +1677,9 @@ scope `studies:read`) → `DeploymentPlanSchema`: what
 it. `errors` and `warnings` as deploy issues;
 `firstDeploy`: whether it is the study's first deploy;
 `changes`: whether the design version changes, the units (null:
-kept), and whether the distribution changes; `reopenMinutes` and `newUnitsMessage` in effect; `token`: confirms
+kept), and whether the Coders setup changes (`distribution`: which units
+coders get, who can join, the participant id, the most coders; never
+with `distribution: false` after the first deploy); `reopenMinutes` and `newUnitsMessage` in effect; `token`: confirms
 deploying exactly this (`confirm`), null when there are errors. Nothing is
 written; a study without errors is not refused here.
 
@@ -1669,15 +1690,16 @@ deploying the drafts would change: `units` (`added`, `changed`, `removed`,
 `restored`: removed units back in the study, and whether the `sets`
 differ; all added before the first deploy),
 `designVersionId`, the latest design version if it isn't the deployed one,
-and `distribution`, whether the draft distribution differs from the
-deployed one.
+and `distribution`, whether the draft Coders setup (the distribution,
+`maxCoders`, `participantParam`, `selfSignUp`) differs from the deployed
+one.
 
 ### listDeploymentVersions
 
 `GET /study/:studyId/deployment/versions` → `DeploymentVersionSchema[]`,
 newest first: each deployed version with its design version and what it changed
 (`changes.design`, `changes.units`: null when the units stayed,
-`changes.distribution`), and the
+`changes.distribution`: the Coders setup), and the
 client it ran on (`client: { release, commit }`; null for deployments
 before this was recorded), who deployed it (`deployedBy`: their email
 address; `deployedVia`: `web`, `key` or `mcp`; `keyName`: the

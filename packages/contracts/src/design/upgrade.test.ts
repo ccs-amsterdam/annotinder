@@ -200,7 +200,13 @@ describe("format 1 designs", () => {
         },
       ]),
       loop({ part: "pre", practice: "spread" }, "loop_1", [
-        { type: "stop", reason: "agreed", when: [{ question: "q", agree: 2 }] },
+        // With the defaults of then spelled out (format 14)
+        {
+          type: "stop",
+          reason: "agreed",
+          when: [{ question: "q", agree: 2 }],
+          scope: { for: "everyone", blocks: "this" },
+        },
       ]),
       loop({ practice: "spread" }, "loop_2"),
     ]);
@@ -423,7 +429,7 @@ describe("format 1 designs", () => {
           },
         ],
       };
-      expect(upgradeDesign(design, 9).items).toEqual([
+      expect(upgradeDesign(design, 9, 10).items).toEqual([
         { type: "unit_loop", id: "loop_1", children: [stop({ blocks: "all", for: "group" }), stop(), stop()] },
       ]);
     });
@@ -536,5 +542,34 @@ describe("format 1 designs", () => {
         },
       ]);
     });
+  });
+});
+
+describe("format 13 to 14", () => {
+  it("an end directly in a block with a condition is in a branch with it; a stop item keeps its old defaults", () => {
+    const end = { type: "end", name: "out", outcome: "screenout" };
+    const condition = { script: "$var.age.value < 18" };
+    const stop = (scope?: object) => ({ type: "stop", reason: "done", when: [], ...(scope ? { scope } : {}) });
+    const design = {
+      items: [
+        { type: "coder_block", condition, children: [end] },
+        { type: "coder_block", children: [end] },
+        { type: "unit_loop", id: "loop_1", children: [stop(), stop({ for: "me" }), stop({ for: "group", blocks: "all" })] },
+      ],
+    };
+    expect(upgradeDesign(design, 13, 14).items).toEqual([
+      { type: "coder_block", condition, children: [{ type: "branch", condition, children: [end] }] },
+      // Without a condition it stays: a design issue
+      { type: "coder_block", children: [end] },
+      {
+        type: "unit_loop",
+        id: "loop_1",
+        children: [
+          stop({ for: "everyone", blocks: "this" }),
+          stop({ for: "me" }),
+          stop({ for: "group", blocks: "all" }),
+        ],
+      },
+    ]);
   });
 });

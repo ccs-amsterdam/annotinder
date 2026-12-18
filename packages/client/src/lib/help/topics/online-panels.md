@@ -27,7 +27,7 @@ expect them back when done.
    under **How do coders take part?**, choose **Individual links with a
    participant id**, and type the panel's name for it under **URL
    parameter** (`PROLIFIC_PID`); optionally a **Pattern** such as
-   `[0-9a-f]{24}`. Click **Save**. In **Settings**, choose the **Contact
+   `[0-9a-f]{24}`. Click **Save**. In **Settings** › **Access**, choose the **Contact
    person** that participants who need you see.
 2. Deploy. The link at the top of **Coders** ends in
    `PROLIFIC_PID=<participant id>`.
@@ -72,9 +72,9 @@ Unit block                10 news articles
 At the end                complete → panel's completion link
 ```
 
-In each **End here** (and **At the end**), **Then send coders to** → _A panel's return link_, with a
+In each **End here** (and the tree's **End**), **Then send coders to** → _A panel's return link_, with a
 name (e.g. `panel_complete`). Put the actual links in the study's
-**Settings** under **Panel return links**: they apply at once, without
+**Settings** › **Coder sessions** under **Panel return links**: they apply at once, without
 deploying, and each run fills in its own. (A fixed link can go in the end
 item: _This URL_.) References are URL-encoded:
 
@@ -83,7 +83,7 @@ https://panel.example/complete?id=$session.participant_id&study=$session.study
 https://app.prolific.com/submissions/complete?cc=C1A2B3C4
 ```
 
-> Give **At the end** the completion link, or finishing coders see
+> Give **End** the completion link, or finishing coders see
 > AnnoTinder's own closing screen and aren't sent back.
 
 The outcome is in the `ended` column of `sessions.csv`, to check against the
@@ -119,7 +119,7 @@ another one (the old one stops working); **Turn off** ends it.
 ## Experimental conditions
 
 Add [Random groups](random-condition.md) and show different material
-with [conditions](conditions.md) on **Only for some coders** or unit
+with [conditions](conditions.md) on **If/else branch** or unit
 questions, or
 `::: if`. See
 [Experimental conditions](experimental-conditions.md).

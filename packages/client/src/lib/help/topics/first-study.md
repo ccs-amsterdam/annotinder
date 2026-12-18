@@ -46,21 +46,21 @@ More: [Uploading units](uploading-units.md).
 Open **Questions**. Left: the design as a tree of blocks. Right: the
 form of what you select.
 
-1. Click **Create block** (on the **Start** row) → **Unit block**. A
+1. Open the **Start** row's menu (**⋯**, or right-click it) → **Unit block**. A
    unit block asks its questions for every unit. Select it and give it a **Label**, e.g.
    _News articles_.
 2. Open the block's menu (**⋯** at the end of its row, or right-click
-   it): **New item** → **Inside** → **Annotation question**.
+   it): under **Add inside**, **Annotation question**.
 3. **Item Name**: `topic` (its column in the results). Choose the answer
    type **Categories**. **Question**: _What is this article mainly
    about?_ **Options**: _Politics_, _Disasters_, _Sports_.
-4. In the menu of `topic`: **New item** → **Below** → **Annotation
+4. In the menu of `topic`: under **Add below**, **Annotation
    question**. Name it `tone`, choose **Ordered options**, ask _How positive is the
    article?_ with _Negative_, _Neutral_, _Positive_ (stored as 1, 2, 3).
 
 Survey questions, asked once per coder, such as consent or background
-questions, go in a coder block before or after the unit block (**Create
-block** → **Coder block**, then in its menu **New item** → **Inside** →
+questions, go in a coder block before or after the unit block (the **Start** row's
+menu → **Coder block**, then in its menu **Add inside** →
 **Survey question**).
 
 More: [The design editor](design-editor.md), [Questions](questions.md),

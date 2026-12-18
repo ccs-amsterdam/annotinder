@@ -32,21 +32,21 @@ describe("the tree's blocks and branches", () => {
     block("C2", branch("B2", question("c"))),
   );
 
-  it("offers blocks at the top level, and items in them", () => {
+  it("offers blocks at the top level, and items in them; End here only in a branch", () => {
     expect(insertableTypesAt(design, { into: null })).toEqual(["coder_block", "unit_loop"]);
     expect(insertableTypesAt(design, { after: "L1" })).toEqual(["coder_block", "unit_loop"]);
     expect(insertableTypesAt(design, { before: "C1" })).toEqual(["coder_block", "unit_loop"]);
-    expect(insertableTypesAt(design, { before: "B1" })).toEqual(["question", "experiment", "branch", "end"]);
-    expect(insertableTypesAt(design, { into: "C2" })).toEqual(["question", "experiment", "branch", "end"]);
+    expect(insertableTypesAt(design, { before: "B1" })).toEqual(["question", "experiment", "branch"]);
+    expect(insertableTypesAt(design, { into: "C2" })).toEqual(["question", "experiment", "branch"]);
     expect(insertableTypesAt(design, { after: "a" })).toEqual(["question", "experiment", "branch", "end"]);
     expect(insertableTypesAt(design, { into: "B2" })).toEqual(["question", "experiment", "branch", "end"]);
     expect(insertableTypesAt(design, { into: "L1" })).toEqual([
       "question",
       "layout",
       "branch",
-      "end",
       "stop",
       "experiment",
     ]);
+    expect(insertableTypesAt(design, { after: "L1_q" })).toEqual(["question", "layout", "branch", "stop", "experiment"]);
   });
 });

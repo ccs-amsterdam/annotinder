@@ -181,7 +181,7 @@ export async function createStudyFromRecipe(tx: Db, recipe: Recipe, options: Rec
     await putDeployment(
       tx,
       study.id,
-      { designVersionId, active: true, units: true },
+      { designVersionId, active: true, units: true, distribution: true },
       // Its creator; how isn't known here
       { userId: options.ownerId, via: null, keyId: null },
     );

@@ -6,6 +6,7 @@ import type { DesignItem, SessionItem, StudyKind } from "@annotinder/contracts";
 import { SessionHeader } from "./designEditor/SessionHeader";
 import type { DesignDraft } from "./designEditor/useDesignDraft";
 import { ItemForm } from "./ItemForm";
+import { setSessionTab } from "./session/sessionTab";
 
 // The editor's forms, clicked as a researcher does: a setting that is turned
 // off or emptied is gone from the item (not kept as "" or false), so a saved
@@ -140,20 +141,29 @@ describe("the Study entry", () => {
     expect(session().public).toEqual({ title: "Headlines" });
   });
 
-  it("removing the last URL parameter removes the URL parameters", () => {
-    const { select } = header({ type: "session", urlParams: [{ name: "wave" }] } as SessionItem);
-    // The header's button opens the Study entry's form on its URL parameters
-    fireEvent.click(screen.getByText("URL parameters"));
-    expect(select).toHaveBeenCalledWith("study");
+  it("a crowd's Start has a tab for the display and one for the URL parameters; a team's only the display", () => {
+    edited({ type: "session" } as DesignItem, false, "crowd");
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Display", "URL parameters"]);
+    fireEvent.click(screen.getByRole("tab", { name: "URL parameters" }));
+    expect(screen.getByRole("button", { name: "URL parameter" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Display" }));
     cleanup();
-    const { item } = edited({ type: "session", urlParams: [{ name: "wave" }] } as DesignItem);
+    edited({ type: "session" } as DesignItem, false, "team");
+    expect(screen.queryByRole("tablist")).toBeNull();
+  });
+
+  it("removing the last URL parameter removes the URL parameters", () => {
+    setSessionTab("urlParams");
+    const { item } = edited({ type: "session", urlParams: [{ name: "wave" }] } as DesignItem, false, "crowd");
     fireEvent.click(screen.getByLabelText("Remove wave"));
     expect(item()).toEqual({ type: "session" });
     fireEvent.click(screen.getByText("URL parameter"));
     expect(item().urlParams).toEqual([{ name: "param_1" }]);
+    setSessionTab("display");
   });
 
   it("in a crowd, a URL parameter can be a coder detail, personal data or not", () => {
+    setSessionTab("urlParams");
     const { item } = edited({ type: "session", urlParams: [{ name: "age" }] } as DesignItem, false, "crowd");
     type(screen.getByLabelText("Use"), "detail");
     expect(item().urlParams).toEqual([{ name: "age", coderDetail: { personalData: true } }]);
@@ -161,5 +171,6 @@ describe("the Study entry", () => {
     expect(item().urlParams).toEqual([{ name: "age", coderDetail: { personalData: false } }]);
     type(screen.getByLabelText("Use"), "design");
     expect(item().urlParams).toEqual([{ name: "age" }]);
+    setSessionTab("display");
   });
 });

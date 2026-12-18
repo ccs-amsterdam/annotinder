@@ -379,3 +379,18 @@ describe("naming coders by their address", () => {
     expect((await claimLinkAs(detailed)).status).toBe(200);
   });
 });
+
+describe("the Coders setup through a key", () => {
+  it("is a draft: studies:write sets the participant id and self sign-up; the live return links need studies:deploy", async () => {
+    const jane = await researcher(db, "jane@uni.nl");
+    const crowd = await createStudy(app, jane, "Crowd");
+    const team = await createStudy(app, jane, "Team", { kind: "team" });
+    const writer = bearer((await apiKey("jane@uni.nl", ["studies:read", "studies:write"])).key);
+    const put = (id: number, body: object) => app.request(`/api/study/${id}`, json(writer, "PUT", body));
+    expect((await put(crowd, { name: "Crowd", participantParam: { param: "pid" } })).status).toBe(200);
+    expect((await put(team, { name: "Team", selfSignUp: { emailDomain: null } })).status).toBe(200);
+    const links = await put(crowd, { name: "Crowd", redirectUrls: { done: "https://panel.example/done" } });
+    expect(links.status).toBe(403);
+    expect(await links.json()).toMatchObject({ code: "insufficient_scope" });
+  });
+});

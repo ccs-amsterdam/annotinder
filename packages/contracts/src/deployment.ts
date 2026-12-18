@@ -3,6 +3,8 @@ import { ClientVersionSchema } from "./version.js";
 import { IdSchema } from "./common.js";
 import { DeployIssueSchema } from "./deployIssues.js";
 import { ViaSchema } from "./logs.js";
+import { ParticipantParamSchema } from "./design/session.js";
+import { SelfSignUpSchema } from "./study.js";
 
 // Deploying a study (researcher API): which design version coders get, its status,
 // and previews. The coder side is the coder API (endpoints/coder.ts).
@@ -22,7 +24,26 @@ export const UnitChangesSchema = z.object({
 });
 export type UnitChanges = z.infer<typeof UnitChangesSchema>;
 
-/** What a deployed version changed: the design version, the units (null: kept), and which units coders get (contracts distribution.ts). */
+/**
+ * The Coders page's setup besides which units coders get (the
+ * distribution, contracts distribution.ts): the most coders, a crowd's
+ * participant id, a team's self sign-up. The study's (`StudyResponse`) is
+ * the draft; deploying applies it, with the distribution
+ * (`DeploymentWrite.distribution`), as the deployment's
+ * (`DeploymentResponse.setup`).
+ */
+export const CodersSetupSchema = z.object({
+  maxCoders: z.number().int().nullable(),
+  participantParam: ParticipantParamSchema.nullable(),
+  selfSignUp: SelfSignUpSchema.nullable(),
+});
+export type CodersSetup = z.infer<typeof CodersSetupSchema>;
+
+/**
+ * What a deployed version changed: the design version, the units (null:
+ * kept), and the Coders setup (`distribution`: which units coders get, who
+ * can join, the participant id, the most coders).
+ */
 export const DeploymentChangesSchema = z.object({
   design: z.boolean(),
   units: UnitChangesSchema.nullable(),
@@ -52,7 +73,11 @@ export const PendingChangesSchema = z.object({
   units: UnitChangesSchema,
   /** The latest design version, if it isn't the deployed one. */
   designVersionId: IdSchema.nullable(),
-  /** Which units coders get differs from the deployed one (the draft on the Coders page). */
+  /**
+   * The draft Coders setup differs from the deployed one (the Coders page:
+   * which units coders get, who can join, the participant id, the most
+   * coders). Always true when nothing is deployed.
+   */
   distribution: z.boolean(),
 });
 export type PendingChanges = z.infer<typeof PendingChangesSchema>;
@@ -70,6 +95,13 @@ export const DeploymentWriteSchema = z.object({
    * (the first deploy always takes the draft's).
    */
   units: z.boolean().default(false),
+  /**
+   * Apply the draft Coders setup (the Coders page: which units coders get,
+   * who can join, the participant id, the most coders) too. Default true.
+   * false: keep the deployed one, the draft stays for a later deploy. The
+   * first deploy always takes the draft's.
+   */
+  distribution: z.boolean().default(true),
   /** Set to false to stop handing out units (coders get a 409). */
   active: z.boolean().default(true),
   /**
@@ -114,12 +146,18 @@ export type DeploymentPlan = z.infer<typeof DeploymentPlanSchema>;
 /** How long a dry run's token confirms a deploy. */
 export const DEPLOY_TOKEN_MINUTES = 15;
 
-export const DeploymentResponseSchema = DeploymentWriteSchema.omit({ units: true, confirm: true }).extend({
+export const DeploymentResponseSchema = DeploymentWriteSchema.omit({
+  units: true,
+  distribution: true,
+  confirm: true,
+}).extend({
   newUnitsMessage: z.string().nullable(),
   studyId: IdSchema,
   /** Bumped on every change. */
   version: z.number().int().positive(),
   updated: z.coerce.date(),
+  /** The Coders setup coders and links get now (the study's is the draft). */
+  setup: CodersSetupSchema,
   /**
    * Things the researcher should know about this deploy, e.g. that a loop
    * gained questions, which reopens units coders already finished.
@@ -167,7 +205,7 @@ export const SourceStatusSchema = z.object({
    * `completeUnits`. Either: also the stopped units.
    */
   fullUnits: z.number().int().nonnegative(),
-  /** Units a “Stop this unit” item holds for (design/stop.ts): new coders don't get them. */
+  /** Units a “Stop unit if” item holds for (design/stop.ts): new coders don't get them. */
   stoppedUnits: z.number().int().nonnegative(),
   /** Units with at least one coding. */
   startedUnits: z.number().int().nonnegative(),

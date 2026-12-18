@@ -37,7 +37,7 @@ Confirm can't be refused. If coders must be able to say no:
 
 1. a [categories](nominal-and-ordinal.md) question `consent`: _I agree_
    (`yes`), _I do not agree_ (`no`);
-2. **Only for some coders** with the condition `$var.consent.is("no")`
+2. **If/else branch** with the condition `$var.consent.is("no")`
    and a screened-out [End here](end-items.md).
 
 This also records the refusal.

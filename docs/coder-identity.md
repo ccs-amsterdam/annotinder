@@ -66,9 +66,11 @@ Who the coders are is fixed when the study is made, its `kind`
   everyone who opens it is a new coder.
 
 The researchers choose it when making the study (`POST /study`, `kind`);
-to change it they copy the study. A crowd's participant id is on the
-Coders page (**How do coders take part?**), the most coders and the
-contact person in Settings (`PUT /study/:id`); they apply when saved.
+to change it they copy the study. A crowd's participant id, a team's
+self sign-up and the most coders are on the Coders page, the contact
+person in Settings (`PUT /study/:id`). The Coders page's setup is a
+draft, which a deploy applies (`architecture.md` §5, §6.1); the contact
+person applies when saved.
 
 **The contact person** (`studies.contact_user_id`, `contactUserId`) is a
 user with a role in the study (not a domain's or everyone's role; 400
@@ -627,9 +629,9 @@ connected researchers the same way (`GET /coder/team`).
 
 ### Self sign-up and claim links
 
-- **Self sign-up** (a team's Settings, "Anyone with the link can join";
-  `studies.self_sign_up`, `{ emailDomain }`, off by default; a crowd can't
-  have it, 400). A signed-in login with a verified address that is no
+- **Self sign-up** (a team's Coders page, "Anyone with the link can join";
+  `studies.self_sign_up`, `{ emailDomain }`, off by default, applied by a
+  deploy, `deployments.self_sign_up`; a crowd can't have it, 400). A signed-in login with a verified address that is no
   coder's opens the link, sees the join screen, and on **Join** becomes a
   new coder (`joined_by: signed_up`, `signUpCoder`,
   `shared/studyCoders.ts`): linked to the login, with its address and its

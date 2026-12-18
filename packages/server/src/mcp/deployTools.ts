@@ -27,14 +27,17 @@ function whatHappens(plan: DeploymentPlan, live: boolean): string[] {
   const said: string[] = [];
   if (plan.firstDeploy) said.push("This is the first deploy: coders can start with the study's link.");
   if (plan.changes.design) said.push("Coders get the new design version.");
-  if (plan.changes.distribution) said.push("How coders get units changes (the study's Coders page).");
+  if (plan.changes.distribution)
+    said.push(
+      "The Coders setup changes (the study's Coders page: which units coders get, who can join, the participant id, the most coders).",
+    );
   const u = plan.changes.units;
   if (u)
     said.push(
       `Units: ${u.added} added, ${u.changed} changed, ${u.removed} removed, ${u.restored} restored${u.sets ? ", sets changed" : ""}.`,
     );
   if (live && !plan.changes.design && !u && !plan.changes.distribution)
-    said.push("Nothing changes: the design, units and which units coders get are deployed already.");
+    said.push("Nothing changes: the design, units and Coders setup are deployed already.");
   said.push(
     plan.reopenMinutes === null
       ? "Coders can go back to their session at any time (the reopen time, in the study's Settings)."
@@ -76,6 +79,12 @@ function deployStudyTool(server: McpServer, api: ResearcherApi): void {
         studyId,
         design: z.boolean().default(true).describe("Deploy the design's draft (false: keep the live design)"),
         units: z.boolean().default(true).describe("Deploy the draft units and sets (false: keep the live ones)"),
+        distribution: z
+          .boolean()
+          .default(true)
+          .describe(
+            "Deploy the draft Coders setup, the Coders page: which units coders get, who can join, the participant id, the most coders (false: keep the live one)",
+          ),
         confirm: z
           .string()
           .optional()
@@ -83,7 +92,7 @@ function deployStudyTool(server: McpServer, api: ResearcherApi): void {
       },
       annotations: { destructiveHint: true, idempotentHint: false },
     },
-    async ({ studyId: study, design, units, confirm }) => {
+    async ({ studyId: study, design, units, distribution, confirm }) => {
       try {
         const [versions, deployment] = await Promise.all([
           versionsOf(api, study),
@@ -97,6 +106,8 @@ function deployStudyTool(server: McpServer, api: ResearcherApi): void {
           designVersionId: chosen.meta.id,
           // The first deploy always takes the draft units
           units: !live || units,
+          // So does the first deploy take the draft Coders setup (the server sees to it)
+          distribution,
           // Deploying doesn't resume a paused study (pause_study does)
           active: deployment?.active ?? true,
         };
@@ -162,7 +173,7 @@ function pauseStudyTool(server: McpServer, api: ResearcherApi): void {
         if (!deployment) return failure(new ApiError(400, "The study isn't deployed yet: deploy it first"));
         const done = await api<DeploymentResponse>(`/study/${study}/deployment`, {
           method: "PUT",
-          body: { designVersionId: deployment.designVersionId, units: false, active: !paused },
+          body: { designVersionId: deployment.designVersionId, units: false, distribution: false, active: !paused },
         });
         return result({ active: done.active, paused: !done.active });
       } catch (err) {

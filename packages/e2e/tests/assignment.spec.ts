@@ -494,7 +494,7 @@ test("the Coders page: adding coders from a list, their units deployed and in th
   expect(coderSet.sets.map((s) => s.name)).toEqual([ids.anna]);
 });
 
-test("Stop this unit: a coder who answers off-topic skips the rest of that unit", async ({ page, request }) => {
+test("Stop unit if: a coder who answers off-topic skips the rest of that unit", async ({ page, request }) => {
   const { study } = await studyWithSets(request, "Stopping", ["First text", "Second text"], {});
   const nominal = (question: string, values: string[]) => ({
     type: "nominal",

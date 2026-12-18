@@ -25,7 +25,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, notExists, or, sql, type SQL 
 import { row, rows, type Db } from "../db/index.js";
 import { advisoryLock } from "../db/locks.js";
 import { anyOf, unitDeployed } from "../db/sql.js";
-import { coderSessions, coders, deployments, studies, unitLeases } from "../db/schema/index.js";
+import { coderSessions, coders, deployments, unitLeases } from "../db/schema/index.js";
 import type { CoderLogin } from "../runtime/types.js";
 import { dropUnusedShadowUsers, emailAtDomain, usersForEmails } from "./accounts.js";
 import { HttpError } from "./http.js";
@@ -33,7 +33,7 @@ import { accessOf, accessRules, type AccessRules } from "./coders.js";
 import { checkNewCoders } from "./limits.js";
 import { deployedDesignItems } from "./designVersions.js";
 import { randomCoderIds, randomPseudoId } from "./pseudoIds.js";
-import { whoCodes } from "./studies.js";
+import { codersInEffect, whoCodes } from "./studies.js";
 
 // The study's coders (`coders`, docs/coder-identity.md §2): the researchers
 // add a team's coders, who sign in, here, and anyone may join a team with
@@ -394,16 +394,13 @@ export async function confirmCoder(
 
 /**
  * Whether the team's self sign-up takes the login (docs/coder-identity.md
- * §5): it is on, and their (verified) address is at its domain and no
- * coder's of the study yet.
+ * §5): it is on as deployed (`codersInEffect`), and their (verified)
+ * address is at its domain and no coder's of the study yet.
  */
 export async function signUpTakes(db: Db, studyId: number, login: CoderLogin): Promise<boolean> {
-  const [study] = await db
-    .select({ selfSignUp: studies.selfSignUp })
-    .from(studies)
-    .where(and(eq(studies.id, studyId), eq(studies.kind, "team")));
-  const domain = study?.selfSignUp?.emailDomain;
-  if (!study?.selfSignUp || (domain && !emailAtDomain(login.email, domain))) return false;
+  const { kind, selfSignUp } = await codersInEffect(db, studyId);
+  const domain = selfSignUp?.emailDomain;
+  if (kind !== "team" || !selfSignUp || (domain && !emailAtDomain(login.email, domain))) return false;
   return !(await addressTaken(db, studyId, login.email));
 }
 

@@ -34,7 +34,6 @@ describe("DesignTreeView", () => {
         selected="consent"
         onSelect={vi.fn()}
         onAdd={vi.fn()}
-        onAddElse={vi.fn()}
         onDelete={vi.fn()}
         onMove={vi.fn()}
       />,
@@ -49,9 +48,10 @@ describe("DesignTreeView", () => {
     expect(html).toContain("consent");
     expect(html.match(/aria-label="Actions for /g)).toHaveLength(4);
     expect(html).not.toContain("checkbox");
-    // The main line from Start to the study's end; Start creates blocks
+    // The main line from Start to the study's end; with blocks, no empty-design note
     expect(html).toContain(">Start<");
-    expect(html).toContain("Create block");
+    expect(html).toContain(">End<");
+    expect(html).not.toContain("Design the flow of your study");
     // How to edit is behind the tree's info icon (TreePanel), not a line above the items
     expect(html).not.toContain("tick items to move or delete");
   });
@@ -63,7 +63,6 @@ describe("DesignTreeView", () => {
         selected={null}
         onSelect={vi.fn()}
         onAdd={vi.fn()}
-        onAddElse={vi.fn()}
         onDelete={vi.fn()}
         onMove={vi.fn()}
         readOnly
